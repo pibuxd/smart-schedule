@@ -5,6 +5,7 @@ permissions of the person who wrote. JSON values (including names and old messag
 """
 
 import json
+import re
 
 from django.db.models import Q
 from django.utils import timezone
@@ -15,10 +16,26 @@ from apps.tenancy.people_list import without_numbers
 
 # How many earlier messages of the same chat (and their replies) the assistant reads, however old (Piotr, 20.11.2026).
 MAX_CONVERSATION = 10
+# How much of an earlier plan the history carries (docs/plan.md 94): the last one whole, because the next message
+# usually corrects it; of the older ones the first few sentences and how many more there were.
+LATEST_LINES, OLDER_LINES = 20, 5
 
 
 def as_json(value) -> str:
     return json.dumps(value, ensure_ascii=False, default=str)
+
+
+def without_leave(text: str | None) -> str | None:
+    """An earlier answer without the app's own sentences about days left out because of a leave: the model gets no
+    leave data (docs/plan.md 86)."""
+    from apps.assistant import calendars, leave_asking, marking
+
+    # The sentence about "Poproś o urlop" is there only while the leave has not been asked for.
+    asked = (leave_asking.ON_LEAVE, leave_asking.READY, leave_asking.READY_OWN, leave_asking.NO_CARD)
+    for template in (marking.ON_LEAVE, calendars.ON_LEAVE, *asked):
+        words = re.escape(template).replace(r"\{name\}", ".*?").replace(r"\{days\}", ".*?")
+        text = re.sub(rf"\s*{words}", "", text) if text else text
+    return text
 
 
 def sent_at(row) -> str:
@@ -87,10 +104,9 @@ def request_history(rows: list[TextRequest], new: TextRequest | None = None) -> 
     )
 
 
-def command_history(command: AssistantCommand) -> str:
-    if command.created_by_id is None:
-        return ""
-    rows = list(
+def _earlier_commands(command: AssistantCommand) -> list[AssistantCommand]:
+    """The latest first."""
+    return list(
         AssistantCommand.objects.for_company(command.company_id)
         .filter(
             location_id=command.location_id,
@@ -101,8 +117,73 @@ def command_history(command: AssistantCommand) -> str:
         .exclude(status=AssistantCommand.Status.QUEUED)
         .order_by("-created_at", "-pk")[:MAX_CONVERSATION]
     )
+
+
+def said_before(command: AssistantCommand) -> str:
+    """The words of this chat before the message: what the manager wrote and what they were answered."""
+    if command.created_by_id is None:
+        return ""
+    words = []
+    for row in _earlier_commands(command):
+        plan = row.plan or {}
+        words += [row.text, plan.get("reply"), plan.get("question"), *plan.get("lines", []), *plan.get("notes", [])]
+    return "\n".join(filter(None, words))
+
+
+def written_before(command: AssistantCommand) -> list[str]:
+    """What this manager wrote in this chat before the message, the latest first: their own words only."""
+    return [row.text for row in _earlier_commands(command)] if command.created_by_id else []
+
+
+def last_question(command: AssistantCommand) -> str:
+    """What this manager was asked right before the message, "" when the last answer was no question."""
+    rows = _earlier_commands(command) if command.created_by_id else []
+    return ((rows[0].plan or {}).get("question") or "") if rows else ""
+
+
+def last_plan(command: AssistantCommand) -> dict | None:
+    """The plan this manager got right before the message."""
+    rows = _earlier_commands(command) if command.created_by_id else []
+    return rows[0].plan if rows else None
+
+
+def people_history(command: AssistantCommand) -> str:
+    """For the part that prepares rates: the manager's earlier messages, and the question asked when that part took
+    part. Never what the everyday part answered, because it reads what other people wrote (docs/plan.md 93)."""
+    if command.created_by_id is None:
+        return ""
+    rows = [
+        {
+            "sent_at": sent_at(row),
+            "text": without_numbers(row.text),
+            **(
+                {"question": row.plan["question"]}
+                if (row.plan or {}).get("question") and (row.assistant_answer or {}).get("people")
+                else {}
+            ),
+        }
+        for row in reversed(_earlier_commands(command))
+    ]
+    return f"Wcześniejsze wiadomości tego kierownika (maks. {MAX_CONVERSATION}):\n" + as_json(rows)
+
+
+def command_history(command: AssistantCommand) -> str:
+    from apps.assistant import leaves, removals
+    from apps.assistant.actions import to_confirm
+
+    if command.created_by_id is None:
+        return ""
+    rows = _earlier_commands(command)
+    latest = rows[0].pk if rows else None
+
+    def lines_of(row: AssistantCommand) -> dict:
+        lines = [without_numbers(line) for line in (row.plan or {}).get("lines", [])]
+        limit = LATEST_LINES if row.pk == latest else OLDER_LINES
+        return {"lines": lines[:limit], **({"more_lines": len(lines) - limit} if len(lines) > limit else {})}
+
     return (
-        f"Ostatnie wiadomości tego kierownika (maks. {MAX_CONVERSATION}; tylko applied oznacza przyjęty plan). "
+        f"Ostatnie wiadomości tego kierownika (maks. {MAX_CONVERSATION}; tylko applied oznacza przyjęty plan; "
+        "more_lines = ile dalszych zmian tamtego planu tu nie pokazano). "
         "To stan z chwili tamtych wiadomości: godziny i grafik mogły się potem zmienić, także poza czatem, "
         "więc obecny stan bierz z list w kontekście i z narzędzi:\n"
     ) + as_json(
@@ -112,15 +193,39 @@ def command_history(command: AssistantCommand) -> str:
                 # Phone numbers never reach the model (invitations show them in the plan's lines).
                 "text": without_numbers(row.text),
                 "status": row.status,
-                "reply": (row.plan or {}).get("reply"),
+                "reply": without_leave((row.plan or {}).get("reply")),
                 "question": (row.plan or {}).get("question"),
-                "lines": [without_numbers(line) for line in (row.plan or {}).get("lines", [])],
+                **lines_of(row),
+                # Each has a button of its own, whatever the status of the plan says.
+                **(
+                    {
+                        "confirmed_one_by_one": [
+                            {
+                                "line": removals.for_the_model(without_numbers(entry["line"])),
+                                "confirmed": bool(entry["confirmed_at"]),
+                            }
+                            for entry in alone
+                        ]
+                    }
+                    if (alone := [entry for _, entry in to_confirm(row.plan)])
+                    else {}
+                ),
                 # Why a plan could not be saved: the next message often answers exactly that.
                 **(
-                    {"notes": [without_numbers(note) for note in (row.plan or {}).get("notes", [])[:6]]}
+                    {
+                        "notes": [
+                            removals.for_the_model(without_numbers(note))
+                            for note in (row.plan or {}).get("notes", [])[:6]
+                            if without_leave(note)
+                        ]
+                    }
                     if (row.plan or {}).get("blocked")
                     else {}
                 ),
+                # Whose leave and when stays with the manager: the model learns only that a plan decided about some.
+                **({"leave": about} if (about := leaves.for_the_model(row.plan)) else {}),
+                # What a plan about several locations did not do, and why ("co pominąłeś?").
+                **({"left_out": (row.plan or {})["left_out"]} if (row.plan or {}).get("left_out") else {}),
                 **({"file": row.attachment["name"]} if row.attachment else {}),
             }
             for row in reversed(rows)
@@ -144,7 +249,7 @@ def conversation(row: TextRequest) -> str:
                 "sent_at": sent_at(r),
                 "text": r.text,
                 "status": r.status,
-                "reply": r.reply or (r.interpretation or {}).get("summary"),
+                "reply": without_leave(r.reply) or (r.interpretation or {}).get("summary"),
                 **({"question": r.question} if r.question and r.status == TextRequest.Status.ANSWERED else {}),
             }
             for r in reversed(rows)

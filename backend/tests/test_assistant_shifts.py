@@ -10,6 +10,7 @@ from apps.assistant import llm, services, shifts
 from apps.assistant.models import AssistantCommand
 from apps.availability.models import AvailabilityDay
 from apps.notifications.models import Notification
+from apps.rules.models import RuleSetting
 from apps.scheduling import editing
 from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import Position, ShiftType
@@ -236,6 +237,25 @@ class TestInADraft:
         assert any("Zdejmę tę osobę z tamtej zmiany" in line for line in body["lines"])
         assert accept(api, body).status_code == 200
         assert on(draft, MON) == ["Ola", "", "Ewa"]
+
+    def test_hours_of_the_shift_a_person_is_taken_off_are_not_counted(
+        self, api, shop, draft, people, with_key, monkeypatch
+    ):
+        """31.12.2026: the plan took the person off the shift at the same time, and its note still said "pracuje 12 h"
+        (both shifts together) against the rule about hours in a day."""
+        ola, ewa, _jan = people.values()
+        staff(shop, draft, MON, ola, ewa)
+        RuleSetting.objects.create(
+            location=shop["location"], rule_code="max_hours_per_day", position=5, is_hard=False, params={"max_hours": 8}
+        )
+
+        body = ask(api, shop, monkeypatch, put("Ewa", start_time="10:00", end_time="14:00"))
+
+        assert any("Zdejmę tę osobę z tamtej zmiany" in line for line in body["lines"])
+        assert not [note for note in body["notes"] if "w ciągu dnia" in note], body["notes"]
+        # Without the clash the same rule is said: two shifts one after another make 12 hours.
+        body = ask(api, shop, monkeypatch, put("Ewa", start_time="14:00", end_time="18:00"))
+        assert any("Po tej zmianie: Ewa Nowak" in note and "w ciągu dnia" in note for note in body["notes"]), body
 
 
 class TestInThePublishedSchedule:

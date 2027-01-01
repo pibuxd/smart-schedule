@@ -44,6 +44,7 @@ x-backend-env: &backend-env
   ASSISTANT_MESSAGES_PER_DAY: ${ASSISTANT_MESSAGES_PER_DAY:-0}
   SOLVER_TIME_LIMIT_S: ${SOLVER_TIME_LIMIT_S:-30}
   SOLVER_WORKERS: ${SOLVER_WORKERS:-8}
+  SOLVER_MEMORY_LIMIT_MB: ${SOLVER_MEMORY_LIMIT_MB:-900}
   # The iOS and Android apps (docs/mobile.md): their origins, and push keys as files in ./secrets (never committed),
   # seen by the containers under /run/secrets/grafikomat. Empty = no push notifications, the app works without them.
   NATIVE_APP_ORIGINS: ${NATIVE_APP_ORIGINS:-capacitor://localhost,https://localhost}
@@ -142,6 +143,10 @@ services:
     environment: *backend-env
     # Generating schedules is CPU-heavy: one job at a time by default (at most 2), each up to SOLVER_TIME_LIMIT_S.
     command: python manage.py procrastinate worker --queues solver --concurrency ${SOLVER_CONCURRENCY:-1}
+    # The last resort if memory grows faster than the program's own limit (SOLVER_MEMORY_LIMIT_MB) notices: only this
+    # container is killed and starts again, not the database or the website. Same value twice = no swap.
+    mem_limit: ${SOLVER_CONTAINER_MEMORY:-1300m}
+    memswap_limit: ${SOLVER_CONTAINER_MEMORY:-1300m}
     # A deploy lets the schedule being arranged finish (Docker's 10 s would kill it halfway).
     stop_grace_period: 45s
     depends_on:

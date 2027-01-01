@@ -42,7 +42,8 @@ def test_night_pay_uses_elapsed_time(start, end, elapsed):
 
 def test_nonexistent_wall_time_cannot_be_submitted():
     tz = ZoneInfo("Europe/Warsaw")
-    shift = SimpleNamespace(location=SimpleNamespace(timezone=tz.key), start_at=datetime(2026, 3, 29, 1, tzinfo=tz))
+    start_at = datetime(2026, 3, 29, 1, tzinfo=tz)
+    shift = SimpleNamespace(location=SimpleNamespace(timezone=tz.key), date=start_at.date(), start_at=start_at)
     with pytest.raises(HttpError, match="nie istnieje"):
         worktime.resolve(shift, time(2, 30), time(3, 15))
     start, end = worktime.resolve(shift, time(1, 30), time(3, 15))

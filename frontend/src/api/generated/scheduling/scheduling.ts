@@ -29,6 +29,7 @@ import type {
   ChangesIn,
   CheckOut,
   DeleteScheduleVersionParams,
+  DeletedOut,
   DropCheckOut,
   EmployeeFitParams,
   ErrorOut,
@@ -450,9 +451,9 @@ export const useUpdatePeriod = <TError = ErrorOut,
       > => {
       return useMutation(getUpdatePeriodMutationOptions(options), queryClient);
     }
-    export type deletePeriodResponse204 = {
-  data: void
-  status: 204
+    export type deletePeriodResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deletePeriodResponse402 = {
@@ -475,7 +476,7 @@ export type deletePeriodResponse409 = {
   status: 409
 }
 
-export type deletePeriodResponseSuccess = (deletePeriodResponse204) & {
+export type deletePeriodResponseSuccess = (deletePeriodResponse200) & {
   headers: Headers;
 };
 export type deletePeriodResponseError = (deletePeriodResponse402 | deletePeriodResponse403 | deletePeriodResponse404 | deletePeriodResponse409) & {
@@ -495,6 +496,7 @@ export const getDeletePeriodUrl = (periodId: string,) => {
 /**
  * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
  * employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
+ * For 24 hours it can be restored (`POST /deletions/{id}/restore`).
  * @summary Delete Period
  */
 export const deletePeriod = async (periodId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deletePeriodResponse> => {
@@ -549,6 +551,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     /**
  * Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
  * employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
+ * For 24 hours it can be restored (`POST /deletions/{id}/restore`).
  * @summary Delete Period
  */
 export const useDeletePeriod = <TError = ErrorOut,
@@ -1083,7 +1086,7 @@ export const getMyScheduleUrl = (params: MyScheduleParams,) => {
 
 /**
  * My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month
- * (approved other hours count instead of the schedule's) with the pay. Works in read-only mode.
+ * with the pay. Works in read-only mode.
  * @summary My Schedule
  */
 export const mySchedule = async (params: MyScheduleParams, options?: Parameters<typeof apiFetch>[1]): Promise<myScheduleResponse> => {
@@ -1132,7 +1135,7 @@ export type MyScheduleQueryError = ErrorOut
 
 /**
  * My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month
- * (approved other hours count instead of the schedule's) with the pay. Works in read-only mode.
+ * with the pay. Works in read-only mode.
  * @summary My Schedule
  */
 export function useMySchedule<TData = Awaited<ReturnType<typeof mySchedule>>, TError = ErrorOut>(
@@ -1147,7 +1150,7 @@ export function useMySchedule<TData = Awaited<ReturnType<typeof mySchedule>>, TE
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month
- * (approved other hours count instead of the schedule's) with the pay. Works in read-only mode.
+ * with the pay. Works in read-only mode.
  * @summary My Schedule
  */
 export function useMySchedule<TData = Awaited<ReturnType<typeof mySchedule>>, TError = ErrorOut>(
@@ -1162,7 +1165,7 @@ export function useMySchedule<TData = Awaited<ReturnType<typeof mySchedule>>, TE
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month
- * (approved other hours count instead of the schedule's) with the pay. Works in read-only mode.
+ * with the pay. Works in read-only mode.
  * @summary My Schedule
  */
 export function useMySchedule<TData = Awaited<ReturnType<typeof mySchedule>>, TError = ErrorOut>(
@@ -1171,7 +1174,7 @@ export function useMySchedule<TData = Awaited<ReturnType<typeof mySchedule>>, TE
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
  * My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month
- * (approved other hours count instead of the schedule's) with the pay. Works in read-only mode.
+ * with the pay. Works in read-only mode.
  * @summary My Schedule
  */
 export function useMySchedule<TData = Awaited<ReturnType<typeof mySchedule>>, TError = ErrorOut>(
@@ -1328,9 +1331,9 @@ export function useScheduleVersion<TData = Awaited<ReturnType<typeof scheduleVer
 
 
 
-export type deleteScheduleVersionResponse204 = {
-  data: void
-  status: 204
+export type deleteScheduleVersionResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deleteScheduleVersionResponse402 = {
@@ -1353,7 +1356,7 @@ export type deleteScheduleVersionResponse409 = {
   status: 409
 }
 
-export type deleteScheduleVersionResponseSuccess = (deleteScheduleVersionResponse204) & {
+export type deleteScheduleVersionResponseSuccess = (deleteScheduleVersionResponse200) & {
   headers: Headers;
 };
 export type deleteScheduleVersionResponseError = (deleteScheduleVersionResponse402 | deleteScheduleVersionResponse403 | deleteScheduleVersionResponse404 | deleteScheduleVersionResponse409) & {
@@ -1382,7 +1385,8 @@ export const getDeleteScheduleVersionUrl = (versionId: string,
  * The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
  * an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
  * people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
- * With no draft and no published schedule left the period goes back to collecting.
+ * With no draft and no published schedule left the period goes back to collecting. For 24 hours the version can be
+ * restored (`POST /deletions/{id}/restore`).
  * @summary Delete Schedule Version
  */
 export const deleteScheduleVersion = async (versionId: string,
@@ -1439,7 +1443,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
  * an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
  * people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
- * With no draft and no published schedule left the period goes back to collecting.
+ * With no draft and no published schedule left the period goes back to collecting. For 24 hours the version can be
+ * restored (`POST /deletions/{id}/restore`).
  * @summary Delete Schedule Version
  */
 export const useDeleteScheduleVersion = <TError = ErrorOut,
@@ -1578,6 +1583,143 @@ export function useScheduleXlsx<TData = Awaited<ReturnType<typeof scheduleXlsx>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getScheduleXlsxQueryOptions(versionId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+export type scheduleCsvResponse200 = {
+  data: string
+  status: 200
+}
+
+export type scheduleCsvResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type scheduleCsvResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type scheduleCsvResponseSuccess = (scheduleCsvResponse200) & {
+  headers: Headers;
+};
+export type scheduleCsvResponseError = (scheduleCsvResponse403 | scheduleCsvResponse404) & {
+  headers: Headers;
+};
+
+export type scheduleCsvResponse = (scheduleCsvResponseSuccess | scheduleCsvResponseError)
+
+export const getScheduleCsvUrl = (versionId: string,) => {
+
+
+
+
+  return `/api/versions/${versionId}/schedule.csv`
+}
+
+/**
+ * The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+ * @summary Schedule Csv
+ */
+export const scheduleCsv = async (versionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<scheduleCsvResponse> => {
+
+  return apiFetch<scheduleCsvResponse>(getScheduleCsvUrl(versionId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getScheduleCsvQueryKey = (versionId: string,) => {
+    return [
+    `/api/versions/${versionId}/schedule.csv`
+    ] as const;
+    }
+
+
+export const getScheduleCsvQueryOptions = <TData = Awaited<ReturnType<typeof scheduleCsv>>, TError = ErrorOut>(versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getScheduleCsvQueryKey(versionId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof scheduleCsv>>> = ({ signal }) => scheduleCsv(versionId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: versionId !== null && versionId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ScheduleCsvQueryResult = NonNullable<Awaited<ReturnType<typeof scheduleCsv>>>
+export type ScheduleCsvQueryError = ErrorOut
+
+
+/**
+ * The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+ * @summary Schedule Csv
+ */
+export function useScheduleCsv<TData = Awaited<ReturnType<typeof scheduleCsv>>, TError = ErrorOut>(
+ versionId: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof scheduleCsv>>,
+          TError,
+          Awaited<ReturnType<typeof scheduleCsv>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+ * @summary Schedule Csv
+ */
+export function useScheduleCsv<TData = Awaited<ReturnType<typeof scheduleCsv>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof scheduleCsv>>,
+          TError,
+          Awaited<ReturnType<typeof scheduleCsv>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+ * @summary Schedule Csv
+ */
+export function useScheduleCsv<TData = Awaited<ReturnType<typeof scheduleCsv>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+ * @summary Schedule Csv
+ */
+export function useScheduleCsv<TData = Awaited<ReturnType<typeof scheduleCsv>>, TError = ErrorOut>(
+ versionId: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof scheduleCsv>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getScheduleCsvQueryOptions(versionId,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

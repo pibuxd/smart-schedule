@@ -5,6 +5,8 @@ Each tool is one existing endpoint (the tool name is its operation id). The work
 so the endpoint checks permissions exactly as for the app: an employee sees what the employee's screens show, a
 manager what the manager's screens show, and a 403/404 goes back to the model as a tool error. The server fills in
 the company and the location; the model picks only periods, versions, shifts, months and how to narrow long lists.
+Every read is pinned to the company of the conversation (`Toolbox._request`), also one addressed by an object's id, and
+only the fields listed in `sent_fields.py` go on.
 
 There are no write tools on purpose: changes go through the manager's proposals (`services.check_plan`) or the
 employee's preferences, and everything else the assistant only explains (where in the app to do it).
@@ -17,7 +19,7 @@ import logging
 import re
 from collections import Counter
 from collections.abc import Callable, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from itertools import combinations
@@ -28,16 +30,14 @@ from django.test import RequestFactory
 from django.urls import Resolver404, resolve
 from django.utils import timezone
 
+from apps.assistant.sent_fields import only_sent
+
 logger = logging.getLogger(__name__)
 
 # One tool result goes back to the model in full up to this size (about 45 thousand tokens; the model takes a million);
 # larger ones are cut with a note that says how much is missing. 40 000 was too little: in a hotel of 150 people one
 # day of the schedule came back cut and the model answered from half of it (docs/plan.md section 51).
 MAX_RESULT_CHARS = 120_000
-# Never sent to the model: phone and bank account numbers (personal data) and fields that only drive the screens.
-# Pay, rates and supplements are sent since 23.11.2026 (Piotr: the assistant works out earnings; personal-data rules
-# come later, docs/plan.md section 35).
-DROPPED_KEYS = frozenset({"phone", "phone_e164", "bank_account", "revision", "headers", "link", "assignment_id"})
 # `<x>_id` next to `<x>_name` is dropped (the model reads the name), except the ids it passes to other tools.
 KEPT_IDS = ("version_id", "period_id", "shift_id")
 # What `unstaffed_shifts` says about each hole of a schedule version (`id` goes to explain_shift).
@@ -46,6 +46,17 @@ UNSTAFFED_KEYS = ("id", "date", "start_time", "end_time", "shift_type_name", "po
 NULLABLE_DATE = {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "YYYY-MM-DD albo null"}
 NULLABLE_ID = {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "Identyfikator (UUID) albo null"}
 ID = {"type": "string", "description": "Identyfikator (UUID) z kontekstu albo z wyniku innego narzędzia"}
+WITH_PAY = {
+    "anyOf": [{"type": "boolean"}, {"type": "null"}],
+    "description": "true tylko wtedy, gdy pytanie dotyczy pieniędzy (wypłata, zarobki, stawka, dodatek, koszt): wynik "
+    "ma wtedy kwoty. false albo null: wynik bez stawek i wypłat.",
+}
+# What a result says about money; cut out of a read that did not ask for it.
+PAY_KEYS = frozenset({"pay", "supplements_pay", "unpriced_hours", "hourly_rate", "supplements"})
+PAY_LEFT_OUT = (
+    "Stawki i wypłaty pominięto, bo with_pay nie było true. Gdy pytanie dotyczy pieniędzy, odczytaj jeszcze raz "
+    "z with_pay=true; nie pisz, że kwot nie ma."
+)
 
 
 @dataclass(frozen=True)
@@ -83,6 +94,8 @@ class ApiTool:
     fixed: dict[str, str] = field(default_factory=dict)  # filled by the server: name -> key in `Toolbox.ids`
     narrow: tuple[Narrow, ...] = ()
     follow: tuple[Follow, ...] = ()
+    # The result holds rates and pay: they are cut out unless the model asks with `with_pay` (docs/plan.md 94).
+    pay: bool = False
 
     def schema(self) -> dict:
         properties = dict(self.params)
@@ -104,6 +117,8 @@ class ApiTool:
                 "anyOf": [{"type": "string"}, {"type": "null"}],
                 "description": "Tylko zmiany o tej nazwie (np. Nocna).",
             }
+        if self.pay:
+            properties["with_pay"] = WITH_PAY
         # Not `strict`: the API allows at most 16 union-typed parameters across all strict schemas of a request,
         # and the answer schema (`output_config.format`) already uses most of them. `argument_error` checks each
         # call against this schema instead, and a wrong argument comes back to the model as a tool error.
@@ -127,20 +142,21 @@ EMPLOYEE_TOOLS = (
     ApiTool(
         "my_schedule",
         "/api/me/schedule",
-        "Ekran „Mój grafik”: moje opublikowane zmiany, które się nie skończyły (shifts: data, godziny z grafiku, "
+        "Ekran „Mój grafik”: moje opublikowane zmiany, które się nie skończyły (shifts: data, godziny, "
         "lokal, stanowisko, kto jest ze mną, czy oddaję zmianę), moje zmiany z ostatnich 14 dni (recent), przy "
-        "zmianie godziny naprawdę zatwierdzone przez kierownika (worked), moje zgłoszenie czekające na kierownika "
-        "(report), moja stawka za godzinę (hourly_rate) i wypłata brutto za zmianę z dodatkami (pay; dodatki tej "
-        "zmiany w supplements: nazwa, godziny dodatku, ile godzin zmiany obejmuje, kwota), suma moich "
+        "zmianie z nadgodzinami albo krótszej godziny sprzed zmiany (changed_from), moje zgłoszenie czekające na "
+        "kierownika (report), moja stawka za godzinę (hourly_rate) i wypłata brutto za zmianę z dodatkami (pay; "
+        "dodatki tej zmiany w supplements: nazwa, godziny dodatku, ile godzin zmiany obejmuje, kwota), suma moich "
         "godzin i wypłata brutto w każdym miesiącu (months: hours, pay, z tego dodatki supplements_pay, godziny bez "
         "stawki unpriced_hours) oraz grafiki ułożone, ale jeszcze nieopublikowane (preparing). Gotowe sumy zmian z "
         "tego wyniku są w sums: razem, w każdym tygodniu (by_week), w weekendy (weekends), na każdym stanowisku "
         "(by_position) i weekendy całkiem wolne (free_weekends, sobota/niedziela). Tydzień albo kilka dni: podaj "
         "date_from i date_to, a sums będzie tylko z tych dni; nie sumuj sam. Kto jest, gdy moja zmiana się zaczyna: "
         "with_me_at_start; kto jest do jej końca (z kim zamykam): with_me_at_end; coworker_shifts to wszyscy, których "
-        "godziny choć trochę pokrywają się z moimi.",
+        "godziny choć trochę pokrywają się z moimi. Stawka, wypłaty i dodatki są w wyniku tylko z with_pay=true.",
         fixed=_company(),
         narrow=(Narrow("shifts", date="date"), Narrow("recent", date="date")),
+        pay=True,
     ),
     ApiTool(
         "my_availability",
@@ -260,7 +276,9 @@ MANAGER_TOOLS = (
     ApiTool(
         "period_requests",
         "/api/periods/{period_id}/requests",
-        "Prośby tekstem pracowników na okres i to, jak asystent je zrozumiał.",
+        "Prośby pracowników na okres tak, jak zrozumiała je aplikacja (summary: kto, kiedy, co). Dosłownego tekstu "
+        "nie dostajesz: kierownik czyta go w „Dyspozycjach”. Prośba bez summary (unread_reason) czeka tam na "
+        "przeczytanie przez kierownika.",
         params={"period_id": ID},
         narrow=(Narrow("", person=("employee_name",)),),
     ),
@@ -294,6 +312,22 @@ MANAGER_TOOLS = (
         "/api/locations/{location_id}/setup",
         "„Ustawienia lokalu”: stanowiska, zmiany z godzinami, obsada na dni tygodnia, inna obsada w wybrane dni, "
         "dni zamknięcia.",
+        fixed={"location_id": "location_id"},
+    ),
+    ApiTool(
+        "needed_hours",
+        "/api/locations/{location_id}/needed-hours",
+        "Ile godzin pracy i zmian potrzeba w lokalu w podanych dniach, policzone przez aplikację z obsady: także "
+        "w miesiącu, na który nie ma jeszcze grafiku. Razem (hours, shifts), na stanowisko (by_position) i na zmianę "
+        "(by_shift), bez dni zamknięcia. schedules = grafiki, które już są na te dni: godziny obsadzone "
+        "(staffed_hours) i bez obsady (unstaffed_hours). shifts_without_hours = zmiany bez ustawionych godzin, "
+        "których suma nie liczy. days_with_spare_sets = w tylu dniach układanie może wziąć zapasowy zestaw zmian "
+        "zamiast głównego, który liczy suma: powiedz wtedy, że ułożony grafik może mieć inne godziny. "
+        "Cały miesiąc: od jego pierwszego do ostatniego dnia.",
+        params={
+            "date_from": {"type": "string", "description": "Pierwszy dzień, YYYY-MM-DD."},
+            "date_to": {"type": "string", "description": "Ostatni dzień, YYYY-MM-DD."},
+        },
         fixed={"location_id": "location_id"},
     ),
     ApiTool(
@@ -333,7 +367,8 @@ MANAGER_TOOLS = (
         "godzin (total), ze stanowiskami (positions). Gotowe sumy: by_location (na lokal), by_position (zmiany na "
         "danym stanowisku w danym lokalu) i by_day (każdy dzień w bieżącym lokalu). Tydzień, kilka dni albo część "
         "miesiąca: podaj date_from i date_to (także na przełomie miesięcy), a wszystkie sumy i osoby będą tylko "
-        "z tych dni; nie sumuj sam. Z position wszystko liczy się tylko ze zmian na tym stanowisku.",
+        "z tych dni; nie sumuj sam. Z position wszystko liczy się tylko ze zmian na tym stanowisku. Wypłaty są "
+        "w wyniku tylko z with_pay=true.",
         params={
             "month": {"type": "string", "description": "RRRR-MM (przy date_from i date_to: miesiąc pierwszego dnia)"},
             "date_from": {**NULLABLE_DATE, "description": "Pierwszy dzień (YYYY-MM-DD); null = cały miesiąc."},
@@ -344,6 +379,7 @@ MANAGER_TOOLS = (
             Narrow("rows", person=("name",), position=("worked_as",)),
             Narrow("by_position", position=("position",)),
         ),
+        pay=True,
     ),
     ApiTool(
         "manager_offers",
@@ -374,8 +410,8 @@ MANAGER_TOOLS = (
     ApiTool(
         "handover_shifts",
         "/api/locations/{location_id}/handover-shifts",
-        "Opublikowane zmiany lokalu (dwa tygodnie wstecz, dwa miesiące naprzód) z osobami, godzinami naprawdę "
-        "(worked) i czekającym zgłoszeniem innych godzin (hours_report).",
+        "Opublikowane zmiany lokalu (dwa tygodnie wstecz, dwa miesiące naprzód) z osobami, godzinami sprzed "
+        "nadgodzin albo skrócenia (changed_from) i czekającym zgłoszeniem innych godzin (hours_report).",
         fixed={"location_id": "location_id"},
         narrow=(
             Narrow(
@@ -386,6 +422,28 @@ MANAGER_TOOLS = (
                 shift_type=("shift.shift_type_name",),
             ),
         ),
+    ),
+    ApiTool(
+        "change_history",
+        "/api/companies/{company_id}/changes",
+        "„Historia zmian” tego lokalu: kto i kiedy zmienił „Zasady”, stawki, dodatki, opublikował grafik albo zaprosił "
+        "kierownika, z wartością przed (before) i po (after), od najnowszych. via=assistant: zatwierdzony plan "
+        "asystenta. Starsze niż older_before: podaj date_to. Zmian wcześniejszych niż najstarsza na liście aplikacja "
+        "nie zapisywała.",
+        params={
+            "date_from": {**NULLABLE_DATE, "description": "Od tego dnia (YYYY-MM-DD); null = bez ograniczenia."},
+            "date_to": {**NULLABLE_DATE, "description": "Do tego dnia (YYYY-MM-DD); null = do dzisiaj."},
+        },
+        fixed=_company(location_id="location_id"),
+    ),
+    ApiTool(
+        "deleted",
+        "/api/companies/{company_id}/deletions",
+        "Lista „Usunięte”: co usunięto w lokalach, które prowadzę (title: nazwa rzeczy, location_name), kto i kiedy "
+        "(deleted_by_name, deleted_at), czy przez asystenta (via=assistant), do kiedy da się to przywrócić (waiting: "
+        "can_restore i expires_at) i co już przywrócono albo przepadło po 24 godzinach (earlier). Tylko nazwy i czas: "
+        "co było w środku usuniętej rzeczy, tego tu nie ma.",
+        fixed=_company(),
     ),
     ApiTool(
         "subscription",
@@ -402,14 +460,36 @@ MANAGER_TOOLS = (
     ApiTool(
         "my_schedule",
         "/api/me/schedule",
-        "Moje własne opublikowane zmiany, jeśli sam pracuję na zmianach.",
+        "Moje własne opublikowane zmiany, jeśli sam pracuję na zmianach. Moja stawka i wypłata tylko z with_pay=true.",
         fixed=_company(),
         narrow=(Narrow("shifts", date="date"),),
+        pay=True,
     ),
 )
 
 
-JSON_TYPES = {"string": str, "null": type(None)}
+JSON_TYPES = {"string": str, "null": type(None), "boolean": bool}
+
+
+LOCATION_SETTINGS = ("location_setup", "location_rules")
+# The owner's chat reads these of any location of the company (docs/plan.md 81 and 89); a schedule of another location
+# by the id of its version from `location_periods`.
+OF_ANY_LOCATION = (*LOCATION_SETTINGS, "location_periods", "needed_hours", "change_history")
+OWNER_TOOLS = tuple(
+    replace(
+        tool,
+        params={
+            **tool.params,
+            "location": {
+                "anyOf": [{"type": "string"}, {"type": "null"}],
+                "description": "Nazwa innego lokalu z listy „Lokale firmy” albo „Twoje lokale”; null = bieżący lokal.",
+            },
+        },
+    )
+    if tool.name in OF_ANY_LOCATION
+    else tool
+    for tool in MANAGER_TOOLS
+)
 
 
 def argument_error(tool: ApiTool, arguments: Any) -> str | None:
@@ -450,6 +530,9 @@ class Toolbox:
     tools: tuple[ApiTool, ...]
     ids: dict[str, str]
     calls: list[dict] = field(default_factory=list)
+    # Name -> id of the locations a `location` argument may name. Only these: the Grafikomat team's account opens
+    # every company, so the endpoint alone would not keep the chat inside this one.
+    locations: dict[str, str] = field(default_factory=dict)
     # What the authorized reads of this turn had: only it can support statements about live data.
     evidence: dict[str, ReadEvidence] = field(default_factory=dict)
     # Looks at the model's final answer and says (in Polish) why it should read the data again, or "". Asked once.
@@ -472,17 +555,30 @@ class Toolbox:
             return "Nie ma takiego narzędzia.", True
         if isinstance(arguments, dict):
             arguments = {k: None if str(v).strip().casefold() in NO_VALUE else v for k, v in arguments.items()}
+            if isinstance(arguments.get("with_pay"), str):  # "true" in quotes is still an answer
+                arguments["with_pay"] = arguments["with_pay"].strip().casefold() in ("true", "tak", "1")
         problem = argument_error(tool, arguments)
         if problem:
             self.calls.append({"tool": name, "status": 400})
             return problem, True
         arguments = dict(arguments or {})
+        if self.locations and (wanted := arguments.get("location")):
+            found = next((pk for n, pk in self.locations.items() if n.casefold() == wanted.strip().casefold()), None)
+            if found is None:
+                self.calls.append({"tool": name, "status": 404})
+                return f"Błąd: nie ma takiego lokalu na liście. Lokale: {', '.join(self.locations)}.", True
+            arguments["location"] = found
         status, body = self._get(tool, arguments)
         self.calls.append({"tool": name, "status": status})
         if status != 200:
             detail = body.get("detail") if isinstance(body, dict) else None
             return f"Błąd {status}: {detail or 'nie udało się odczytać danych'}", True
         body = self._prepared(tool, body, arguments)
+        no_pay = tool.pay and arguments.get("with_pay") is not True
+        if no_pay:
+            body = without_pay(body)
+        elif tool.pay:
+            self.calls[-1]["with_pay"] = True  # kept with the answer: which reads carried money
         problem = narrowing_error(tool, body, arguments)
         if problem:
             self.calls[-1]["status"] = 400
@@ -501,10 +597,14 @@ class Toolbox:
         cleaned = clean(body)
         scope = scope_words(arguments)
         read = report_evidence(body, scope) if name == "hours_report" else read_evidence(cleaned, scope)
+        if name == "needed_hours":
+            read.report = needed_summary(body)
         if name in self.evidence:
             self.evidence[name].add(read)  # two months or two people compared: both reads support the answer
         else:
             self.evidence[name] = read
+        if no_pay and isinstance(cleaned, dict):
+            cleaned = {**cleaned, "pay_left_out": PAY_LEFT_OUT}  # after the evidence: a note, not data
         return fit(cleaned, hint=narrowing_hint(tool, arguments)) + nobody, False
 
     def _prepared(self, tool: ApiTool, body: Any, arguments: dict) -> Any:
@@ -534,6 +634,20 @@ class Toolbox:
             for row in body:
                 if isinstance(row, dict) and "id" in row:
                     row["period_id"] = row.pop("id")  # as the tools call it: the model passed it as version_id
+        elif tool.name == "my_notifications" and isinstance(body, dict):
+            _without_leave(body)
+        elif tool.name == "my_requests" and isinstance(body, list):
+            # What the app wrote about days left out because of a leave is leave data too (docs/plan.md 86).
+            from apps.assistant.context import without_leave
+
+            for row in body:
+                if isinstance(row, dict) and row.get("reply"):
+                    row["reply"] = without_leave(row["reply"]) or None
+        elif tool.name == "deleted" and isinstance(body, dict):
+            # The name of a deleted rate says its amount; a question about what was deleted is not one about money.
+            for row in [*(body.get("waiting") or []), *(body.get("earlier") or [])]:
+                if isinstance(row, dict) and isinstance(row.get("title"), str):
+                    row["title"] = _TITLE_AMOUNT.sub("", row["title"])
         elif tool.name == "handover_shifts" and isinstance(body, list):
             for row in body:
                 if isinstance(row, dict):
@@ -554,10 +668,12 @@ class Toolbox:
                         entry["position_name"] = names[entry["position_id"]]
         elif tool.name == "hours_report" and isinstance(body, dict) and isinstance(body.get("rows"), list):
             body, parts = self._hours_parts(body, arguments)
+            body.pop("weeks", None)  # the weeks are for the screen: the model asks for days with date_from and date_to
             rows = [row for row in body["rows"] if isinstance(row, dict)]
             held = self._positions_of([row.get("employee_id") for row in rows])
             for row in rows:
                 person = str(row.pop("employee_id", None))
+                row.pop("by_week", None)
                 row["positions"] = held.get(person, [])
                 row["by_position"] = parts["by_person"].get(person, [])
                 row["worked_as"] = [part["position"] for part in row["by_position"]]
@@ -573,9 +689,7 @@ class Toolbox:
         from apps.reports.api import parts_between, report_between
         from apps.tenancy.context import tenant_context
 
-        request = RequestFactory().get("/")
-        request.user = self.user
-        ctx = tenant_context(request, self.ids["company_id"])
+        ctx = tenant_context(self._request("/"), self.ids["company_id"])
         first, nxt = month_range(str(body.get("month") or ""))
         start, end = _parse_day(arguments.get("date_from")), _parse_day(arguments.get("date_to"))
         if start or end:
@@ -583,7 +697,7 @@ class Toolbox:
             end = end or max(nxt - timedelta(days=1), start)
             start, end = min(start, end), max(start, end)
             first, nxt = start, end + timedelta(days=1)
-            body = report_between(ctx, first, nxt).model_dump(mode="json")
+            body = only_sent("/api/reports/hours", report_between(ctx, first, nxt).model_dump(mode="json"))
             del body["month"]
             body.update(date_from=start.isoformat(), date_to=end.isoformat())
         return body, parts_between(ctx, first, nxt, daily=self.ids.get("location_id"))
@@ -597,13 +711,10 @@ class Toolbox:
     def _positions_of(self, profile_ids: list[Any]) -> dict[str, list[str]]:
         """Profile id -> names of the person's live positions (in all locations of the company)."""
         from apps.staffing.models import EmployeeProfile
-
-        ids = [str(pid) for pid in profile_ids if pid]
         from apps.tenancy.context import tenant_context
 
-        request = RequestFactory().get("/")
-        request.user = self.user
-        visible = tenant_context(request, self.ids["company_id"]).managed_locations()
+        ids = [str(pid) for pid in profile_ids if pid]
+        visible = tenant_context(self._request("/"), self.ids["company_id"]).managed_locations()
         rows = (
             EmployeeProfile.objects.for_company(self.ids["company_id"])
             .filter(pk__in=ids, positions__location__in=visible, positions__removed_at__isnull=True)
@@ -615,9 +726,23 @@ class Toolbox:
             held.setdefault(str(pk), []).append(name)
         return held
 
+    def _request(self, path: str, values: dict | None = None):
+        """A read as the person who wrote, in the company of the conversation and in no other."""
+        from apps.tenancy.context import pin_to_company
+
+        request = RequestFactory().get(path, values)
+        request.user = self.user
+        pin_to_company(request, self.ids["company_id"])
+        return request
+
     def _get(self, tool: ApiTool, arguments: dict) -> tuple[int, Any]:
-        values = {name: self.ids[key] for name, key in tool.fixed.items()}
+        ids = self.ids
+        if self.locations and arguments.get("location"):  # an id from `locations`, put there by `run`
+            ids = {**ids, "location_id": arguments["location"]}
+        values = {name: ids[key] for name, key in tool.fixed.items()}
         for name in tool.params:
+            if self.locations and name == "location":
+                continue
             value = arguments.get(name)
             if value not in (None, ""):
                 values[name] = str(value)
@@ -628,15 +753,15 @@ class Toolbox:
                 path = path.replace(placeholder, quote(values.pop(name), safe=""))
         if "{" in path:
             return 400, {"detail": "Brakuje identyfikatora w zapytaniu."}
-        request = RequestFactory().get(path, values)
-        request.user = self.user
+        request = self._request(path, values)
         try:
             match = resolve(path)
         except Resolver404:
             return 404, {"detail": "Nie znaleziono."}
         try:
             response = match.func(request, *match.args, **match.kwargs)
-            return response.status_code, json.loads(response.content or b"null")
+            body = json.loads(response.content or b"null")
+            return response.status_code, only_sent(tool.path, body) if response.status_code == 200 else body
         except Exception:
             logger.exception("assistant tool %s failed", tool.name)
             return 500, {"detail": "Błąd aplikacji."}
@@ -657,11 +782,21 @@ HOUR_FIELDS = {
     "unpriced_hours",
     "target_hours",
     "max_hours",
+    "hours_total",
+    "job_hours",
+    "hours_missing",
+    "staffed_hours",
+    "unstaffed_hours",
+    # The hours of a job: full, 3/4 and 1/2 (`job_hours` is also a person's job in a schedule).
+    "full",
+    "three_quarters",
+    "half",
 }
 # Reads that can support an amount of money.
-PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates")
+PAY_TOOLS = ("my_schedule", "hours_report", "pay_settings", "personal_rates", "change_history")
 _AMOUNT = r"((?:\d{1,3}(?:[ \xa0\u202f]\d{3})+|\d+)(?:[.,]\d+)?)"  # also "11 728"
 MONEY_CLAIM = re.compile(rf"(?<![\w.,]){_AMOUNT}\s*(?:zł|pln)", re.I)
+_TITLE_AMOUNT = re.compile(rf",?\s*{_AMOUNT}\s*zł")
 HOUR_CLAIM = re.compile(rf"(?<![\w.,:]){_AMOUNT}\s*(?:godz\w*|h\b)", re.I)
 NO_VERIFIED_DATA = (
     "Nie udało mi się potwierdzić tej odpowiedzi w aktualnych danych. Sprawdź okres i osobę lub spróbuj ponownie."
@@ -751,6 +886,10 @@ def read_evidence(value, scope: str) -> ReadEvidence:
             for entry in item:
                 visit(entry)
         elif isinstance(item, dict):
+            if "before" in item and "after" in item:  # change_history writes the old and the new rate in words
+                amounts = MONEY_CLAIM.findall(f"{item['before']} {item['after']}")
+                evidence.money.update(map(_number, amounts))
+                evidence.rates.update(map(_number, amounts))
             counted = [s for s in item.get("supplements") or [] if isinstance(s, dict) and s.get("amount")]
             extra = item.get("supplements_pay") or sum(s["amount"] for s in counted)
             # What a supplement gives an hour, for "ile za 3 niedziele po 8 godzin".
@@ -857,6 +996,22 @@ def payroll_summary(report: dict, scope: str) -> str:
                 where = ", ".join(filter(None, [place["location"], place.get("position")]))
                 lines.append(f"{where}: {amounts({**place, 'total': place['hours']})}.")
         lines.append(f"Liczba osób w raporcie: {len(rows)}. Podaj nazwisko, aby sprawdzić konkretną osobę.")
+    return "\n".join(lines)
+
+
+def needed_summary(needed: dict) -> str:
+    """The app's own words about `needed_hours`, for when the model's sum is not the one it read."""
+    days = scope_words(needed)
+    where = f"{needed.get('location_name')}, {days}"
+    lines = [f"Potrzebne godziny pracy ({where}): {_comma(needed['hours'])} godz., zmian: {needed['shifts']}."]
+    if len(needed.get("by_position") or []) > 1:
+        lines += [f"{row['name']}: {_comma(row['hours'])} godz." for row in needed["by_position"]]
+    if missing := needed.get("shifts_without_hours"):
+        lines.append(f"Bez zmian, które nie mają ustawionych godzin: {', '.join(missing)}.")
+    if needed.get("days_with_spare_sets"):
+        lines.append(
+            "Liczę główny zestaw zmian. Część dni ma też zestaw zapasowy, więc ułożony grafik może mieć inne godziny."
+        )
     return "\n".join(lines)
 
 
@@ -1071,6 +1226,8 @@ def check_answer(box: Toolbox, source: str, text: str, question: str, known: str
     report = box.evidence.get("hours_report")
     if report is not None and hours:
         return _against_report(text, report, said_hours | _other_hours(box)) or AnswerCheck(text)
+    if (asked := _needed_hours(box, text, question, hours, said_hours)) is not None:
+        return asked
     if read:
         times = set().union(*(e.times for e in box.evidence.values()))
         if missing := sorted(clocks - times):
@@ -1084,6 +1241,35 @@ def check_answer(box: Toolbox, source: str, text: str, question: str, known: str
     if figures and source not in ("", "guide"):
         return AnswerCheck(text, READ_FIRST, True)
     return AnswerCheck(text)
+
+
+NEEDED_QUESTION = re.compile(
+    r"\bgodzin\w*\b.*\b(?:potrzeb|trzeba|wymaga)|\b(?:potrzeb|trzeba|wymaga)\w*\b.*\bgodzin", re.I | re.S
+)
+NOT_NEEDED = (
+    "„{} godz.” nie zgadza się z needed_hours. Nie sumuj sam: podaj sumę z hours, by_position albo by_shift, a dla "
+    "innych dni wywołaj needed_hours z ich datami."
+)
+READ_NEEDED = "Potrzebnych godzin nie licz z obsady. Gotową sumę dla podanych dni daje needed_hours: wywołaj je."
+
+
+def _needed_hours(
+    box: Toolbox, text: str, question: str, hours: set[Decimal], said: set[Decimal]
+) -> AnswerCheck | None:
+    """The hours a location needs come from the app: the model added up 1408 instead of 1760 (31.12.2026)."""
+    long = {h for h in hours if h > LONGEST_SHIFT}  # "po 8 godzin" is the length of a shift
+    needed = box.evidence.get("needed_hours")
+    if not long or (needed is None and not NEEDED_QUESTION.search(question)):
+        return None
+    if needed is None:
+        return AnswerCheck(text, READ_NEEDED, True) if "location_setup" in box.evidence else None
+    known = _rounded(said.union(*(e.hours for e in box.evidence.values())))
+    wrong = sorted(h for h in long if not _supported([h], sorted(hours), known, needed.hours))
+    if not wrong:
+        return None
+    # One figure of the data is there, and the other one may be a comparison; without any, the app says its own sum.
+    shown = text if long & _rounded(needed.hours) else f"{UNSURE_FIGURES}\n{needed.report}"
+    return AnswerCheck(shown, NOT_NEEDED.format(_comma(float(wrong[0]))))
 
 
 def _known_figures(text: str, given: str) -> bool:
@@ -1249,8 +1435,25 @@ def employee_toolbox(user, company_id) -> Toolbox:
     return Toolbox(user=user, tools=EMPLOYEE_TOOLS, ids={"company_id": str(company_id)})
 
 
-def manager_toolbox(user, company_id, location_id) -> Toolbox:
-    return Toolbox(user=user, tools=MANAGER_TOOLS, ids={"company_id": str(company_id), "location_id": str(location_id)})
+def manager_toolbox(user, company_id, location_id, locations: dict[str, str] | None = None) -> Toolbox:
+    """`locations`: name -> id of the locations whose settings the person may read from this chat
+    (`companywide.locations_of`: the company's for the owner, the managed ones for a manager). Only somebody with
+    another location than the chat's gets the tools that take a location's name."""
+    locations = locations if locations and set(locations.values()) - {str(location_id)} else None
+    return Toolbox(
+        user=user,
+        tools=OWNER_TOOLS if locations else MANAGER_TOOLS,
+        ids={"company_id": str(company_id), "location_id": str(location_id)},
+        locations=locations or {},
+    )
+
+
+def settings_toolbox(everyday: Toolbox) -> Toolbox:
+    """The part that prepares settings reads only settings, as the same person and in the same company."""
+    tools = tuple(tool for tool in everyday.tools if tool.name in LOCATION_SETTINGS)
+    return Toolbox(
+        user=everyday.user, tools=tools, ids=everyday.ids, calls=everyday.calls, locations=everyday.locations
+    )
 
 
 # --------------------------------------------------------------------------------------------- shaping results
@@ -1259,14 +1462,23 @@ def manager_toolbox(user, company_id, location_id) -> Toolbox:
 WEEKDAYS = ("poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota", "niedziela")
 
 
+def without_pay(value: Any) -> Any:
+    """The same result without rates, pay and supplements, at every depth."""
+    if isinstance(value, dict):
+        return {key: without_pay(item) for key, item in value.items() if key not in PAY_KEYS}
+    if isinstance(value, list):
+        return [without_pay(item) for item in value]
+    return value
+
+
 def clean(value: Any) -> Any:
-    """Without personal and screen-only fields, empty values, nulls, `false` and ids the model never needs next to
-    their names: shorter for the model, same meaning (the prompt says a missing yes/no field means no). Every `date`
-    gets its Polish weekday next to it, so the model never works out "sobota 21.11" by itself."""
+    """Without empty values, nulls, `false` and ids the model never needs next to their names: shorter for the model,
+    same meaning (the prompt says a missing yes/no field means no). Every `date` gets its Polish weekday next to it, so
+    the model never works out "sobota 21.11" by itself. Which fields come here at all: `sent_fields.py`."""
     if isinstance(value, dict):
         result = {}
         for key, item in value.items():
-            if key in DROPPED_KEYS or _named_id(key, value):
+            if _named_id(key, value):
                 continue
             item = clean(item)
             if item is None or item is False or item == [] or item == {} or item == "":
@@ -1585,6 +1797,14 @@ def _around(shift: dict) -> tuple[list[str], list[str]]:
 DAY_MINUTES = 24 * 60
 
 
+def _without_leave(body: dict) -> None:
+    """Notifications about leave name people and days (docs/plan.md 86), so the model gets neither them nor their
+    count."""
+    rows = [row for row in body.get("notifications") or [] if not str(row.get("kind")).startswith("leave_")]
+    body["notifications"] = rows
+    body["unread"] = sum(not row.get("read") for row in rows)
+
+
 def _add_sums(body: Any, arguments: dict) -> None:
     """My hours and pay added up by the app (all the shifts listed, each week, the weekends, each position) and the
     weekends without a shift, so that the model never adds: such answers were wrong or could not be confirmed
@@ -1632,12 +1852,12 @@ def _add_sums(body: Any, arguments: dict) -> None:
 
 
 def _sum_of(shifts: list[dict]) -> dict:
-    """Shifts, hours that count and pay before tax; without a rate the pay is left out, never 0."""
+    """Shifts, hours and pay before tax; without a rate the pay is left out, never 0."""
     paid = [shift["pay"] for shift in shifts if shift.get("pay") is not None]
     extra = sum(part.get("amount") or 0 for shift in shifts for part in shift.get("supplements") or [])
     total = {
         "shifts": len(shifts),
-        "hours": round(sum((shift.get("worked") or shift).get("hours") or 0 for shift in shifts), 2),
+        "hours": round(sum(shift.get("hours") or 0 for shift in shifts), 2),
     }
     if paid:
         total |= {"pay": round(sum(paid), 2), "supplements_pay": round(extra, 2)}

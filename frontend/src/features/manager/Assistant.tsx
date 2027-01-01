@@ -17,24 +17,32 @@ import {
   getAssistantHistoryQueryKey,
   useApplyAssistantCommand,
   useAssistantHistory,
+  useConfirmAssistantChange,
   useDismissAssistantCommand,
   useLocationInstructions,
   useSendAssistantCommand,
   useSendAssistantFile,
   type assistantHistoryResponse,
 } from "../../api/generated/assistant/assistant";
-import type { AssistantCommandOut } from "../../api/generated/model";
+import type {
+  AssistantCommandOut,
+  ManagerOverviewOut,
+  OtherLocationOut,
+  ToConfirmOut,
+} from "../../api/generated/model";
+import { useManagerOverview } from "../../api/generated/tenancy/tenancy";
 import {
   ChatComposer,
   ChatMessage,
   ChatTyping,
 } from "../../components/assistant/Chat";
 import { Button } from "../../components/ui/button";
-import { SMALL_BUTTON } from "../../components/ui/button-look";
+import { HELPER_BUTTON, SMALL_BUTTON } from "../../components/ui/button-look";
 import { Disclosure } from "../../components/ui/disclosure";
 import { InlineError, Loading } from "../../components/ui/status";
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error";
 import { RunProgress } from "./ArrangeSchedule";
+import { useAssistantDrawer } from "./assistant-drawer";
 import { useManager } from "./ManagerContext";
 
 // A list of people takes the model longer to write out than a rule.
@@ -316,7 +324,7 @@ export function AssistantPanel({
                   układania grafiku.
                 </p>
               </div>
-              <div className="grid gap-2">
+              <div className="flex flex-wrap gap-x-2 gap-y-2.5">
                 {STARTERS.map(({ icon: Icon, title, text }) => (
                   <button
                     key={title}
@@ -325,15 +333,14 @@ export function AssistantPanel({
                     onClick={() =>
                       text ? draft(text) : fileRef.current?.click()
                     }
-                    className="group choice flex min-h-(--touch-main) cursor-pointer items-center gap-3 rounded-md border-2 border-control bg-surface p-3 text-left transition-colors hover:border-accent hover:bg-accent-soft disabled:cursor-not-allowed disabled:opacity-60"
+                    className={HELPER_BUTTON}
                   >
                     <Icon
-                      size={22}
-                      strokeWidth={1.6}
+                      size={16}
                       className="shrink-0 text-accent"
                       aria-hidden="true"
                     />
-                    <span className="text-sm font-medium">{title}</span>
+                    {title}
                   </button>
                 ))}
               </div>
@@ -521,7 +528,8 @@ export function AssistantPanel({
           }
         />
         <Disclosure
-          className="mt-2 text-xs text-ink-muted"
+          helper
+          className="mt-2.5 text-xs text-ink-muted"
           summary="Jak działa asystent"
         >
           <p className="mt-0 mb-2">
@@ -568,6 +576,7 @@ function CommandReply({
 }) {
   const apply = useApplyAssistantCommand();
   const dismiss = useDismissAssistantCommand();
+  const confirm = useConfirmAssistantChange();
   if (data.status === "queued")
     return late ? (
       <div className="grid gap-2">
@@ -611,7 +620,10 @@ function CommandReply({
     data.lines.length > 0 &&
     expired &&
     !closedProposal;
-  const busy = readOnly || apply.isPending || dismiss.isPending;
+  const busy =
+    readOnly || apply.isPending || dismiss.isPending || confirm.isPending;
+  const alone = data.to_confirm;
+  const waits = !expired && alone.some((change) => change.state === "waiting");
   const done = {
     onSuccess: async (response: { status: number; data: unknown }) => {
       if (response.status === 200)
@@ -622,6 +634,9 @@ function CommandReply({
     <>
       {data.reply && <p className="m-0 whitespace-pre-wrap">{data.reply}</p>}
       {data.question && <p className="m-0 font-semibold">{data.question}</p>}
+      {data.other_location && data.other_location.id !== locationId && (
+        <OtherChat place={data.other_location} text={data.text} />
+      )}
       {data.lines.length > 0 && (
         <div className="overflow-hidden rounded-md border border-grid">
           <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-grid bg-paper px-4 py-3">
@@ -704,63 +719,40 @@ function CommandReply({
             )}
         </div>
       )}
-      {applied && (data.changes_agreements || data.has_hours) && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          {!data.changes_agreements
-            ? "Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”."
-            : data.has_hours
-              ? "Zapisane. Ustalenia zmienisz w „Ustaleniach”, a godziny w „Godzinach”."
-              : "Zapisane w ustaleniach. Tam możesz je zmienić albo usunąć."}
-        </p>
+      {alone.length > 0 && (
+        <ConfirmedAlone
+          changes={alone}
+          dismissed={dismissed}
+          expired={expired}
+          busy={busy}
+          saving={confirm.isPending ? confirm.variables.number : null}
+          onConfirm={(number) =>
+            confirm.mutate({ commandId: data.id, number }, done)
+          }
+          // With other lines above, "Odrzuć" is next to "Zatwierdź zmiany".
+          onDismiss={
+            waits && data.status === "ready" && !data.can_apply
+              ? () => dismiss.mutate({ commandId: data.id }, done)
+              : undefined
+          }
+        />
       )}
-      {applied && data.has_availability && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Dyspozycje są zmienione. Zobaczysz je w „Dyspozycjach”.
-        </p>
-      )}
-      {applied && data.shifts_in && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          {data.shifts_in === "published"
-            ? "Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie."
-            : "Zapisane w szkicu, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz „Opublikuj”."}
-        </p>
-      )}
-      {applied && data.decides_claims && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.
-        </p>
-      )}
-      {applied && data.has_reminder && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Przypomnienie wysłane.
-        </p>
-      )}
-      {applied && data.asks_availability && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz w „Dyspozycjach”.
-        </p>
-      )}
-      {applied && data.has_invites && (
-        <p role="status" className="m-0 text-sm text-prefer">
-          Zaproszone osoby są już w „Pracownicy”. SMS-a nie wysyłamy: powiedz
-          im, żeby zalogowały się w Grafikomacie swoim numerem.
-        </p>
-      )}
+      {/* The app's own sentences about what was saved and where to find it: one for each action of the plan. */}
+      {applied &&
+        data.outcome.map((sentence) => (
+          <p key={sentence} role="status" className="m-0 text-sm text-prefer">
+            {sentence}
+          </p>
+        ))}
       {applied && data.run_id && (
         <RunProgress runId={data.run_id} locationId={locationId} compact />
       )}
-      {dismissed && (
-        <p role="status" className="m-0 text-sm text-ink-muted">
-          {data.has_hours ||
-          data.has_availability ||
-          data.shifts_in ||
-          data.decides_claims ||
-          data.has_reminder ||
-          data.asks_availability
-            ? "Propozycja odrzucona. Nic się nie zmieniło."
-            : "Propozycja odrzucona. Ustawienia pozostały bez zmian."}
-        </p>
-      )}
+      {dismissed &&
+        data.outcome.map((sentence) => (
+          <p key={sentence} role="status" className="m-0 text-sm text-ink-muted">
+            {sentence}
+          </p>
+        ))}
       {data.notes.length > 0 && (
         <ul className="m-0 grid list-none gap-2 rounded-md bg-prefer-not-soft p-3 text-sm text-prefer-not">
           {data.notes.map((note, i) => (
@@ -770,6 +762,7 @@ function CommandReply({
       )}
       {data.effects.length > 0 && (
         <Disclosure
+          helper
           className="text-sm text-ink-muted"
           summary="Porównanie z chwili przygotowania propozycji"
         >
@@ -783,18 +776,127 @@ function CommandReply({
       {!data.reply &&
         !data.question &&
         !data.lines.length &&
+        !alone.length &&
         !applied &&
         !dismissed && (
           <p className="m-0 text-ink-muted">
             Nie mam jeszcze propozycji. Opisz dokładniej, co chcesz zmienić.
           </p>
         )}
-      {(apply.isError || dismiss.isError) && (
+      {(apply.isError || dismiss.isError || confirm.isError) && (
         <InlineError>
-          {errorMessage(apply.error ?? dismiss.error, NETWORK_PROBLEM)}
+          {errorMessage(
+            confirm.error ?? apply.error ?? dismiss.error,
+            NETWORK_PROBLEM,
+          )}
         </InlineError>
       )}
     </>
+  );
+}
+
+/** Changes "Zatwierdź zmiany" never saves (who manages a location…): each has a button that says what it does. */
+function ConfirmedAlone({
+  changes,
+  dismissed,
+  expired,
+  busy,
+  saving,
+  onConfirm,
+  onDismiss,
+}: {
+  changes: ToConfirmOut[];
+  dismissed: boolean;
+  expired: boolean;
+  busy: boolean;
+  saving: number | null;
+  onConfirm: (number: number) => void;
+  onDismiss?: () => void;
+}) {
+  return (
+    <section
+      aria-label="Do osobnego potwierdzenia"
+      className="overflow-hidden rounded-md border border-grid"
+    >
+      <p className="m-0 border-b border-grid bg-paper px-4 py-3 text-sm font-semibold">
+        Do osobnego potwierdzenia
+      </p>
+      <ul className="m-0 grid list-none divide-y divide-grid p-0">
+        {changes.map((change) => (
+          <li key={change.number} className="grid gap-2 p-4">
+            <span>{change.line}</span>
+            {(change.before || change.after) && (
+              <span className="text-sm">
+                Teraz: {change.before || "brak"}. Po zmianie:{" "}
+                <strong>{change.after || "brak"}</strong>.
+              </span>
+            )}
+            {change.state === "done" ? (
+              <span
+                role="status"
+                className="flex items-start gap-1 text-sm text-prefer"
+              >
+                <Check size={18} aria-hidden="true" className="shrink-0" />
+                {change.saved}
+              </span>
+            ) : change.state === "closed" || expired ? (
+              <span className="text-sm text-ink-muted">
+                {dismissed
+                  ? "Odrzucone."
+                  : "Nikt tego nie potwierdził na czas. Napisz polecenie jeszcze raz."}
+              </span>
+            ) : (
+              <div>
+                <Button
+                  size="normal"
+                  disabled={busy}
+                  onClick={() => onConfirm(change.number)}
+                >
+                  {saving === change.number ? "Zapisuję…" : change.button}
+                </Button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {onDismiss && (
+        <div className="border-t border-grid px-4 py-3">
+          <Button
+            variant="quiet"
+            size="normal"
+            disabled={busy}
+            onClick={onDismiss}
+          >
+            Odrzuć
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * The message is about another location of this person: its chat opens with the same words in the field, for the
+ * person to send (docs/plan.md 95). Nothing without the panel's drawer, or once the location is no longer theirs.
+ */
+function OtherChat({ place, text }: { place: OtherLocationOut; text: string }) {
+  const drawer = useAssistantDrawer();
+  const { companyId } = useManager();
+  const overview = useManagerOverview({ company_id: companyId });
+  const live = (overview.data?.data as ManagerOverviewOut | undefined)
+    ?.locations;
+  const there = live?.find((location) => location.id === place.id);
+  if (!drawer || !there) return null;
+  return (
+    <div>
+      <Button
+        variant="secondary"
+        size="normal"
+        onClick={() => drawer.openChat({ locationId: there.id, text })}
+      >
+        Przejdź do rozmowy: {there.name}
+      </Button>
+    </div>
   );
 }
 

@@ -30,6 +30,7 @@ import { errorMessage, failedToRead, NETWORK_PROBLEM } from "../../lib/api-error
 import { periodWords, shortTime, sinceWords } from "../../lib/dates";
 import { useEmployeeChat, useScreenChatScope } from "./employee-chat";
 import { DaysToMark } from "./DaysToMark";
+import { LeaveToAsk } from "./LeaveToAsk";
 import { HoursProposals } from "./HoursProposals";
 import { ShiftsToGive } from "./ShiftsToGive";
 import { ShiftsToTake } from "./ShiftsToTake";
@@ -1299,6 +1300,10 @@ export function RequestsChat({
                   companyId={companyId}
                   marks={request.calendar_marks ?? null}
                 />
+                <LeaveToAsk
+                  companyId={companyId}
+                  leave={request.leave_ask ?? null}
+                />
               </RequestReply>
             </li>
           ))}
@@ -1338,6 +1343,7 @@ export function RequestsChat({
           </p>
         )}
         <Disclosure
+          helper
           className="text-xs text-ink-muted"
           summary="O prośbach i Twoich danych"
         >

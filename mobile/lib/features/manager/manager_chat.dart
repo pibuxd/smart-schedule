@@ -129,7 +129,8 @@ Future<void> openManagerChat(BuildContext context) =>
     Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(builder: (_) => const ManagerChatPage()));
 
 /// The manager's assistant (the website's chat that slides in from the right): about one location, the last one
-/// (or the only one); with several and none chosen yet, the manager picks one first.
+/// (or the only one); with several and none chosen yet, the manager picks one first. With several the button above
+/// the chat names its location and opens the list of them (the website's list "Lokal", docs/plan.md 95).
 class ManagerChatPage extends ConsumerStatefulWidget {
   const ManagerChatPage({super.key});
 
@@ -138,7 +139,45 @@ class ManagerChatPage extends ConsumerStatefulWidget {
 }
 
 class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
-  void _choose(String? locationId) => setState(() => ref.read(managerChatMemoryProvider).location = locationId);
+  void _choose(String locationId) => setState(() => ref.read(managerChatMemoryProvider).location = locationId);
+
+  /// The list of locations in a sheet from the bottom; a tap moves to that location's chat.
+  Future<void> _pick(List<LocationSummaryOut> live, String current) async {
+    final chosen = await showAppSheet<String>(
+      context,
+      title: 'O którym lokalu rozmawiamy?',
+      builder: (sheet) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final location in live) ...[
+            Semantics(
+              selected: location.id == current,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                onPressed: () => Navigator.of(sheet).pop(location.id),
+                child: Row(
+                  children: [
+                    Expanded(child: Text(location.name)),
+                    if (location.id == current) const Icon(Icons.check, size: 20),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+    if (chosen != null && mounted) _choose(chosen);
+  }
+
+  /// A message about another location goes into the field of that location's chat, for the manager to send.
+  void _move(String locationId, String text) {
+    final draft = ref.read(managerChatMemoryProvider).draft(locationId);
+    draft.text = text;
+    draft.selection = TextSelection.collapsed(offset: text.length);
+    _choose(locationId);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -163,25 +202,26 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
                 border: Border(bottom: BorderSide(color: AppColors.grid)),
               ),
               child: Padding(
-                padding: EdgeInsets.fromLTRB(sideGutter(context), 0, sideGutter(context) - gutter + 4, 0),
+                padding: EdgeInsets.symmetric(horizontal: sideGutter(context)),
                 child: Row(
                   children: [
+                    const Text('Lokal', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 12),
                     Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          style: const TextStyle(fontSize: 14),
-                          children: [
-                            const TextSpan(text: 'Lokal: '),
-                            TextSpan(
-                              text: current.name,
-                              style: const TextStyle(fontWeight: FontWeight.w700),
-                            ),
-                          ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: OutlinedButton(
+                          style: OutlinedButton.styleFrom(alignment: Alignment.centerLeft),
+                          onPressed: () => _pick(live!, current.id),
+                          child: Row(
+                            children: [
+                              Expanded(child: Text(current.name, overflow: TextOverflow.ellipsis)),
+                              const Icon(Icons.expand_more, size: 20),
+                            ],
+                          ),
                         ),
-                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    TextButton(onPressed: () => _choose(null), child: const Text('Zmień lokal')),
                   ],
                 ),
               ),
@@ -198,6 +238,8 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
                 locationId: current.id,
                 draft: memory.draft(current.id),
                 readOnly: company.readOnly,
+                places: {for (final location in live!) location.id: location.name},
+                onMove: _move,
               ),
             ),
           ),
@@ -272,10 +314,22 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
 /// answer, newest at the bottom, and the field to write. Approved proposals land in the period's agreements, which
 /// the manager sees and changes on the website. The message being written lives outside ([draft]).
 class ManagerAssistantChat extends ConsumerStatefulWidget {
-  const ManagerAssistantChat({super.key, required this.locationId, required this.draft, this.readOnly = false});
+  const ManagerAssistantChat({
+    super.key,
+    required this.locationId,
+    required this.draft,
+    this.readOnly = false,
+    this.places = const {},
+    this.onMove,
+  });
 
   final String locationId;
   final ChatDraft draft;
+
+  /// The manager's live locations (id: name) and the way to another one's chat with a message in its field: for
+  /// "Przejdź do rozmowy: …" under an answer about another location.
+  final Map<String, String> places;
+  final void Function(String locationId, String text)? onMove;
 
   /// The company's access has expired.
   final bool readOnly;
@@ -369,19 +423,19 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
           Semantics(header: true, child: Text('W czym mogę pomóc?', style: Theme.of(context).textTheme.titleMedium)),
           const SizedBox(height: 8),
           const Text('Zapytaj o grafik, dyspozycje i godziny albo opisz zasadę układania grafiku.', style: _muted),
-          const SizedBox(height: 16),
-          for (final starter in _starters) ...[
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                alignment: Alignment.centerLeft,
-                minimumSize: const Size.fromHeight(touchMain),
-              ),
-              onPressed: !enabled || readOnly ? null : () => _write(starter.text),
-              icon: Icon(starter.icon, size: 22),
-              label: Text(starter.title),
-            ),
-            const SizedBox(height: 8),
-          ],
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final starter in _starters)
+                TextButton.icon(
+                  style: AppButtons.helper(),
+                  onPressed: !enabled || readOnly ? null : () => _write(starter.text),
+                  icon: Icon(starter.icon),
+                  label: Text(starter.title),
+                ),
+            ],
+          ),
         ],
       );
     } else {
@@ -411,6 +465,8 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
             now: now,
             readOnly: row.outsideAgreements ? widget.readOnly : readOnly || row.consumedAt != null,
             onRewrite: () => _write(row.text),
+            places: widget.places,
+            onMove: widget.onMove,
           ),
         );
       }
@@ -492,12 +548,12 @@ class _ManagerAssistantChatState extends ConsumerState<ManagerAssistantChat> {
           sending: _sending != null,
           waiting: waiting,
         ),
-        const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          // A quiet button with an "i", not small grey words that read as a footnote.
+          // A small button with an "i", not grey words that read as a footnote.
           child: TextButton.icon(
-            icon: const Icon(Icons.info_outline, size: 20),
+            style: AppButtons.helper(),
+            icon: const Icon(Icons.info_outline),
             onPressed: () => showAboutManagerAssistant(context),
             label: const Text('Jak działa asystent'),
           ),
@@ -527,6 +583,8 @@ class _Exchange extends StatelessWidget {
     required this.now,
     required this.readOnly,
     required this.onRewrite,
+    this.places = const {},
+    this.onMove,
   });
 
   final AssistantCommandOut row;
@@ -534,6 +592,8 @@ class _Exchange extends StatelessWidget {
   final DateTime now;
   final bool readOnly;
   final VoidCallback onRewrite;
+  final Map<String, String> places;
+  final void Function(String locationId, String text)? onMove;
 
   @override
   Widget build(BuildContext context) {
@@ -578,6 +638,8 @@ class _Exchange extends StatelessWidget {
             expired: !now.isBefore(row.expiresAt),
             readOnly: readOnly,
             onRewrite: onRewrite,
+            places: places,
+            onMove: onMove,
           ),
         ),
       ],
@@ -596,6 +658,8 @@ class CommandReply extends ConsumerStatefulWidget {
     required this.expired,
     required this.readOnly,
     required this.onRewrite,
+    this.places = const {},
+    this.onMove,
   });
 
   final AssistantCommandOut row;
@@ -604,6 +668,8 @@ class CommandReply extends ConsumerStatefulWidget {
   final bool expired;
   final bool readOnly;
   final VoidCallback onRewrite;
+  final Map<String, String> places;
+  final void Function(String locationId, String text)? onMove;
 
   @override
   ConsumerState<CommandReply> createState() => _CommandReplyState();
@@ -612,19 +678,23 @@ class CommandReply extends ConsumerStatefulWidget {
 class _CommandReplyState extends ConsumerState<CommandReply> {
   bool _busy = false;
   bool _applying = false;
+  int? _confirming; // the number of the change whose own button was pressed
   Object? _error;
 
-  Future<void> _decide({required bool apply}) async {
+  Future<void> _decide({bool apply = true, int? confirm}) async {
     final history = ref.read(assistantHistoryProvider(widget.locationId).notifier);
     final container = ProviderScope.containerOf(context, listen: false);
     final api = ref.read(apiProvider).assistant;
     setState(() {
       _busy = true;
       _applying = apply;
+      _confirming = confirm;
       _error = null;
     });
     try {
-      final row = apply
+      final row = confirm != null
+          ? await api.confirmAssistantChange(commandId: widget.row.id, number: confirm)
+          : apply
           ? await api.applyAssistantCommand(commandId: widget.row.id)
           : await api.dismissAssistantCommand(commandId: widget.row.id);
       history.remember(row);
@@ -679,10 +749,24 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
     final closedProposal = ready && row.consumedAt != null && !row.outsideAgreements;
     final needsRefresh = ready && row.lines.isNotEmpty && widget.expired && !closedProposal;
     final disabled = widget.readOnly || _busy;
+    final alone = row.toConfirm;
+    final waits = !widget.expired && alone.any((change) => change.state == ToConfirmOutState.waiting);
     final children = <Widget>[
       if (row.reply != null && row.reply!.isNotEmpty) Text(row.reply!),
       if (row.question != null && row.question!.isNotEmpty)
         Text(row.question!, style: const TextStyle(fontWeight: FontWeight.w600)),
+      // The message is about another location of this manager: its chat opens with the same words in the field.
+      if (row.otherLocation != null &&
+          row.otherLocation!.id != widget.locationId &&
+          widget.onMove != null &&
+          widget.places.containsKey(row.otherLocation!.id))
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton(
+            onPressed: () => widget.onMove!(row.otherLocation!.id, row.text),
+            child: Text('Przejdź do rozmowy: ${widget.places[row.otherLocation!.id]}'),
+          ),
+        ),
       if (row.lines.isNotEmpty)
         _Proposal(
           row: row,
@@ -722,65 +806,32 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
                   FilledButton.icon(
                     onPressed: disabled ? null : () => _decide(apply: true),
                     icon: const Icon(Icons.check, size: 18),
-                    label: Text(_busy && _applying ? 'Zapisuję…' : 'Zatwierdź zmiany'),
+                    label: Text(_busy && _applying && _confirming == null ? 'Zapisuję…' : 'Zatwierdź zmiany'),
                   ),
                   TextButton(onPressed: disabled ? null : () => _decide(apply: false), child: const Text('Odrzuć')),
                 ],
               ),
           ],
         ),
-      if (applied && (row.changesAgreements || row.hasHours))
-        Text(
-          !row.changesAgreements
-              ? 'Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”.'
-              : row.hasHours
-              ? 'Zapisane. Ustalenia zmienisz na stronie, w „Ustaleniach”, a godziny w „Godzinach”.'
-              : 'Zapisane w ustaleniach. Zmienisz je albo usuniesz na stronie, w „Ustaleniach”.',
-          style: const TextStyle(fontSize: 14, color: AppColors.prefer),
+      if (alone.isNotEmpty)
+        _ConfirmedAlone(
+          changes: alone,
+          dismissed: dismissed,
+          expired: widget.expired,
+          disabled: disabled,
+          saving: _busy ? _confirming : null,
+          onConfirm: (number) => _decide(confirm: number),
+          // With other lines above, "Odrzuć" is next to "Zatwierdź zmiany".
+          onDismiss: waits && ready && !row.canApply ? () => _decide(apply: false) : null,
         ),
-      if (applied && row.hasAvailability)
-        const Text(
-          'Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”.',
-          style: TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.shiftsIn != null)
-        Text(
-          row.shiftsIn == AssistantCommandOutShiftsIn.published
-              ? 'Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie.'
-              : 'Zapisane w szkicu, na stronie, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz tam „Opublikuj”.',
-          style: const TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.decidesClaims)
-        const Text(
-          'Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.',
-          style: TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.hasReminder)
-        const Text('Przypomnienie wysłane.', style: TextStyle(fontSize: 14, color: AppColors.prefer)),
-      if (applied && row.asksAvailability)
-        const Text(
-          'Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz na stronie, w „Dyspozycjach”.',
-          style: TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
-      if (applied && row.hasInvites)
-        const Text(
-          'Zaproszenia czekają na stronie, w „Pracownikach”. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały się '
-          'w Grafikomacie swoim numerem.',
-          style: TextStyle(fontSize: 14, color: AppColors.prefer),
-        ),
+      // The app's own sentences about what was saved and where to find it: the server words them for the phone,
+      // one for each action of the plan.
+      if (applied)
+        for (final sentence in row.outcome)
+          Text(sentence, style: const TextStyle(fontSize: 14, color: AppColors.prefer)),
       if (applied && row.runId != null) RunProgress(runId: row.runId!, locationId: widget.locationId),
       if (dismissed)
-        Text(
-          row.hasHours ||
-                  row.hasAvailability ||
-                  row.shiftsIn != null ||
-                  row.decidesClaims ||
-                  row.hasReminder ||
-                  row.asksAvailability
-              ? 'Propozycja odrzucona. Nic się nie zmieniło.'
-              : 'Propozycja odrzucona. Ustawienia pozostały bez zmian.',
-          style: _muted,
-        ),
+        for (final sentence in row.outcome) Text(sentence, style: _muted),
       if (row.notes.isNotEmpty)
         Container(
           padding: const EdgeInsets.all(12),
@@ -794,14 +845,20 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
           ),
         ),
       if (row.effects.isNotEmpty)
-        Fold(
-          title: 'Porównanie z chwili przygotowania propozycji',
+        InlineFold(
+          helper: true,
+          summary: const Text('Porównanie z chwili przygotowania propozycji'),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [for (final effect in row.effects) Text('• $effect', style: _muted)],
           ),
         ),
-      if ((row.reply ?? '').isEmpty && (row.question ?? '').isEmpty && row.lines.isEmpty && !applied && !dismissed)
+      if ((row.reply ?? '').isEmpty &&
+          (row.question ?? '').isEmpty &&
+          row.lines.isEmpty &&
+          alone.isEmpty &&
+          !applied &&
+          !dismissed)
         const Text('Nie mam jeszcze propozycji. Opisz dokładniej, co chcesz zmienić.', style: _muted),
       if (_error != null) InlineError(errorMessage(_error, networkProblem)),
     ];
@@ -922,6 +979,92 @@ class _Proposal extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Changes "Zatwierdź zmiany" never saves (who manages a location…): each has a button that says what it does.
+class _ConfirmedAlone extends StatelessWidget {
+  const _ConfirmedAlone({
+    required this.changes,
+    required this.dismissed,
+    required this.expired,
+    required this.disabled,
+    required this.saving,
+    required this.onConfirm,
+    required this.onDismiss,
+  });
+
+  final List<ToConfirmOut> changes;
+  final bool dismissed;
+  final bool expired;
+  final bool disabled;
+  final int? saving;
+  final ValueChanged<int> onConfirm;
+  final VoidCallback? onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    const line = Border(top: BorderSide(color: AppColors.grid));
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.grid),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            color: AppColors.paper,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: const Text('Do osobnego potwierdzenia', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+          ),
+          for (final change in changes)
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: const BoxDecoration(border: line),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(change.line),
+                  if (change.before.isNotEmpty || change.after.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Teraz: ${_value(change.before)}. Po zmianie: ${_value(change.after)}.',
+                      style: const TextStyle(fontSize: 14),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  if (change.state == ToConfirmOutState.done)
+                    Semantics(
+                      liveRegion: true,
+                      child: Text(change.saved, style: const TextStyle(fontSize: 14, color: AppColors.prefer)),
+                    )
+                  else if (change.state != ToConfirmOutState.waiting || expired)
+                    Text(
+                      dismissed ? 'Odrzucone.' : 'Nikt tego nie potwierdził na czas. Napisz polecenie jeszcze raz.',
+                      style: _muted,
+                    )
+                  else
+                    FilledButton(
+                      onPressed: disabled ? null : () => onConfirm(change.number),
+                      child: Text(saving == change.number ? 'Zapisuję…' : change.button),
+                    ),
+                ],
+              ),
+            ),
+          if (onDismiss != null)
+            Container(
+              alignment: Alignment.centerLeft,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: const BoxDecoration(border: line),
+              child: TextButton(onPressed: disabled ? null : onDismiss, child: const Text('Odrzuć')),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static String _value(String text) => text.isEmpty ? 'brak' : text;
 }
 
 /// How long a run usually takes; after this the chat says it takes longer.

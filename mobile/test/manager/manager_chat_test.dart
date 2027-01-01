@@ -25,12 +25,14 @@ Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
   'effects': [],
   'notes': [],
   'can_apply': true,
+  'to_confirm': [],
   'informational': false,
   'created_at': at(const Duration(minutes: -5)),
   'expires_at': at(const Duration(days: 1)),
   'rule_set_id': 'set1',
   'period_label': 'Grudzień 2026',
   'consumed_at': null,
+  'outcome': <String>[],
   'has_hours': false,
   'hours_only': false,
   'has_invites': false,
@@ -39,6 +41,8 @@ Map<String, Object?> command([Map<String, Object?> over = const {}]) => {
   'has_reminder': false,
   'asks_availability': false,
   'decides_claims': false,
+  'changes_company_rules': false,
+  'changes_days': false,
   'outside_agreements': false,
   'changes_agreements': true,
   'arranges': false,
@@ -58,13 +62,18 @@ Map<String, Object?> instructions({bool enabled = true, bool closed = false}) =>
   'rules': [],
 };
 
+const saved = 'Zapisane w ustaleniach. Zmienisz je albo usuniesz na stronie, w „Ustaleniach”.';
+const nothingChanged = 'Propozycja odrzucona. Nic się nie zmieniło.';
+
 /// The assistant of location l1 (and of [locations]), keeping what was sent and decided like the server.
+/// [says]: the sentences the server puts under a plan after 'apply' and after 'dismiss' (`outcome`).
 FakeServer chatApi({
   List<Map<String, Object?>> history = const [],
   List<Map<String, Object?>>? locations,
   bool enabled = true,
   bool closed = false,
   bool readOnly = false,
+  Map<String, List<String>> says = const {},
 }) {
   var rows = [...history];
   final server = managerServer(readOnly: readOnly)
@@ -93,13 +102,36 @@ FakeServer chatApi({
         rows = [
           for (final old in rows)
             old['id'] == row['id']
-                ? {...old, 'status': decision == 'apply' ? 'applied' : 'dismissed', 'can_apply': false}
+                ? {
+                    ...old,
+                    'status': decision == 'apply' ? 'applied' : 'dismissed',
+                    'can_apply': false,
+                    'outcome':
+                        says[decision] ??
+                        [decision == 'apply' ? saved : 'Propozycja odrzucona. Ustawienia pozostały bez zmian.'],
+                    if (decision == 'dismiss')
+                      'to_confirm': [
+                        for (final change in old['to_confirm']! as List) {...change as Map, 'state': 'closed'},
+                      ],
+                  }
                 : old,
         ];
         return Reply(200, rows.firstWhere((old) => old['id'] == row['id']));
       });
     }
   }
+  server.byDefault('POST /api/assistant-commands/cmd1/confirm/1', (_) {
+    rows = [
+      for (final old in rows)
+        {
+          ...old,
+          'to_confirm': [
+            for (final change in old['to_confirm']! as List) {...change as Map, 'state': 'done'},
+          ],
+        },
+    ];
+    return Reply(200, rows.first);
+  });
   return server;
 }
 
@@ -219,12 +251,45 @@ void main() {
       await openChat(tester, server);
       await tapOn(tester, find.text('Rynek'));
       await tester.enterText(field, 'O Rynku');
-      await tapOn(tester, find.text('Zmień lokal'));
+      // The button above the chat names its location and opens the list of them.
+      await tapOn(tester, find.text('Rynek'));
       await tapOn(tester, find.text('Dworzec'));
       expect(fieldText(tester), isEmpty);
-      await tapOn(tester, find.text('Zmień lokal'));
+      await tapOn(tester, find.text('Dworzec'));
       await tapOn(tester, find.text('Rynek'));
       expect(fieldText(tester), 'O Rynku');
+    });
+
+    testWidgets('moves a message about another location to that location\'s chat, unsent', (tester) async {
+      const text = 'W Dworcu wpisz Ewę jutro na rano';
+      final moved = command({
+        'text': text,
+        'reply': 'To sprawa lokalu Dworzec, a ta rozmowa jest o lokalu Rynek.',
+        'lines': [],
+        'can_apply': false,
+        'other_location': {'id': 'l2', 'name': 'Dworzec'},
+      });
+      final server = chatApi(history: [moved], locations: [place('l1', 'Rynek'), place('l2', 'Dworzec')]);
+      await openChat(tester, server);
+      await tapOn(tester, find.text('Rynek'));
+      await tapOn(tester, find.text('Przejdź do rozmowy: Dworzec'));
+      expect(find.widgetWithText(OutlinedButton, 'Dworzec'), findsOneWidget);
+      expect(fieldText(tester), text);
+      // Only put into the field: the manager sends it. In that location's own chat the button is gone.
+      expect(server.requests.where((r) => r.method == 'POST'), isEmpty);
+      expect(find.text('Przejdź do rozmowy: Dworzec'), findsNothing);
+    });
+
+    testWidgets('offers no chat of a location that is no longer the manager\'s', (tester) async {
+      final gone = command({
+        'reply': 'To sprawa lokalu Huta.',
+        'lines': [],
+        'can_apply': false,
+        'other_location': {'id': 'l9', 'name': 'Huta'},
+      });
+      await openChat(tester, chatApi(history: [gone]));
+      expect(find.text('To sprawa lokalu Huta.'), findsOneWidget);
+      expect(find.textContaining('Przejdź do rozmowy'), findsNothing);
     });
 
     testWidgets('keeps informational replies without approval buttons', (tester) async {
@@ -256,11 +321,14 @@ void main() {
 
     for (final (button, action, words) in [
       ('Zatwierdź zmiany', 'apply', 'Dyspozycje są zmienione. Zobaczysz je na stronie, w „Dyspozycjach”.'),
-      ('Odrzuć', 'dismiss', 'Propozycja odrzucona. Nic się nie zmieniło.'),
+      ('Odrzuć', 'dismiss', nothingChanged),
     ]) {
       testWidgets('says what "$button" did to availability, also in a closed period', (tester) async {
         final server = chatApi(
           closed: true,
+          says: {
+            action: [words],
+          },
           history: [
             command({
               'lines': ['Zmienię dyspozycje: Ewa Nowak, wt. 05.01: „nie mogę”.'],
@@ -279,28 +347,114 @@ void main() {
       });
     }
 
-    for (final (fields, words) in [
-      ({'shifts_in': 'published'}, 'Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie.'),
-      (
-        {'shifts_in': 'draft'},
-        'Zapisane w szkicu, na stronie, w „Grafiku”. Pracownicy zobaczą zmianę, gdy naciśniesz tam „Opublikuj”.',
-      ),
-      ({'has_reminder': true}, 'Przypomnienie wysłane.'),
-      ({'asks_availability': true}, 'Prośba o dyspozycje wysłana. Odpowiedzi zobaczysz na stronie, w „Dyspozycjach”.'),
-      ({'decides_claims': true}, 'Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie.'),
-    ]) {
-      testWidgets('says what an accepted plan did: $fields', (tester) async {
+    testWidgets('says under an accepted plan every sentence the server sends', (tester) async {
+      // Which sentence belongs to which change is the server's list (docs/plan.md 99): a new skill needs no new app.
+      const sentences = [
+        'Opublikowany grafik jest zmieniony. Osoby z tych zmian dostały powiadomienie.',
+        'Przypomnienie wysłane.',
+        'Decyzja o urlopie zapisana. Zobaczysz ją na stronie, w „Urlopach”.',
+      ];
+      final server = chatApi(
+        says: {'apply': sentences},
+        history: [
+          command({'shifts_in': 'published', 'outside_agreements': true, 'changes_agreements': false}),
+          command({
+            'id': 'cmd2',
+            'status': 'dismissed',
+            'can_apply': false,
+            'outcome': [nothingChanged],
+          }),
+        ],
+      );
+      await openChat(tester, server);
+      expect(find.text(sentences[1]), findsNothing);
+      expect(find.text(nothingChanged), findsOneWidget);
+      await tapOn(tester, find.text('Zatwierdź zmiany'));
+      for (final sentence in sentences) {
+        expect(find.text(sentence), findsOneWidget);
+      }
+      expect(find.textContaining('Zapisane w ustaleniach'), findsNothing);
+    });
+
+    testWidgets('says nothing of its own when the server says nothing', (tester) async {
+      final server = chatApi(history: [command()], says: {'apply': []});
+      await openChat(tester, server);
+      await tapOn(tester, find.text('Zatwierdź zmiany'));
+      expect(find.text('Zatwierdzona'), findsOneWidget);
+      expect(find.textContaining('Zapisane'), findsNothing);
+    });
+
+    group('a change with a button of its own', () {
+      const jan = {
+        'number': 1,
+        'line': 'Zaproszę jako kierownika lokalu Rynek: Jan Nowak, 600 100 200.',
+        'before': '',
+        'after': '',
+        'button': 'Zaproś kierownika',
+        'state': 'waiting',
+        'saved': 'Zaproszenie zapisane.',
+      };
+
+      testWidgets('waits for that button also after the plan was accepted', (tester) async {
         final server = chatApi(
           history: [
-            command({...fields, 'outside_agreements': true, 'changes_agreements': false}),
+            command({
+              'to_confirm': [jan],
+            }),
           ],
         );
         await openChat(tester, server);
+        expect(find.text('Do osobnego potwierdzenia'), findsOneWidget);
         await tapOn(tester, find.text('Zatwierdź zmiany'));
-        expect(find.text(words), findsOneWidget);
-        expect(find.textContaining('Zapisane w ustaleniach'), findsNothing);
+        expect(find.text('Zatwierdzona'), findsOneWidget);
+
+        await tapOn(tester, find.text('Zaproś kierownika'));
+
+        expect(server.sent('POST /api/assistant-commands/cmd1/confirm/1'), hasLength(1));
+        expect(find.text('Zaproszenie zapisane.'), findsOneWidget);
+        expect(find.text('Zaproś kierownika'), findsNothing);
       });
-    }
+
+      testWidgets('alone in a plan can be rejected and shows both values', (tester) async {
+        final server = chatApi(
+          history: [
+            command({
+              'lines': [],
+              'can_apply': false,
+              'to_confirm': [
+                {...jan, 'before': '31,00 zł', 'after': '34,00 zł'},
+              ],
+            }),
+          ],
+        );
+        await openChat(tester, server);
+        expect(find.text('Teraz: 31,00 zł. Po zmianie: 34,00 zł.'), findsOneWidget);
+        expect(find.text('Zatwierdź zmiany'), findsNothing);
+
+        await tapOn(tester, find.text('Odrzuć'));
+
+        expect(server.sent('POST /api/assistant-commands/cmd1/dismiss'), hasLength(1));
+        expect(find.text('Odrzucone.'), findsOneWidget);
+      });
+
+      testWidgets('has no button once the plan is too old', (tester) async {
+        await openChat(
+          tester,
+          chatApi(
+            history: [
+              command({
+                'lines': [],
+                'can_apply': false,
+                'expires_at': at(const Duration(minutes: -1)),
+                'to_confirm': [jan],
+              }),
+            ],
+          ),
+        );
+        expect(find.text('Zaproś kierownika'), findsNothing);
+        expect(find.textContaining('Nikt tego nie potwierdził na czas'), findsOneWidget);
+      });
+    });
 
     testWidgets('lets nothing be sent or approved once the period is closed', (tester) async {
       final server = chatApi(history: [command()], closed: true);
@@ -428,6 +582,9 @@ void main() {
             'changes_agreements': false,
           }),
         ],
+        says: {
+          'apply': ['Zapisane. Godziny liczą się od razu, zobaczysz je w „Godzinach”.'],
+        },
       );
       await openChat(tester, server);
       expect(find.text('Do zatwierdzenia'), findsOneWidget);
@@ -491,7 +648,7 @@ void main() {
       await openChat(tester, server);
       expect(field, findsOneWidget);
       expect(server.sent('GET /api/locations/l1/assistant-commands'), isNotEmpty);
-      expect(find.textContaining('Lokal:', findRichText: true), findsNothing);
+      expect(find.text('Lokal'), findsNothing); // one location: nothing to choose from
     });
 
     testWidgets('asks which location first when there are several, and lets the manager switch', (tester) async {
@@ -501,17 +658,22 @@ void main() {
       expect(server.requests.where((r) => r.path.endsWith('/assistant-commands')), isEmpty);
 
       await tapOn(tester, find.text('Dworzec'));
-      expect(find.text('Lokal: Dworzec', findRichText: true), findsOneWidget);
+      expect(find.text('Lokal'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Dworzec'), findsOneWidget);
       expect(server.sent('GET /api/locations/l2/assistant-commands'), isNotEmpty);
-      await tapOn(tester, find.text('Zmień lokal'));
-      expect(find.text('Rynek'), findsOneWidget);
+      expect(server.sent('GET /api/locations/l1/assistant-commands'), isEmpty);
+      // One tap on the name opens the list, one on a location moves to its chat.
+      await tapOn(tester, find.text('Dworzec'));
+      expect(find.text('O którym lokalu rozmawiamy?'), findsOneWidget);
+      await tapOn(tester, find.text('Rynek'));
+      expect(find.widgetWithText(OutlinedButton, 'Rynek'), findsOneWidget);
+      expect(server.sent('GET /api/locations/l1/assistant-commands'), isNotEmpty);
 
       // The chat remembers the last location while the app is open.
-      await tapOn(tester, find.text('Dworzec'));
       await tester.tap(find.byType(BackButton));
       await settle(tester);
       await tapOn(tester, find.text('Asystent'));
-      expect(find.text('Lokal: Dworzec', findRichText: true), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Rynek'), findsOneWidget);
     });
 
     testWidgets('is not there while the company has no access', (tester) async {

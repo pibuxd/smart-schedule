@@ -29,7 +29,7 @@ ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1")
 CSRF_TRUSTED_ORIGINS = env_list("DJANGO_CSRF_TRUSTED_ORIGINS", "http://localhost:8080,http://localhost:5173")
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    "apps.core.admin_site.GrafikomatAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -50,7 +50,10 @@ INSTALLED_APPS = [
     "apps.notifications",
     "apps.assistant",
     "apps.worktime",
+    "apps.leave",
     "apps.pay",
+    "apps.deletions",
+    "apps.history",
     "apps.support",
 ]
 
@@ -106,6 +109,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "pl"
 TIME_ZONE = "Europe/Warsaw"
 USE_I18N = True
+FORMAT_MODULE_PATH = "config.formats"
 USE_TZ = True
 
 STATIC_URL = "/static/"
@@ -195,6 +199,8 @@ PROCRASTINATE_AUTODISCOVER_MODULE_NAME = "tasks"
 # Scheduling engine: time limit of one generation and CPU threads CP-SAT may use for it.
 SOLVER_TIME_LIMIT_S = int(env("SOLVER_TIME_LIMIT_S", "30"))
 SOLVER_WORKERS = int(env("SOLVER_WORKERS", "8"))
+# The search ends with a message for the manager when the whole worker process holds more than this (0 = no limit).
+SOLVER_MEMORY_LIMIT_MB = int(env("SOLVER_MEMORY_LIMIT_MB", "900"))
 
 # The assistant (a language model) reads employees' text requests and the manager's commands. Without a key it is
 # off: requests go to the manager as written and the manager sets rules by hand. OpenRouter is used when its key is

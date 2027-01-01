@@ -12,6 +12,7 @@ from apps.assistant import llm, services, tools
 from apps.assistant.models import AssistantCommand, AssistantRuleSet
 from apps.availability.models import TextRequest
 from apps.notifications.models import Notification
+from apps.rules.models import RuleSetting
 from apps.scheduling.models import SchedulePeriod
 from apps.worktime.models import HoursChange
 from apps.worktime.services import SAME_HOURS, TOO_OLD
@@ -273,13 +274,14 @@ class TestManagerChat:
         self, api, bakery, with_key, monkeypatch
     ):
         b = bakery
-        b["shift"](b["ewa"], b["today"])
+        day = b["today"] - timedelta(days=1)  # it has started, so the difference counts
+        b["shift"](b["ewa"], day)
         next_period(b)
-        body, seen = ask(api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Ewa", b["today"], end="12:00")]))
+        body, seen = ask(api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Ewa", day, end="12:00")]))
 
         assert "Teraz: " in seen["context"] and "(brak)" in seen["context"].split("Zgłoszenia innych godzin")[1]
         assert body["lines"] == [
-            f"Zmienię godziny: Ewa Nowak, {day_words(b['today'])}, 06:00–12:00 zamiast 06:00–14:00 (krócej o 2 h)."
+            f"Zmienię godziny: Ewa Nowak, {day_words(day)}, 06:00–12:00 zamiast 06:00–14:00 (krócej o 2 h)."
         ]
         assert body["hours_only"] and body["can_apply"]
         # The schedule of the agreements' period is published meanwhile: rules could not change, hours still can.
@@ -293,10 +295,10 @@ class TestManagerChat:
         change = HoursChange.objects.get()
         assert change.status == "approved" and change.by_manager and change.employee == b["ewa"]
         assert kinds("hours_set") == [user_of(b["ewa"]).pk]
-        assert hours_of(api, b, b["today"], "Ewa Nowak")["total"] == 6
+        assert hours_of(api, b, day, "Ewa Nowak")["total"] == 6
 
-        back, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Ewa", b["today"], "06:00", "14:00")]))
-        assert back["lines"] == [f"Przywrócę godziny z grafiku: Ewa Nowak, {day_words(b['today'])}, 06:00–14:00."]
+        back, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Ewa", day, "06:00", "14:00")]))
+        assert back["lines"] == [f"Przywrócę poprzednie godziny: Ewa Nowak, {day_words(day)}, 06:00–14:00."]
         assert back["notes"] == [services.HOURS_NOTE]
         assert api.post(f"/api/assistant-commands/{back['id']}/dismiss").json()["notes"] == []
 
@@ -332,12 +334,11 @@ class TestManagerChat:
 
     def test_a_change_over_a_waiting_report_says_so_and_replaces_it(self, api, bakery, with_key, monkeypatch):
         b = bakery
-        ola = b["shift"](b["ola"], b["today"])
+        day = b["today"] - timedelta(days=1)  # it has started, so the difference counts
+        ola = b["shift"](b["ola"], day)
         assert report(api, b, ola, "06:00", "15:00").status_code == 201
 
-        body, _ = ask(
-            api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Pracownik", b["today"], "06:00", "14:30")])
-        )
+        body, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Pracownik", day, "06:00", "14:30")]))
 
         assert body["lines"][0].endswith("Czekające zgłoszenie (06:00–15:00) przestanie czekać.")
         assert api.post(f"/api/assistant-commands/{body['id']}/apply").status_code == 200
@@ -389,6 +390,48 @@ class TestManagerChat:
         assert not body["can_apply"]
         assert "Te godziny nachodzą na inną zmianę tej osoby" in " ".join(body["notes"])
 
+    def test_the_plan_names_the_rules_the_hours_break(self, api, bakery, with_key, monkeypatch):
+        """Accepting saves in spite of what the plan named; a problem that came later stops it."""
+        b = bakery
+        tomorrow, after = b["today"] + timedelta(days=1), b["today"] + timedelta(days=2)
+        ewa = b["shift"](b["ewa"], tomorrow)
+        RuleSetting.objects.create(
+            location=b["location"], rule_code="min_rest_between_shifts", position=1, is_hard=True, params={"hours": 11}
+        )
+        late = manager_plan(hours_changes=[set_hours("Ewa", tomorrow, "15:00", "23:00")])
+        unaware, _ = ask(api, b, monkeypatch, late)
+        assert "przeszkód" not in unaware["lines"][0]
+        b["shift"](b["ewa"], after)
+
+        refused = api.post(f"/api/assistant-commands/{unaware['id']}/apply")
+        assert refused.status_code == 409 and "Te godziny łamią zasady" in refused.json()["detail"]
+        assert not HoursChange.objects.exists()
+
+        body, _ = ask(api, b, monkeypatch, late)
+        assert "Zapiszę to mimo przeszkód: " in body["lines"][0] and "7 h przerwy" in body["lines"][0]
+        applied = api.post(f"/api/assistant-commands/{body['id']}/apply")
+
+        assert applied.status_code == 200, applied.json()
+        ewa.refresh_from_db()
+        ewa.shift.refresh_from_db()
+        assert ewa.forced and ewa.shift.start_at == at(tomorrow, 15) and ewa.shift.end_at == at(tomorrow, 23)
+
+    def test_no_overtime_is_promised_for_a_shift_still_to_come(self, api, bakery, with_key, monkeypatch):
+        b = bakery
+        tomorrow, yesterday = b["today"] + timedelta(days=1), b["today"] - timedelta(days=1)
+        b["shift"](b["ewa"], tomorrow)
+        b["shift"](b["ewa"], yesterday)
+        said = "Ewa będzie od 15:00 do 23:00 (dłużej o 2 h). Różnicę widać potem w „Godzinach”."
+
+        plan = manager_plan(hours_changes=[set_hours("Ewa", tomorrow, "15:00", "23:00")], reply=said)
+        ahead, _ = ask(api, b, monkeypatch, plan, text="Zmień Ewie jutro godziny na 15-23")
+        plan = manager_plan(hours_changes=[set_hours("Ewa", yesterday, "06:00", "16:00")], reply=said)
+        past, _ = ask(api, b, monkeypatch, plan, text="Ewa była wczoraj do 16")
+
+        assert ahead["reply"] == "Ewa będzie od 15:00 do 23:00."
+        assert past["reply"] == "Ewa będzie od 15:00 do 23:00. Różnicę widać potem w „Godzinach”."
+        assert "(nadgodziny: +2 h)" in past["lines"][0] and "nadgodziny" not in ahead["lines"][0]
+
     def test_a_plan_that_went_stale_saves_nothing(self, api, bakery, with_key, monkeypatch):
         b = bakery
         ola = b["shift"](b["ola"], b["today"])
@@ -414,8 +457,9 @@ class TestManagerChat:
 
     def test_a_plan_made_before_a_new_report_or_other_hours_saves_nothing(self, api, bakery, with_key, monkeypatch):
         b = bakery
-        ewa = b["shift"](b["ewa"], b["today"])
-        body, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Ewa", b["today"], end="12:00")]))
+        day = b["today"] - timedelta(days=1)  # it has started, so the difference counts
+        ewa = b["shift"](b["ewa"], day)
+        body, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Ewa", day, end="12:00")]))
         assert body["can_apply"]
         assert report(api, b, ewa, "06:00", "15:00", who=b["ewa"]).status_code == 201  # Ewa writes meanwhile
 
@@ -426,14 +470,14 @@ class TestManagerChat:
         assert applied.json()["detail"].startswith("Godziny tej zmiany zmieniły się od przygotowania propozycji.")
         assert list(HoursChange.objects.values_list("status", flat=True)) == ["pending"]  # her report still waits
 
-        again, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Ewa", b["today"], end="12:00")]))
+        again, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[set_hours("Ewa", day, end="12:00")]))
         assert "Czekające zgłoszenie (06:00–15:00) przestanie czekać." in again["lines"][0]
         api.login(b["manager"])
         other = {"employee_id": str(b["ewa"].pk), "start_time": "06:00", "end_time": "13:00"}
         assert api.post(f"/api/assignments/{ewa.pk}/hours", other).status_code == 200  # the form meanwhile
 
         assert api.post(f"/api/assistant-commands/{again['id']}/apply").status_code == 409
-        assert HoursChange.objects.get(status="approved").end_at == at(b["today"], 13)
+        assert HoursChange.objects.get(status="approved").end_at == at(day, 13)
 
     def test_the_manager_tool_lists_waiting_reports(self, api, bakery):
         b = bakery
@@ -495,3 +539,79 @@ def test_the_answer_schemas_carry_hours_and_null_means_unchanged():
     )
     [item] = llm.parse_answer(raw, llm.EmployeeReply, employee).hours_changes
     assert (item.start_time, item.end_time, item.reason) == ("", "11:00", "")
+
+
+class TestWhichShift:
+    """ "Dopisz Ewie pół godziny, bo została dłużej": the app asks which shift, the model does not guess one."""
+
+    TEXT = "Chcę dopisać pół godziny pracy Ewie, bo została dłużej."
+
+    @pytest.fixture
+    def b(self, bakery, with_key, monkeypatch):
+        # Noon in Warsaw: the shift of today has started, whenever the tests run.
+        noon = at(bakery["today"], 12)
+        monkeypatch.setattr("apps.assistant.which_shift.timezone.now", lambda: noon)
+        return bakery
+
+    def unknown(self, person="Ewa", **times):
+        return llm.HoursSet(person=person, date="", **{"start_time": "", "end_time": "", "reason": "", **times})
+
+    def test_the_last_shifts_are_shown_and_the_answer_makes_the_plan(self, api, b, monkeypatch):
+        yesterday, before = (b["today"] - timedelta(days=n) for n in (1, 3))
+        b["shift"](b["ewa"], yesterday)
+        b["shift"](b["ewa"], before, (14, 0), (22, 0))
+        b["shift"](b["ewa"], b["today"] - timedelta(days=20))  # too long ago
+        b["shift"](b["ewa"], b["today"] + timedelta(days=1))  # not yet
+
+        body, _ = ask(api, b, monkeypatch, manager_plan(reply="Dopiszę to.", hours_changes=[self.unknown()]), self.TEXT)
+
+        assert body["question"] == (
+            "Której zmiany to dotyczy? Napisz dzień. Ostatnie zmiany: Ewa Nowak: "
+            f"{day_words(yesterday)}, 06:00–14:00; {day_words(before)}, 14:00–22:00."
+        )
+        assert not body["can_apply"] and body["lines"] == [] and body["notes"] == []
+
+        # "tej drugiej": no day in the words, but the app's own question named it.
+        done, _ = ask(
+            api,
+            b,
+            monkeypatch,
+            manager_plan(hours_changes=[set_hours("Ewa", before, end="22:30")]),
+            "tej drugiej",
+        )
+        assert done["can_apply"] and "14:00–22:30" in done["lines"][0]
+
+    def test_a_day_the_model_guessed_is_not_taken(self, api, b, monkeypatch):
+        for n in (0, 1):
+            b["shift"](b["ewa"], b["today"] - timedelta(days=n))
+
+        guess = manager_plan(hours_changes=[set_hours("Ewa", b["today"], end="14:30")])
+        body, _ = ask(api, b, monkeypatch, guess, self.TEXT)
+        assert body["question"].startswith("Której zmiany to dotyczy?") and not body["can_apply"]
+
+    @pytest.mark.parametrize("words", ["dziś", "we wtorek", "31 grudnia", "28.12", "na ostatniej zmianie"])
+    def test_a_day_in_the_message_needs_no_question(self, api, b, monkeypatch, words):
+        for n in (0, 1):
+            b["shift"](b["ewa"], b["today"] - timedelta(days=n))
+
+        given = manager_plan(hours_changes=[set_hours("Ewa", b["today"], end="14:30")])
+        body, _ = ask(api, b, monkeypatch, given, f"Dopisz Ewie pół godziny {words}.")
+        assert body["question"] is None and body["can_apply"]
+
+    def test_the_only_recent_shift_is_taken(self, api, b, monkeypatch):
+        b["shift"](b["ewa"], b["today"] - timedelta(days=2))
+
+        given = manager_plan(hours_changes=[self.unknown(end_time="14:30")])
+        body, _ = ask(api, b, monkeypatch, given, "Ewa została do 14:30.")
+        assert body["can_apply"] and day_words(b["today"] - timedelta(days=2)) in body["lines"][0]
+
+        without_hours, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[self.unknown()]), self.TEXT)
+        assert without_hours["question"] == (
+            f"Czy chodzi o tę zmianę: Ewa Nowak, {day_words(b['today'] - timedelta(days=2))}, 06:00–14:00?"
+        )
+
+    def test_nobody_worked_lately(self, api, b, monkeypatch):
+        body, _ = ask(api, b, monkeypatch, manager_plan(hours_changes=[self.unknown()]), self.TEXT)
+
+        assert body["question"] is None and not body["can_apply"]
+        assert "nie ma zmiany z ostatnich 14 dni" in body["notes"][0]

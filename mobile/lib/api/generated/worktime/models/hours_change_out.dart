@@ -21,6 +21,7 @@ class HoursChangeOut {
     required this.differenceMinutes,
     required this.reason,
     required this.byManager,
+    this.inAdvance = false,
     required this.createdAt,
     required this.decidedAt,
     required this.decidedByName,
@@ -53,6 +54,7 @@ class HoursChangeOut {
       differenceMinutes: json["difference_minutes"] as int,
       reason: json["reason"] as String,
       byManager: json["by_manager"] as bool,
+      inAdvance: json.containsKey("in_advance") ? json["in_advance"] as bool : false,
       createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
       decidedAt: json["decided_at"] == null ? null : DateTime.parse(json["decided_at"] as String).toUtc(),
       decidedByName: json["decided_by_name"] as String,
@@ -98,6 +100,8 @@ class HoursChangeOut {
 
   final bool byManager;
 
+  final bool inAdvance;
+
   final DateTime createdAt;
 
   final DateTime? decidedAt;
@@ -124,6 +128,7 @@ class HoursChangeOut {
     "difference_minutes",
     "reason",
     "by_manager",
+    "in_advance",
     "created_at",
     "decided_at",
     "decided_by_name",
@@ -152,6 +157,7 @@ class HoursChangeOut {
     "difference_minutes": this.differenceMinutes,
     "reason": this.reason,
     "by_manager": this.byManager,
+    "in_advance": this.inAdvance,
     "created_at": this.createdAt.toUtc().toIso8601String(),
     "decided_at": this.decidedAt?.toUtc().toIso8601String(),
     "decided_by_name": this.decidedByName,

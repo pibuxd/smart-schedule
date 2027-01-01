@@ -16,22 +16,27 @@ from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.accounts.models import bank_account_ending, normalize_bank_account
-from apps.core.names import by_surname
-from apps.core.schemas import ErrorOut
+from apps.core.names import by_surname, polish_order
+from apps.core.schemas import DeletedOut, ErrorOut
 from apps.notifications.services import notify
-from apps.rules.models import RuleSetting
-from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
-from apps.staffing import day_staffing, removal
+from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
+from apps.staffing import day_staffing, deleting, needed, position_names, removal
 from apps.staffing.models import (
+    MAIN_SET,
+    MAX_SETS,
+    DaySetChoice,
     EmployeeProfile,
     LocationClosure,
     Position,
     PositionExperience,
     ShiftType,
+    SpareStaffingRule,
     StaffingException,
     StaffingRule,
+    Weekday,
     works_in_q,
 )
+from apps.staffing.personal_data import PersonalData
 from apps.staffing.targets import job_hours, month_days
 from apps.tenancy import invitations
 from apps.tenancy.context import TenantContext, context_for
@@ -40,6 +45,8 @@ from apps.tenancy.models import Invitation, InvitationStatus, Location, Membersh
 router = Router(tags=["staffing"])
 
 TOO_MANY_EXPERIENCED = "Doświadczonych nie może być więcej niż wszystkich osób na zmianie."
+
+NEEDED_DAYS = 366
 
 ShiftKind = Literal["fixed", "flexible"]
 # 1 = początkujący, 2 = samodzielny, 3 = doświadczony. Only managers see it (never in employee endpoints).
@@ -88,8 +95,15 @@ class StaffingCellIn(Schema):
     end_time: time | None = None
 
 
+class SpareStaffingCellIn(StaffingCellIn):
+    # 2-5: a whole other set of shifts for that weekday, used on dates when it leaves fewer places empty.
+    staffing_set: int = Field(ge=MAIN_SET + 1, le=MAX_SETS)
+
+
 class StaffingIn(Schema):
-    cells: list[StaffingCellIn] = Field(max_length=2000)
+    cells: list[StaffingCellIn] = Field(max_length=2000)  # the main set of shifts
+    # The spare sets of shifts; left out = they stay as they are (a tab opened before they existed).
+    spare: list[SpareStaffingCellIn] | None = Field(None, max_length=8000)
 
 
 class StaffingCellOut(Schema):
@@ -102,10 +116,14 @@ class StaffingCellOut(Schema):
     end_time: time | None
 
 
+class SpareStaffingCellOut(StaffingCellOut):
+    staffing_set: int
+
+
 class DayCellIn(Schema):
     shift_type_id: UUID
     position_id: UUID
-    count: int = Field(ge=0, le=50)  # 0 = nobody on that date
+    count: int = Field(ge=0, le=day_staffing.MAX_PEOPLE)  # 0 = nobody on that date
     experienced: int = Field(0, ge=0, le=50)
     # Other hours on that date only (required for a flexible shift that has none on that weekday).
     start_time: time | None = None
@@ -117,6 +135,14 @@ class DayStaffingIn(Schema):
 
     cells: list[DayCellIn] = Field(max_length=500)
     note: str = Field("", max_length=200)
+    # The set of shifts to use on this date whatever arranging would choose: 1 = the main one, 2-5 = a spare one (the
+    # date then has no staffing of its own), 0 = arranging chooses again. Left out = the choice stays as it is.
+    day_set: int | None = Field(None, ge=0, le=MAX_SETS)
+
+
+class DaySetOut(Schema):
+    date: date
+    staffing_set: int
 
 
 class StaffingExceptionOut(Schema):
@@ -154,11 +180,49 @@ class ArrangedOut(Schema):
 class LocationSetupOut(Schema):
     positions: list[PositionOut]
     shift_types: list[ShiftTypeOut]
-    staffing: list[StaffingCellOut]
+    staffing: list[StaffingCellOut]  # the main set of shifts of every weekday
+    spare_staffing: list[SpareStaffingCellOut]  # other sets, for weekdays that have them
     exceptions: list[StaffingExceptionOut]
+    day_sets: list[DaySetOut]  # dates with a set of shifts chosen by the manager
     closures: list[ClosureOut]
     # Periods (not over yet) that already have a schedule: staffing changed there works after arranging again.
     arranged: list[ArrangedOut]
+
+
+class NeededSumOut(Schema):
+    name: str
+    shifts: int
+    hours: float
+
+
+class NeededArrangedOut(Schema):
+    start: date
+    end: date
+    published: bool
+    staffed_hours: float
+    unstaffed_hours: float
+    unstaffed_shifts: int
+
+
+class NeededHoursOut(Schema):
+    location_name: str
+    date_from: date
+    date_to: date
+    # Everything the staffing asks for on these days, closed days left out.
+    shifts: int
+    hours: float
+    by_position: list[NeededSumOut]
+    by_shift: list[NeededSumOut]
+    closed_days: list[date]
+    # Days whose staffing was set in the calendar and differs from the weekday's.
+    other_staffing_days: list[date]
+    # Shifts with free hours that have none in the staffing: they are not in the sums.
+    shifts_without_hours: list[str]
+    # How many of these days have a spare set of shifts that arranging may take instead of the main one, which the
+    # sums count: the arranged hours may then differ.
+    days_with_spare_sets: int = 0
+    # Schedules that already exist on these days (the newest version of each period).
+    schedules: list[NeededArrangedOut]
 
 
 class PositionLevel(Schema):
@@ -177,6 +241,11 @@ class EmployeeOut(Schema):
     bank_account: str = ""
     # The person also has an account in another company, so only they change their name and bank account number.
     other_company: bool = False
+    # Whether this manager may change the name and the bank account number: the person themselves, whoever runs their
+    # main location, and only the owner for a manager or an owner. (`other_company` stops everybody.)
+    can_change_account: bool = True
+    # The number may still be corrected: the person has not accepted any invitation and never worked here before.
+    can_change_phone: bool = False
     position_ids: list[UUID]
     experience: ExperienceLevel
     # The level on each of the person's positions (the default `experience` unless set otherwise).
@@ -188,6 +257,11 @@ class EmployeeOut(Schema):
     is_active: bool
     # True for the owner or a manager who also works shifts.
     is_manager: bool
+    # The owner runs every location already, so there is nothing to promote them to and no role to take away.
+    is_owner: bool = False
+    # In a location's list: whether I may remove the person from it, and switch them off the schedule when it is their
+    # main one (managers and the owner: only the owner may).
+    can_remove: bool = True
     # Shifts from today on in drafts not published yet: switching the person off leaves them to be moved.
     draft_shifts: int = 0
     # The person's main location. In the list of another location the person works there as an extra location
@@ -195,7 +269,7 @@ class EmployeeOut(Schema):
     home_location_id: UUID | None = None
     home_location_name: str = ""
     is_home: bool = True
-    # Shifts from today on in published schedules: removing the person leaves them on these shifts.
+    # Shifts from today on in published schedules: removing the person empties the ones that have not started.
     published_shifts: int = 0
     # The person's other locations (main and extra, without the listed one): removing them from the listed location
     # keeps them there.
@@ -212,7 +286,8 @@ class EmployeeIn(Schema):
     # The name belongs to the person's account: changed only when the account is in this company alone.
     first_name: str | None = Field(None, max_length=80)
     last_name: str | None = Field(None, max_length=80)
-    # Also on the account, with the same rule as the name; "" removes it. The person gets a notification.
+    # Also on the account, with the same rules as the name (`EmployeeOut.can_change_account`); "" removes it. The person
+    # gets a notification.
     bank_account: str | None = Field(None, max_length=200)
     # Only until the person accepts the invitation (to correct a typo). Then the number is their login, so only the
     # superadmin changes it (docs/spec.md, "Zmiana numeru telefonu").
@@ -280,6 +355,18 @@ def _exception_out(exc: StaffingException) -> StaffingExceptionOut:
     )
 
 
+def _staffing_fields(rule: StaffingRule | SpareStaffingRule) -> dict:
+    return {
+        "weekday": rule.weekday,
+        "shift_type_id": rule.shift_type_id,
+        "position_id": rule.position_id,
+        "count": rule.count,
+        "experienced": rule.experienced,
+        "start_time": rule.start_time,
+        "end_time": rule.end_time,
+    }
+
+
 def _setup_out(ctx: TenantContext, location: Location) -> LocationSetupOut:
     positions = list(_positions(ctx, location).order_by("name"))
     counts: dict = {}
@@ -292,19 +379,25 @@ def _setup_out(ctx: TenantContext, location: Location) -> LocationSetupOut:
         positions=[_position_out(p, counts) for p in positions],
         shift_types=[_shift_type_out(s) for s in ctx.qs(ShiftType).filter(location=location).order_by("start_time")],
         staffing=[
-            StaffingCellOut(
-                weekday=r.weekday,
-                shift_type_id=r.shift_type_id,
-                position_id=r.position_id,
-                count=r.count,
-                experienced=r.experienced,
-                start_time=r.start_time,
-                end_time=r.end_time,
-            )
+            StaffingCellOut(**_staffing_fields(r))
             for r in ctx.qs(StaffingRule).filter(location=location).order_by("weekday")
+        ],
+        spare_staffing=[
+            SpareStaffingCellOut(staffing_set=r.staffing_set, **_staffing_fields(r))
+            # A version without spare sets hides a position and leaves its rows here (rollback, docs/plan.md 83).
+            for r in ctx.qs(SpareStaffingRule)
+            .filter(location=location, position__removed_at__isnull=True)
+            .order_by("weekday")
         ],
         exceptions=[
             _exception_out(e) for e in ctx.qs(StaffingException).filter(location=location).order_by("date", "pk")
+        ],
+        day_sets=[
+            DaySetOut(date=day, staffing_set=number)
+            for day, number in ctx.qs(DaySetChoice)
+            .filter(location=location, date__gte=timezone.localdate())
+            .order_by("date")
+            .values_list("date", "staffing_set")
         ],
         closures=_closures_out(ctx, location),
         arranged=[
@@ -319,6 +412,46 @@ def _setup_out(ctx: TenantContext, location: Location) -> LocationSetupOut:
             .values_list("start", "end")
             .distinct()
             .order_by("start")
+        ],
+    )
+
+
+@router.get(
+    "/locations/{location_id}/needed-hours", response={200: NeededHoursOut, 400: ErrorOut, 403: ErrorOut, 404: ErrorOut}
+)
+def needed_hours(request, location_id: UUID, date_from: date, date_to: date):
+    """Hours of work the location's staffing asks for on these days, also before there is a schedule."""
+    _, location, _ = _manage(request, Location, location_id)
+    if not 0 <= (date_to - date_from).days < NEEDED_DAYS:
+        raise HttpError(400, "Podaj dni od najwcześniejszego do najpóźniejszego, najwyżej rok naraz.")
+    found = needed.needed(location, date_from, date_to)
+
+    def sums(parts: dict[str, needed.Sum]) -> list[NeededSumOut]:
+        rows = [NeededSumOut(name=name, shifts=s.shifts, hours=round(s.hours, 2)) for name, s in parts.items()]
+        return sorted(rows, key=lambda row: (-row.hours, polish_order(row.name)))
+
+    return NeededHoursOut(
+        location_name=location.name,
+        date_from=date_from,
+        date_to=date_to,
+        shifts=found.total.shifts,
+        hours=round(found.total.hours, 2),
+        by_position=sums(found.by_position),
+        by_shift=sums(found.by_shift),
+        closed_days=found.closed,
+        other_staffing_days=found.different,
+        shifts_without_hours=sorted(found.without_hours, key=polish_order),
+        days_with_spare_sets=len(found.may_take_spare),
+        schedules=[
+            NeededArrangedOut(
+                start=s.start,
+                end=s.end,
+                published=s.published,
+                staffed_hours=round(s.staffed.hours, 2),
+                unstaffed_hours=round(s.empty.hours, 2),
+                unstaffed_shifts=s.empty.shifts,
+            )
+            for s in needed.arranged(location, date_from, date_to)
         ],
     )
 
@@ -356,14 +489,7 @@ def location_setup(request, location_id: UUID):
 )
 def create_position(request, location_id: UUID, payload: PositionIn):
     ctx, location, _ = _change(request, Location, location_id)
-    name = payload.name.strip()
-    if not name:
-        raise HttpError(400, "Podaj nazwę stanowiska.")
-    position = _unique(
-        lambda: Position.objects.for_company(ctx.company).create(company=ctx.company, location=location, name=name),
-        "Takie stanowisko już jest w tym lokalu.",
-    )
-    return Status(201, _position_out(position, {}))
+    return Status(201, _position_out(position_names.add(ctx, location, payload.name), {}))
 
 
 @router.patch(
@@ -372,45 +498,19 @@ def create_position(request, location_id: UUID, payload: PositionIn):
 )
 def update_position(request, position_id: UUID, payload: PositionIn):
     _, position, _ = _change(request, Position, position_id)
-    name = payload.name.strip()
-    if not name:
-        raise HttpError(400, "Podaj nazwę stanowiska.")
-    position.name = name
-    _unique(lambda: position.save(update_fields=["name"]), "Takie stanowisko już jest w tym lokalu.")
-    return _position_out(position, {})
-
-
-def _check_rule_references(ctx: TenantContext, obj: Position | ShiftType, param: str) -> None:
-    # Serialize against saving the location's rules, which store these references in JSON.
-    ctx.qs(Location).select_for_update().get(pk=obj.location_id)
-    references = ctx.qs(RuleSetting).filter(location_id=obj.location_id, **{f"params__{param}": str(obj.pk)})
-    if references.filter(enabled=True).exists():
-        what = "tego stanowiska" if param == "position" else "tej zmiany"
-        raise HttpError(409, f"Najpierw zmień lub wyłącz zasadę lokalu, która używa {what}.")
-    for rule in references:
-        del rule.params[param]
-        rule.save(update_fields=["params"])
+    return _position_out(position_names.rename(position, payload.name), {})
 
 
 @router.delete(
-    "/positions/{position_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/positions/{position_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def delete_position(request, position_id: UUID):
     """Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden
-    (old schedules still show its name), so the manager can always get rid of it."""
+    (old schedules still show its name), so the manager can always get rid of it. For a day it can be restored
+    (docs/plan.md, section 96)."""
     ctx, position, _ = _change(request, Position, position_id)
-    with transaction.atomic():
-        _check_rule_references(ctx, position, "position")
-        if not ctx.qs(Shift).filter(position=position).exists():
-            position.delete()
-        else:
-            ctx.qs(StaffingRule).filter(position=position).delete()
-            ctx.qs(StaffingException).filter(position=position).delete()
-            ctx.qs(PositionExperience).filter(position=position).delete()
-            position.employees.clear()
-            position.removed_at = timezone.now()
-            position.save(update_fields=["removed_at"])
-    return Status(204, None)
+    return DeletedOut(deletion_id=deleting.delete_position(position, ctx.user).pk)
 
 
 def _apply_shift_type(st: ShiftType, payload: ShiftTypeIn) -> None:
@@ -448,15 +548,14 @@ def update_shift_type(request, shift_type_id: UUID, payload: ShiftTypeIn):
 
 
 @router.delete(
-    "/shift-types/{shift_type_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/shift-types/{shift_type_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def delete_shift_type(request, shift_type_id: UUID):
-    """Removes its staffing too. Saved schedules keep their shifts (with the hours copied)."""
+    """Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be
+    restored (docs/plan.md, section 96)."""
     ctx, st, _ = _change(request, ShiftType, shift_type_id)
-    with transaction.atomic():
-        _check_rule_references(ctx, st, "shift_type")
-        st.delete()
-    return Status(204, None)
+    return DeletedOut(deletion_id=deleting.delete_shift_type(st, ctx.user).pk)
 
 
 @router.put(
@@ -464,13 +563,16 @@ def delete_shift_type(request, shift_type_id: UUID):
     response={200: LocationSetupOut, 400: ErrorOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut},
 )
 def save_staffing(request, location_id: UUID, payload: StaffingIn):
-    """The whole weekly table at once: how many people of each position every shift needs on each weekday.
-    Cells with 0 (or left out) mean nobody."""
+    """The whole weekly table at once: how many people of each position every shift needs on each weekday, and the spare
+    sets of shifts. Cells with 0 (or left out) mean nobody."""
     ctx, location, _ = _change(request, Location, location_id)
     shift_types = {st.pk: st for st in ctx.qs(ShiftType).filter(location=location)}
     positions = {p.pk: p for p in _positions(ctx, location)}
-    rows: dict[tuple, StaffingRule] = {}
-    for cell in payload.cells:
+    rows: dict[tuple, StaffingRule | SpareStaffingRule] = {}
+    for cell in [*payload.cells, *(payload.spare or [])]:
+        number, model, which = MAIN_SET, StaffingRule, {}
+        if isinstance(cell, SpareStaffingCellIn):
+            number, model, which = cell.staffing_set, SpareStaffingRule, {"staffing_set": cell.staffing_set}
         st, position = shift_types.get(cell.shift_type_id), positions.get(cell.position_id)
         if st is None or position is None:
             raise HttpError(400, "Obsada może dotyczyć tylko zmian i stanowisk tego lokalu.")
@@ -481,7 +583,7 @@ def save_staffing(request, location_id: UUID, payload: StaffingIn):
         flexible = st.kind == ShiftType.Kind.FLEXIBLE
         start, end = (cell.start_time, cell.end_time) if flexible else (None, None)
         _check_hours(start, end, False, f"Zmiana „{st.name}”")
-        rows[(cell.weekday, st.pk, position.pk)] = StaffingRule(
+        rows[(number, cell.weekday, st.pk, position.pk)] = model(
             company=ctx.company,
             location=location,
             weekday=cell.weekday,
@@ -491,11 +593,27 @@ def save_staffing(request, location_id: UUID, payload: StaffingIn):
             experienced=cell.experienced,
             start_time=start,
             end_time=end,
+            **which,
         )
+    main_days = {weekday for number, weekday, *_ in rows if number == MAIN_SET}
+    for number, weekday, *_ in rows:
+        if weekday not in main_days:
+            raise HttpError(
+                400,
+                f"{Weekday(weekday).label.capitalize()} ma zestaw zapasowy {number - 1}, ale główny jest pusty. "
+                "Uzupełnij główny zestaw tego dnia albo wyłącz zapasowy.",
+            )
     with transaction.atomic():
+        ctx.qs(Location).select_for_update().get(pk=location.pk)  # like deleting and restoring a set
+        spare = deleting.SpareSets(location) if payload.spare is not None else None
         ctx.qs(StaffingRule).filter(location=location).delete()
+        if spare is not None:
+            ctx.qs(SpareStaffingRule).filter(location=location).delete()
         for row in rows.values():
             row.save()
+        if spare is not None:
+            # A spare set that is no longer there can come back for a day (docs/plan.md, section 96).
+            spare.removed(ctx.user)
     return _setup_out(ctx, location)
 
 
@@ -521,7 +639,15 @@ def save_day_staffing(request, location_id: UUID, day: date, payload: DayStaffin
         _check_hours(cell.start_time, cell.end_time, False, f"Zmiana „{st.name}”")
         cells[(st.pk, position.pk)] = cell
     note = payload.note.strip()
+    spare = payload.day_set is not None and payload.day_set > MAIN_SET
+    if spare:
+        if payload.day_set not in day_staffing.weekly_sets(ctx.company.pk, location.pk)[day.weekday()]:
+            raise HttpError(400, "Tego zestawu zapasowego nie ma w tym dniu tygodnia. Wybierz inny zestaw.")
+        cells = {}  # a spare set is used whole: other numbers for the date would be changes of the main one
     with transaction.atomic():
+        removal.lock_company(ctx.company.pk)  # an accepted plan of the assistant compares and saves under it
+        if payload.day_set is not None:
+            day_staffing.choose_day_set(location, day, payload.day_set or None)
         for exc in ctx.qs(StaffingException).filter(location=location, date=day):
             if (exc.shift_type_id, exc.position_id) not in cells:
                 exc.delete()
@@ -552,16 +678,19 @@ def create_closure(request, location_id: UUID, payload: ClosureIn):
     ctx, location, _ = _change(request, Location, location_id)
     if abs((payload.date - timezone.localdate()).days) > 2 * 366:
         raise HttpError(400, "Dzień zamknięcia może być najwyżej dwa lata od dziś. Sprawdź rok.")
-    closure = LocationClosure(company=ctx.company, location=location, date=payload.date, note=payload.note.strip())
-    _unique(closure.save, "Ten dzień jest już na liście dni zamknięcia.")
+    with transaction.atomic():
+        removal.lock_company(ctx.company.pk)
+        closure = day_staffing.close(location, payload.date, payload.note)
     return Status(201, _closures_out(ctx, location, [closure])[0])
 
 
-@router.delete("/closures/{closure_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
+@router.delete("/closures/{closure_id}", response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut})
 def delete_closure(request, closure_id: UUID):
-    _, closure, _ = _change(request, LocationClosure, closure_id)
-    closure.delete()
-    return Status(204, None)
+    ctx, closure, _ = _change(request, LocationClosure, closure_id)
+    with transaction.atomic():
+        removal.lock_company(ctx.company.pk)
+        deletion = deleting.delete_closure(closure, ctx.user)
+    return DeletedOut(deletion_id=deletion.pk)
 
 
 # --------------------------------------------------------------------------------------------- employees
@@ -575,9 +704,12 @@ def _employee_out(
     here: set | None = None,
     other_company: bool | None = None,
     waiting: dict[str, UUID] | None = None,
+    *,
+    personal: PersonalData,
 ) -> EmployeeOut:
     """`position_ids`: all of the person's positions (the revision covers them all). With `location`, only that
-    location's positions are shown. `waiting`: `_waiting_invitations` of the listed location."""
+    location's positions are shown. `waiting`: `_waiting_invitations` of the listed location. `personal`: whose name and
+    bank account number the manager who asks may change."""
     levels = levels or {}
     user = profile.membership.user
     if other_company is None:
@@ -621,6 +753,8 @@ def _employee_out(
         invitation_id=waiting.get(user.shown_phone),
         bank_account=user.bank_account,
         other_company=other_company,
+        can_change_account=personal.why_not_change(profile) is None,
+        can_change_phone=personal.manages_main_location(profile) and invitations.number_can_change(profile),
         position_ids=position_ids,
         experience=profile.experience,
         position_experience=[
@@ -631,6 +765,7 @@ def _employee_out(
         target_fte=profile.target_fte,
         is_active=profile.is_active,
         is_manager=profile.membership.is_manager,
+        is_owner=profile.membership.role == Role.OWNER,
     )
 
 
@@ -699,7 +834,7 @@ def location_employees(request, location_id: UUID):
         ctx.qs(EmployeeProfile)
         .filter(works_in_q(location), removed_at__isnull=True)
         .select_related("membership__user", "home_location")
-        .prefetch_related("extra_locations")
+        .prefetch_related("extra_locations", "membership__locations")
         .order_by("pk")
     )
     profiles.sort(key=lambda p: (not p.is_active, by_surname(p.membership.user)))
@@ -715,10 +850,26 @@ def location_employees(request, location_id: UUID):
         .values_list("user_id", flat=True)
     )
     waiting = _waiting_invitations(location)
+    personal = PersonalData(ctx, profiles)
     return [
         _employee_out(
-            p, positions[p.pk], levels[p.pk], location, here, p.membership.user_id in elsewhere, waiting
-        ).model_copy(update={"draft_shifts": drafts.get(p.pk, 0), "published_shifts": published.get(p.pk, 0)})
+            p,
+            positions[p.pk],
+            levels[p.pk],
+            location,
+            here,
+            p.membership.user_id in elsewhere,
+            waiting,
+            personal=personal,
+        ).model_copy(
+            update={
+                "draft_shifts": drafts.get(p.pk, 0),
+                "published_shifts": published.get(p.pk, 0),
+                "can_remove": removal.may_remove(
+                    ctx.membership, p.membership, location, waiting=p.membership.user.shown_phone in waiting
+                ),
+            }
+        )
         for p in profiles
     ]
 
@@ -768,6 +919,18 @@ def _upcoming_shifts(ctx: TenantContext, profiles, status: str) -> dict:
     return {row["employee"]: row["n"] for row in rows}
 
 
+def _person_in_list(ctx: TenantContext, profile_id: UUID, location: Location | None = None) -> EmployeeOut:
+    """One person as they are now, for the manager who asks."""
+    profile = ctx.qs(EmployeeProfile).select_related("membership__user", "home_location").get(pk=profile_id)
+    return _employee_out(
+        profile,
+        _position_ids([profile])[profile.pk],
+        _position_levels([profile])[profile.pk],
+        location,
+        personal=PersonalData(ctx, [profile]),
+    )
+
+
 @router.post(
     "/locations/{location_id}/employees/me",
     response={200: EmployeeOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
@@ -802,18 +965,15 @@ def add_myself_as_employee(request, location_id: UUID):
         ctx.qs(Invitation).filter(
             location=location, phone_e164=ctx.user.phone_e164, role=Role.EMPLOYEE, status=InvitationStatus.PENDING
         ).update(status=InvitationStatus.ACCEPTED, decided_at=timezone.now())
-    profile = ctx.qs(EmployeeProfile).select_related("membership__user", "home_location").get(pk=profile.pk)
-    return _employee_out(
-        profile, _position_ids([profile])[profile.pk], _position_levels([profile])[profile.pk], location
-    )
+    return _person_in_list(ctx, profile.pk, location)
 
 
 def _changed_account(ctx: TenantContext, profile: EmployeeProfile, payload: EmployeeIn):
     """The person's account with the new name and bank account number applied (not saved) and the names of the
     changed fields, or None when nothing changes.
 
-    The account is shared by every company the person works for, so nothing changes when the person also has
-    another company."""
+    Not every manager of the person may do it (`PersonalData.why_not_change`). The account is shared by every company
+    the person works for, so nothing changes when the person also has another company."""
     user = profile.membership.user
     first = payload.first_name.strip() if payload.first_name is not None else user.first_name
     last = payload.last_name.strip() if payload.last_name is not None else user.last_name
@@ -827,6 +987,7 @@ def _changed_account(ctx: TenantContext, profile: EmployeeProfile, payload: Empl
     changed = [name for name, value in new.items() if value != getattr(user, name)]
     if not changed:
         return None
+    PersonalData(ctx, [profile]).require_change(profile)
     if not first and {"first_name", "last_name"} & set(changed):
         raise HttpError(400, "Wpisz imię.")
     if user.memberships.exclude(company=ctx.company).exists():  # tenant-ok: only checks other companies exist
@@ -848,8 +1009,9 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
     """Name, positions, experience level, monthly maximum and target, or switching the person off
     (history stays). The same for a person who has not accepted the invitation yet, and then also the phone number."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
-    if payload.phone is not None:
-        removal.lock_company(ctx.company.pk)  # another manager may be inviting the new number right now
+    if payload.phone is not None or payload.is_active is not None:
+        # Another manager may be inviting the new number, or the owner making this person a manager, right now.
+        removal.lock_company(ctx.company.pk)
     profile = removal.lock_person(profile)
     location = profile.home_location
     if payload.location_id is not None and payload.location_id != location.pk:
@@ -860,10 +1022,8 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
     ctx.require_writable()
     if profile.removed_at is not None:
         raise HttpError(404, "Nie znaleziono.")
-    if payload.revision is not None:
-        current = _employee_out(profile, _position_ids([profile])[profile.pk], _position_levels([profile])[profile.pk])
-        if current.revision != payload.revision:
-            raise HttpError(409, "Ktoś zmienił dane tej osoby. Zamknij formularz i otwórz go ponownie.")
+    if payload.revision is not None and _person_in_list(ctx, profile.pk).revision != payload.revision:
+        raise HttpError(409, "Ktoś zmienił dane tej osoby. Zamknij formularz i otwórz go ponownie.")
     sent = set(payload.model_fields_set)
     if payload.target_fte is not None and payload.target_hours_month is not None:
         raise HttpError(400, "Wybierz etat albo wpisz własny cel godzin, nie oba naraz.")
@@ -887,10 +1047,14 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
             "Doświadczenie, godziny i wyłączenie z grafiku ustawia kierownik lokalu głównego tej osoby "
             f"({profile.home_location.name}).",
         )
+    if "is_active" in changed:
+        waiting = bool(_waiting_invitations(location, profile.membership.user.shown_phone))
+        if not removal.may_remove(ctx.membership, profile.membership, location, waiting=waiting):
+            raise HttpError(403, removal.ONLY_THE_OWNER_SWITCHES)
     if payload.phone is not None:
         if location.pk != profile.home_location_id:
             raise HttpError(409, f"Numer poprawia kierownik lokalu głównego tej osoby ({profile.home_location.name}).")
-        invitations.change_invited_phone(profile, payload.phone)
+        invitations.change_invited_phone(ctx, profile, payload.phone)
     for field_name in changed:
         setattr(profile, field_name, shared[field_name])
     if (
@@ -936,23 +1100,21 @@ def update_employee(request, employee_id: UUID, payload: EmployeeIn):
         stale = ctx.qs(PositionExperience).filter(employee=profile)
         stale.exclude(position_id__in=own).delete()
         stale.filter(level=profile.experience).delete()
-    profile = ctx.qs(EmployeeProfile).select_related("membership__user", "home_location").get(pk=profile.pk)
-    return _employee_out(
-        profile, _position_ids([profile])[profile.pk], _position_levels([profile])[profile.pk], location
-    )
+    return _person_in_list(ctx, profile.pk, location)
 
 
 @router.delete(
-    "/employees/{employee_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/employees/{employee_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def remove_employee(request, employee_id: UUID, location_id: UUID | None = None):
     """Remove the person from a location (`location_id`, by default their main one). From their only location
-    it is for good: shifts in saved schedules and their hours stay; a plain employee loses access to the company
-    and can come back only through a new invitation. From one of several locations only that location goes; the
-    person keeps working in the others (docs/plan.md, section 27)."""
+    it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
+    access to the company and can come back only through a new invitation. From one of several locations only that
+    location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
+    removed only by the owner (section 84). For a day the removal can be undone (section 96)."""
     ctx, profile = context_for(request, EmployeeProfile, employee_id)
     location = ctx.get(Location, pk=location_id) if location_id else profile.home_location
     ctx.require_manager_of(location)
     ctx.require_writable()
-    removal.remove_from_location(profile, location)
-    return Status(204, None)
+    return DeletedOut(deletion_id=removal.remove_from_location(profile, location, ctx.user).pk)

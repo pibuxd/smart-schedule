@@ -6,6 +6,7 @@ import { chooseDate } from '../../test/date'
 import { chooseOption, findSelect, openSelect } from '../../test/select'
 import { ScheduleScreen } from './ScheduleScreen'
 import { AsManager } from './test-utils'
+import { UndoProvider } from './Undo'
 
 const period = {
   id: 'p1',
@@ -80,8 +81,8 @@ const version = {
     shift('s3', '2026-12-02', null),
   ],
   employees: [
-    { id: 'e1', name: 'Anna Wróbel', position_ids: ['pos1'], hours: 8, shifts: 1, target_hours: 100, max_hours: 120, active: true },
-    { id: 'e2', name: 'Marek Zając', position_ids: ['pos1'], hours: 8, shifts: 1, target_hours: null, max_hours: null, active: true },
+    { id: 'e1', name: 'Anna Wróbel', position_ids: ['pos1'], hours: 8, shifts: 1, hours_total: 8, hours_missing: 92, target_hours: 100, max_hours: 120, active: true },
+    { id: 'e2', name: 'Marek Zając', position_ids: ['pos1'], hours: 8, shifts: 1, hours_total: 8, hours_missing: 0, target_hours: null, max_hours: null, active: true },
   ],
   positions: [{ id: 'pos1', name: 'Sprzedawca' }],
   hard_problems: [],
@@ -228,6 +229,29 @@ describe('ScheduleScreen', () => {
     expect(screen.getByRole('button', { name: /^Bez obsady/ })).toBeInTheDocument()
     expect(screen.getByText('nic do oceny')).toBeInTheDocument()
     expect(screen.getByText('Nie chcę zamykać w piątki.')).toBeInTheDocument()
+  })
+
+  it('sums up the hours under the grid and marks who has too few', async () => {
+    const [anna, marek] = version.employees
+    const employees = [
+      { ...anna, hours: 100, hours_elsewhere: 40, hours_total: 140, job_fte: 100, job_hours: 152, hours_missing: 12, max_hours: null },
+      { ...marek, hours: 90.5, hours_total: 90.5, hours_missing: 9.5, target_hours: 100 },
+      { ...marek, id: 'e3', name: 'Ola Kos', hours: 130, hours_total: 130, hours_missing: 0, target_hours: 120, max_hours: 125 },
+    ]
+    api({ version: { ...version, employees } })
+    show()
+    const table = await screen.findByRole('table', { name: 'Godziny osób w tym grafiku' })
+
+    expect(within(table).getByRole('columnheader', { name: 'Suma' })).toBeInTheDocument()
+    const row = (name: string) => within(table).getByText(name).closest('tr')!
+    expect(row('Anna Wróbel')).toHaveTextContent('brakuje 12 godz. do pełnego etatu')
+    expect(row('Anna Wróbel')).toHaveTextContent('100+40 w innych lokalach140')
+    expect(row('Marek Zając')).toHaveTextContent('brakuje 9,5 godz. do celu')
+    expect(row('Ola Kos')).not.toHaveTextContent('brakuje')
+    expect(row('Ola Kos')).toHaveTextContent('130ponad maks.')
+    expect(row('Razem')).toHaveTextContent('Razem3320,5360,5')
+    // Only a job is counted above the table: a manager's own target is not the law.
+    expect(screen.getByText(/Mniej godzin, niż wynosi etat: 1 osoba/)).toBeInTheDocument()
   })
 
   it('folds the rules and the unmet requests, with what is inside said in the heading', async () => {
@@ -534,6 +558,31 @@ describe('ScheduleScreen', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/versions/v1')).toBe(true))
   })
 
+  it('offers "Cofnij" right after deleting, and it restores what the server wrote down', async () => {
+    const calls = mockApi((method, path) => {
+      if (method === 'GET' && path === '/api/locations/l1/periods') return [200, [period]]
+      if (method === 'GET' && path === '/api/versions/v1') return [200, version]
+      if (method === 'DELETE' && path === '/api/versions/v1') return [200, { deletion_id: 'd1' }]
+      if (method === 'POST' && path === '/api/deletions/d1/restore') return [200, { deletion: {}, notes: [] }]
+      return [404, { detail: 'Nie ma.' }]
+    })
+    renderScreen(
+      <AsManager>
+        <UndoProvider>
+          <ScheduleScreen locationId="l1" today={new Date(2026, 10, 26)} />
+        </UndoProvider>
+      </AsManager>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: 'Usuń szkic' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Usunąć szkic grafiku?' })
+    expect(within(sheet).getByText('Przez 24 godziny możesz to przywrócić w „Usunięte”.')).toBeInTheDocument()
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń szkic' }))
+    expect(await screen.findByText('Usunięto szkic grafiku.')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cofnij' }))
+    expect(await screen.findByText('Przywrócono.')).toBeInTheDocument()
+    expect(calls.some((c) => c.method === 'POST' && c.url === '/api/deletions/d1/restore')).toBe(true)
+  })
+
   it('says the attempt before the draft comes back', async () => {
     const h = version.history[0]
     api({
@@ -570,7 +619,7 @@ describe('ScheduleScreen', () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Usuń szkic' }))
     const sheet = await screen.findByRole('dialog')
-    expect(within(sheet).getByText(/Wersja 1 zniknie na dobre z historii\. Bieżący grafik zostaje bez zmian/)).toBeInTheDocument()
+    expect(within(sheet).getByText(/Wersja 1 zniknie z historii\. Bieżący grafik zostaje bez zmian/)).toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, usuń szkic' }))
     await waitFor(() => expect(calls.some((c) => c.method === 'DELETE' && c.url === '/api/versions/v1')).toBe(true))
   })
@@ -641,12 +690,13 @@ describe('ScheduleScreen', () => {
     expect(within(sheet).getByText(/Bez przyjętego zaproszenia: Ewa Lis, Jan Kot/)).toBeInTheDocument()
   })
 
-  it('gives the version on screen as an Excel file, a draft too', async () => {
+  it('gives the version on screen as an Excel or CSV file, a draft too', async () => {
     api()
     show()
     const link = await screen.findByRole('link', { name: 'Pobierz do Excela' })
     expect(link).toHaveAttribute('href', '/api/versions/v1/schedule.xlsx')
     expect(link).toHaveAttribute('download')
+    expect(screen.getByRole('link', { name: 'Pobierz CSV' })).toHaveAttribute('href', '/api/versions/v1/schedule.csv')
   })
 
   it('a published schedule can be looked at but corrected only through a new draft', async () => {
@@ -686,7 +736,8 @@ describe('ScheduleScreen', () => {
       const calls = api({ version: published })
       show()
       const sheet = await ask()
-      expect(sheet.getByText('Grafik zniknie na dobre razem z poprawkami.')).toBeInTheDocument()
+      expect(sheet.getByText('Grafik zniknie razem z poprawkami.')).toBeInTheDocument()
+      expect(sheet.getByText('Przez 24 godziny możesz to przywrócić w „Usunięte”.')).toBeInTheDocument()
       expect(sheet.getByText(/Pracownicy nie zobaczą już usuniętych zmian .* i dostaną powiadomienie/)).toBeInTheDocument()
       expect(sheet.getByText(/Okres wróci do zbierania dyspozycji\. Potem możesz ułożyć nowy grafik/)).toBeInTheDocument()
       expect(calls.some((c) => c.method === 'DELETE')).toBe(false)
@@ -764,8 +815,8 @@ describe('ScheduleScreen', () => {
   })
 
   it('shows other hours on a published shift and lets the manager change them', async () => {
-    const worked = { start_at: '', end_at: '', start_time: '06:00', end_time: '15:00', hours: 9, difference_minutes: 60, by_manager: false }
-    const anna = shift('s1', '2026-12-01', ['e1', 'Anna Wróbel'], { assignment_id: 'as1', worked })
+    const before = { start_time: '06:00', end_time: '13:00', difference_minutes: 60, by_manager: false }
+    const anna = shift('s1', '2026-12-01', ['e1', 'Anna Wróbel'], { assignment_id: 'as1', changed_from: before })
     const marek = shift('s2', '2026-12-01', ['e2', 'Marek Zając'], {
       assignment_id: 'as2',
       hours_report: { id: 'h1', start_time: '06:00', end_time: '12:00', hours: 6, difference_minutes: -120, reason: '' },
@@ -775,17 +826,18 @@ describe('ScheduleScreen', () => {
       if (method === 'GET' && path.endsWith('/periods')) return [200, [{ ...period, status: 'published' }]]
       if (method === 'GET' && path === '/api/versions/v1') return [200, published]
       if (method === 'GET' && path.endsWith('/explain')) return [200, { ...explanation, shift: marek, candidates: [] }]
+      if (method === 'POST' && path === '/api/assignments/as2/hours/check') return [200, { problems: [] }]
       if (method === 'POST' && path === '/api/assignments/as2/hours')
-        return [200, { assignment_id: 'as2', planned_start_time: '06:00', planned_end_time: '14:00', worked: null }]
+        return [200, { assignment_id: 'as2', start_time: '06:00', end_time: '12:30', changed_from: null }]
       return [404, { detail: 'Nie ma.' }]
     })
     show()
-    expect(await screen.findByRole('button', { name: /Anna Wróbel, 06:00–14:00, .*naprawdę 06:00–15:00/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Anna Wróbel, 06:00–14:00, .*wcześniej 06:00–13:00/ })).toBeInTheDocument()
     expect(screen.getByText('inne godziny (w karcie zmiany)')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /Marek Zając, .*czeka zgłoszenie innych godzin/ }))
     const hours = await screen.findByRole('region', { name: 'Godziny pracy' })
-    expect(hours).toHaveTextContent('Liczą się godziny z grafiku: 06:00–14:00.')
+    expect(hours).toHaveTextContent('06:00–14:00')
     expect(hours).toHaveTextContent('Marek Zając zgłasza 06:00–12:00 (krócej o 2 h)')
     fireEvent.click(within(hours).getByRole('button', { name: 'Zmień godziny' }))
     fireEvent.change(within(hours).getByLabelText('Do'), { target: { value: '12:30' } })
@@ -797,6 +849,7 @@ describe('ScheduleScreen', () => {
         start_time: '06:00',
         end_time: '12:30',
         reason: '',
+        force: false,
       }),
     )
   })
@@ -817,6 +870,30 @@ describe('ScheduleScreen', () => {
     expect(
       await screen.findByText('Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostaną bez zmian.'),
     ).toBeInTheDocument()
+  })
+
+  it('suggests moved hours under a draft with a shift without a person', async () => {
+    api()
+    show()
+    const notice = await screen.findByRole('region', { name: 'Widełki godzin' })
+    expect(notice).toHaveTextContent('Bez obsady: 1 zmiana. Możesz spróbować ułożyć grafik z widełkami')
+    fireEvent.click(within(notice).getByRole('button', { name: 'Ułóż z widełkami' }))
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Ułożyć grafik z widełkami?')
+    // The same button stays among the others at the top.
+    expect(screen.getAllByRole('button', { name: 'Ułóż z widełkami', hidden: true }).length).toBeGreaterThan(1)
+  })
+
+  it('does not suggest them again once the schedule was arranged that way, or when every shift has a person', async () => {
+    api({ version: { ...version, with_flex: true } })
+    const first = show()
+    expect(await screen.findByRole('button', { name: 'Ułóż z widełkami' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Widełki godzin' })).not.toBeInTheDocument()
+    first.unmount()
+
+    api({ version: { ...version, scores: { ...scores, holes: 0, is_complete: true } } })
+    show()
+    expect(await screen.findByRole('button', { name: 'Ułóż z widełkami' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Widełki godzin' })).not.toBeInTheDocument()
   })
 
   it('shows one day on a phone, first the one with an empty shift, chosen on the strip', async () => {

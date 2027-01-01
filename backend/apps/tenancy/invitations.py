@@ -36,6 +36,10 @@ PENDING_AS = {
 ALREADY_OWNER = "Ta osoba jest już właścicielem tej firmy."
 ALREADY_IN_COMPANY = "Osoba z tym numerem jest już w tej firmie."
 NUMBER_IS_LOGIN = "Ta osoba loguje się tym numerem, więc zmienia go tylko administrator Grafikomatu."
+CANCELLED_BY = {
+    Role.MANAGER: "Zaproszenie kierownika anuluje tylko właściciel firmy.",
+    Role.OWNER: "Zaproszenie właściciela anuluje tylko zespół Grafikomatu.",
+}
 # Not "wyżej na liście": the first one may be invited already and gone from the screen.
 REPEATED = "Ten numer powtarza się na liście."
 # People invited at once from one list (the screen and the assistant).
@@ -181,13 +185,41 @@ def create_invitation(
         positions = live_positions(location, position_ids)
         invitation.positions.set(positions)
         _add_invited(invitation, positions)
+    else:
+        from apps.history.services import record
+
+        record(
+            f"{role}_invited",
+            company_id=location.company_id,
+            user=invited_by,
+            location=location,
+            invitation=invitation,
+        )
     return invitation
 
 
-def change_invited_phone(profile: EmployeeProfile, raw: str) -> None:
+def may_decide(ctx, role: str) -> bool:
+    """Whether this manager of the location sends, cancels and readdresses invitations in this role: a manager's belong
+    to the owner, an owner's to the Grafikomat team. `ctx` is their TenantContext."""
+    if role == Role.OWNER:
+        return ctx.is_support
+    return role == Role.EMPLOYEE or ctx.role == Role.OWNER
+
+
+def number_can_change(profile: EmployeeProfile) -> bool:
+    """Nobody logs in to the company with this number yet, so a typo in it can be corrected. Not for somebody who worked
+    here before and was invited back: the number is the one of their account, and the profile is their own history (past
+    shifts, pay, requests), which only they may open. Their membership is then older than the stand-in that replaced
+    their account (`_add_invited`)."""
+    user = profile.membership.user
+    return bool(user.invited_phone) and user.date_joined <= profile.membership.created_at
+
+
+def change_invited_phone(ctx, profile: EmployeeProfile, raw: str) -> None:
     """The manager corrects the number of somebody who has not accepted yet (a typo would leave them without a login
-    code): their invitations wait for the new number, everything set up for them stays. Call inside a transaction
-    that holds the company (`lock_company`) and the person."""
+    code): their invitations wait for the new number, everything set up for them stays. An invitation this manager could
+    not send (`may_decide`) stays with the number it was sent to. `ctx` is the manager's TenantContext. Call inside a
+    transaction that holds the company (`lock_company`) and the person."""
     user = profile.membership.user
     try:
         phone = invitable_phone(raw)
@@ -195,12 +227,13 @@ def change_invited_phone(profile: EmployeeProfile, raw: str) -> None:
         raise HttpError(400, exc.messages[0]) from exc
     if phone == user.shown_phone:
         return
-    if not user.invited_phone:
+    if not number_can_change(profile):
         raise HttpError(409, NUMBER_IS_LOGIN)
     pending = Invitation.objects.for_company(profile.company_id).filter(status=InvitationStatus.PENDING)
     if member_with_number(profile.company_id, phone) is not None or pending.filter(phone_e164=phone).exists():
         raise HttpError(409, ALREADY_IN_COMPANY)
-    pending.filter(phone_e164=user.invited_phone).update(phone_e164=phone)
+    roles = [role for role in Role.values if may_decide(ctx, role)]
+    pending.filter(phone_e164=user.invited_phone, role__in=roles).update(phone_e164=phone)
     user.invited_phone = phone
     user.save(update_fields=["invited_phone"])
 
@@ -428,8 +461,8 @@ def accept_invitation(invitation_id, user) -> Invitation:
 
 
 def _tell_managers_declined(invitation: Invitation) -> None:
-    """The person leaves the location's list with their answer; shifts still ahead in a published schedule need
-    someone else."""
+    """The person leaves the location's list with their answer; their shifts still ahead in a published schedule
+    become empty and need someone else."""
     from apps.scheduling.models import Assignment, ScheduleVersion
 
     location = invitation.location
@@ -447,12 +480,13 @@ def _tell_managers_declined(invitation: Invitation) -> None:
         "location_id": str(location.pk),
         "count": len(dates),
         "date": dates[0].isoformat() if dates else None,
+        "freed": True,
     }
     notify(invitation.company_id, location_manager_ids(location), "invitation_declined", payload)
 
 
-def _leave(invitation: Invitation) -> None:
-    """The invitation came to nothing, so the person does not work in the location after all."""
+def _leaving_with(invitation: Invitation) -> EmployeeProfile | None:
+    """The person who works in the location only because of this invitation: when it comes to nothing, they leave."""
     membership = member_with_number(invitation.company_id, invitation.phone_e164)
     profile = getattr(membership, "employee_profile", None)
     if (
@@ -461,7 +495,8 @@ def _leave(invitation: Invitation) -> None:
         and profile.removed_at is None
         and profile.works_in(invitation.location)
     ):
-        remove_from_location(profile, invitation.location)
+        return profile
+    return None
 
 
 @transaction.atomic
@@ -470,12 +505,27 @@ def decline_invitation(invitation_id, user) -> Invitation:
     invitation = _decide(invitation_id, InvitationStatus.DECLINED, phone_e164=user.phone_e164)
     if invitation.role == Role.EMPLOYEE:
         _tell_managers_declined(invitation)
-    _leave(invitation)
+    profile = _leaving_with(invitation)
+    if profile is not None:
+        remove_from_location(profile, invitation.location, waiting=True)
     return invitation
 
 
 @transaction.atomic
-def cancel_invitation(invitation: Invitation) -> Invitation:
+def cancel_invitation(invitation: Invitation, by=None, via: str = "screen") -> Invitation:
+    """An invited employee leaves the location's list with the invitation. A manager's cancelling can be restored for
+    a day (docs/plan.md, section 96): `invitation.deletion` is then the entry of the list "Usunięte"."""
+    from apps.deletions import people
+
+    lock_company(invitation.company_id)
+    profile = _leaving_with(invitation)
+    # Made while the invitation still waits, so restoring the person makes it wait for an answer again.
+    leaving = None
+    if profile is not None and by is not None:
+        leaving = people.Leaving(profile.membership, invitation.location, by, via)
     invitation = _decide(invitation.pk, InvitationStatus.CANCELLED)
-    _leave(invitation)
+    invitation.deletion = None
+    if profile is not None:
+        remove_from_location(profile, invitation.location, by, waiting=True, leaving=leaving)
+        invitation.deletion = leaving.done(people.PERSON) if leaving is not None else None
     return invitation

@@ -12,6 +12,9 @@ from apps.assistant.api import router as assistant_router
 from apps.availability.api import router as availability_router
 from apps.billing.api import router as billing_router
 from apps.core.api import router as core_router
+from apps.deletions.api import router as deletions_router
+from apps.history.api import router as history_router
+from apps.leave.api import router as leave_router
 from apps.marketplace.api import router as marketplace_router
 from apps.notifications.api import router as notifications_router
 from apps.pay.api import router as pay_router
@@ -81,7 +84,10 @@ api.add_router("/", marketplace_router)
 api.add_router("/", notifications_router)
 api.add_router("/", assistant_router)
 api.add_router("/", worktime_router)
+api.add_router("/", leave_router)
 api.add_router("/", pay_router)
+api.add_router("/", deletions_router)
+api.add_router("/", history_router)
 api.add_router("/", support_router)
 
 

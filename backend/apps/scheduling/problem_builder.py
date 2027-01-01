@@ -5,7 +5,8 @@ Everything company-specific is resolved here, so the engine only sees plain data
 - slots from the weekly staffing table and the date exceptions; a flexible shift without hours stops the run
   (days that have passed keep the shifts of the published version, so a later change of settings does not
   rewrite history), plus what the manager wrote by hand in the newest version: shifts outside the settings and
-  other hours of single places (`Shift.own_hours`);
+  other hours of single places (`Shift.own_hours`). A weekday with several sets of shifts gives the slots of all of
+  them for the engine to choose from (`Slot.staffing_set`), except on dates where the set is settled (`_settle_sets`);
 - active employees of the locations, plus anyone already in a pinned or past slot;
 - rules of the location group with the location's own changes on top, in one list ordered by importance;
 - text requests: interpreted ones as their type, unread or unclear ones as "other" (left to the manager);
@@ -16,9 +17,9 @@ Everything company-specific is resolved here, so the engine only sees plain data
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from datetime import date, time, timedelta
+from datetime import date, datetime, time, timedelta
 from functools import cached_property
 from zoneinfo import ZoneInfo
 
@@ -31,15 +32,16 @@ from apps.availability.models import AvailabilityDay, TextRequest
 from apps.rules.models import RuleSetting
 from apps.rules.models import WeightProfile as WeightProfileModel
 from apps.rules.services import merge, rule_configs
-from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.models import MOVED, Assignment, SchedulePeriod, ScheduleVersion, Shift
+from apps.staffing.day_staffing import DaySet, Need, Place, chosen_sets, closest_set, weekly_sets
 from apps.staffing.models import (
+    MAIN_SET,
     EmployeeProfile,
     LocationClosure,
     Position,
     PositionExperience,
     ShiftType,
     StaffingException,
-    StaffingRule,
     works_in_q,
 )
 from apps.staffing.targets import target_by_month
@@ -241,6 +243,23 @@ class BuiltProblem:
     sources: dict[str, SlotSource]
     # Notes for the manager about settings that could not be used (e.g. a flexible shift without hours).
     notes: list[str] = field(default_factory=list)
+    # (location, day) -> the spare set of shifts of days where it was settled before arranging (a pin, a started shift).
+    settled_sets: dict[tuple[str, date], int] = field(default_factory=dict)
+    # (location, day) -> the set the manager chose for that date in the settings (also the main one).
+    chosen_sets: dict[tuple[str, date], int] = field(default_factory=dict)
+
+    def with_sets(self, chosen: Mapping[tuple[str, date], int]) -> BuiltProblem:
+        """The same with one set of shifts for every day, as the generator chose (`Problem.with_sets`)."""
+        return replace(self, problem=self.problem.with_sets(chosen))
+
+    def with_hours(self, moved: Mapping[str, tuple[datetime, datetime]]) -> BuiltProblem:
+        """The same with the hours the generator moved ("Ułóż z widełkami"): saved like hours written by hand."""
+        if not moved:
+            return self
+        sources = {
+            key: replace(source, own_hours=key in moved or source.own_hours) for key, source in self.sources.items()
+        }
+        return replace(self, problem=self.problem.with_hours(moved), sources=sources)
 
     def period_of(self, location_id: str) -> SchedulePeriod:
         return next(p for p in self.periods if str(p.location_id) == location_id)
@@ -249,6 +268,21 @@ class BuiltProblem:
 def slot_key(day: date, shift_type_id: str, position_id: str, place: int) -> str:
     """Stable between versions: the same date, shift, position and place number is the same slot."""
     return f"{day.isoformat()}/{shift_type_id}/{position_id}/{place}"
+
+
+def saved_places(shifts: Iterable[Shift], tz: ZoneInfo) -> list[Place]:
+    """Shifts of a saved schedule as places of a set of shifts (`closest_set`), without those outside the settings."""
+    return [
+        Place(
+            s.slot_key,
+            s.shift_type_id,
+            s.position_id,
+            s.start_at.astimezone(tz).time(),
+            s.end_at.astimezone(tz).time(),
+        )
+        for s in shifts
+        if s.shift_type_id is not None
+    ]
 
 
 def _days(start: date, end: date):
@@ -321,6 +355,9 @@ class _Reader:
         self.notes: list[str] = []
         self.sources: dict[str, SlotSource] = {}
         self.started: set[str] = set()  # today's slots that keep their published people
+        self.preferred_sets: dict[tuple[str, date], int] = {}
+        self.settled_sets: dict[tuple[str, date], int] = {}
+        self.chosen_sets: dict[tuple[str, date], int] = {}
 
         versions = ScheduleVersion.objects.for_company(self.company_id).filter(period__in=self.periods)
         self.published = {v.period_id: v for v in versions.filter(status=ScheduleVersion.Status.PUBLISHED)}
@@ -356,7 +393,7 @@ class _Reader:
                 .filter(location=period.location, date__range=(self.start, self.end))
                 .values_list("date", flat=True)
             )
-            planned = self._staffing_slots(period.location, frozen_days | closed)
+            planned = self._staffing_slots(period.location, frozen_days | closed, published, newest)
             planned = [slot for slot in planned if slot.id not in self.started]
             slots += self._with_own_hours(newest, past, planned, closed - frozen_days)
         return slots
@@ -371,6 +408,11 @@ class _Reader:
             return [*past, *planned]
         settings = dict(self.sources)  # reading the version below writes over them
         by_day = self._version_slots(newest)
+        # Hours the generator moved come back to the usual ones, unless the manager pinned the place since.
+        moved = set((newest.scores or {}).get(MOVED, ()))
+        if moved:
+            pins = self.qs(Assignment).filter(shift__version=newest, shift__slot_key__in=moved, pinned=True)
+            moved -= set(pins.values_list("shift__slot_key", flat=True))
         now = {slot.id: slot for day in sorted(by_day) for slot in by_day[day]}
 
         def as_now(slot: Slot) -> Slot:
@@ -379,8 +421,9 @@ class _Reader:
         past = [slot for slot in past if slot.id in now or not settings[slot.id].outside_settings]
         past = [as_now(slot) if slot.id in now else slot for slot in past]
         for i, slot in enumerate(planned):
-            by_hand = slot.id in now and self.sources[slot.id].own_hours
-            self.sources[slot.id] = replace(settings[slot.id], own_hours=by_hand)
+            # A day with hours written by hand has one set of shifts, so a slot of a choice never has any.
+            by_hand = slot.id in now and self.sources[slot.id].own_hours and slot.id not in moved
+            self.sources[slot.key] = replace(settings[slot.key], own_hours=by_hand)
             planned[i] = as_now(slot) if by_hand else slot
         here = {slot.id for slot in (*past, *planned)}
         live = {str(pk) for pk in self.qs(Position).filter(removed_at__isnull=True).values_list("pk", flat=True)}
@@ -421,62 +464,67 @@ class _Reader:
             )
         return result
 
-    def _staffing_slots(self, location: Location, skip_days: set[date]) -> list[Slot]:
+    def _staffing_slots(
+        self,
+        location: Location,
+        skip_days: set[date],
+        published: ScheduleVersion | None,
+        newest: ScheduleVersion | None,
+    ) -> list[Slot]:
         shift_types = {st.id: st for st in self.qs(ShiftType).filter(location=location)}
-        # (count, start, end, how many of them experienced)
-        weekly: dict[int, dict[tuple, tuple[int, time | None, time | None, int]]] = defaultdict(dict)
-        for rule in self.qs(StaffingRule).filter(location=location):
-            weekly[rule.weekday][(rule.shift_type_id, rule.position_id)] = (
-                rule.count,
-                rule.start_time,
-                rule.end_time,
-                rule.experienced,
-            )
-        exceptions: dict[date, dict[tuple, tuple[int, time | None, time | None, int]]] = defaultdict(dict)
+        weekly = weekly_sets(self.company_id, location.id)
+        exceptions: dict[date, list[StaffingException]] = defaultdict(list)
         for exc in self.qs(StaffingException).filter(location=location, date__range=(self.start, self.end)):
-            exceptions[exc.date][(exc.shift_type_id, exc.position_id)] = (
-                exc.count,
-                exc.start_time,
-                exc.end_time,
-                exc.experienced,
-            )
-
-        slots, missing_hours = [], set()
+            exceptions[exc.date].append(exc)
+        days: dict[date, dict[int, DaySet]] = {}
         for day in _days(self.start, self.end):
             if day in skip_days:
                 continue
-            demand = dict(weekly.get(day.weekday(), {}))
-            for key, (count, start, end, experienced) in exceptions.get(day, {}).items():
-                base = demand.get(key)
-                if start is None and base is not None:  # an exception without hours keeps the usual hours
-                    start, end = base[1], base[2]
-                demand[key] = (count, start, end, experienced)
-            for (shift_type_id, position_id), (count, start, end, experienced) in sorted(demand.items(), key=str):
-                if not count:
-                    continue
-                shift_type = shift_types[shift_type_id]
-                start, end = start or shift_type.start_time, end or shift_type.end_time
-                if start is None or end is None or start == end:
-                    missing_hours.add(shift_type.name)
-                    continue
-                begin, finish = shift_bounds(day, start, end, self.tz)
-                for place in range(1, count + 1):
-                    key = slot_key(day, str(shift_type_id), str(position_id), place)
-                    slots.append(
-                        Slot(
-                            id=key,
-                            location=str(location.id),
-                            date=day,
-                            shift_type=str(shift_type_id),
-                            position=str(position_id),
-                            start=begin,
-                            end=finish,
-                            shift_name=shift_type.name,
-                            is_closing=shift_type.is_closing,
-                            needs_experienced=place <= experienced,
+            days[day] = dict(weekly[day.weekday()])
+            if day in exceptions:  # a date with staffing of its own: the main set with its changes, nothing to choose
+                demand = dict(days[day][MAIN_SET])
+                for exc in exceptions[day]:
+                    key = (exc.shift_type_id, exc.position_id)
+                    start, end = exc.start_time, exc.end_time
+                    if start is None:  # an exception without hours keeps the usual hours
+                        kind = shift_types[exc.shift_type_id]
+                        usual = demand.get(key, Need(0, 0, kind.start_time, kind.end_time))
+                        start, end = usual.start, usual.end
+                    demand[key] = Need(exc.count, exc.experienced, start, end)
+                days[day] = {MAIN_SET: demand}
+        self._settle_sets(location, days, published, newest)
+
+        slots, missing_hours = [], set()
+        for day, sets in days.items():
+            for number, demand in sets.items():
+                for (shift_type_id, position_id), need in sorted(demand.items(), key=str):
+                    if not need.count:
+                        continue
+                    shift_type = shift_types[shift_type_id]
+                    if need.start is None or need.end is None or need.start == need.end:
+                        missing_hours.add(shift_type.name)
+                        continue
+                    begin, finish = shift_bounds(day, need.start, need.end, self.tz)
+                    for place in range(1, need.count + 1):
+                        key = slot_key(day, str(shift_type_id), str(position_id), place)
+                        slots.append(
+                            Slot(
+                                # The same place may be in several sets of the day, with other hours.
+                                id=key if number == MAIN_SET or len(sets) == 1 else f"{key}#{number}",
+                                place_key=key,
+                                staffing_set=number if len(sets) > 1 else 0,
+                                location=str(location.id),
+                                date=day,
+                                shift_type=str(shift_type_id),
+                                position=str(position_id),
+                                start=begin,
+                                end=finish,
+                                shift_name=shift_type.name,
+                                is_closing=shift_type.is_closing,
+                                needs_experienced=place <= need.experienced,
+                            )
                         )
-                    )
-                    self.sources[key] = SlotSource(str(location.id), str(shift_type_id), str(position_id))
+                        self.sources[key] = SlotSource(str(location.id), str(shift_type_id), str(position_id))
         if missing_hours:
             # Skipping these would hide a whole unstaffed shift (no slot, so no hole): stop and say what to fix.
             names = ", ".join(f"„{name}”" for name in sorted(missing_hours))
@@ -485,6 +533,50 @@ class _Reader:
                 "od której do której. Uzupełnij godziny w ustawieniach lokalu i ułóż grafik ponownie."
             )
         return slots
+
+    def _settle_sets(
+        self,
+        location: Location,
+        days: dict[date, dict[int, DaySet]],
+        published: ScheduleVersion | None,
+        newest: ScheduleVersion | None,
+    ) -> None:
+        """Leave one set of shifts in `days` where it is settled: by today's shifts that have started, then by the
+        manager's choice for the date (`DaySetChoice`), then by pins and hours written by hand in the newest version,
+        because those shifts have to stay. The others are for the generator to choose from; a day of a published
+        schedule prefers the set people already know."""
+        open_days = [day for day, sets in days.items() if len(sets) > 1]
+        if not open_days:
+            return
+        chosen = chosen_sets(self.company_id, location.id, self.start, self.end)
+
+        def of_settings(version: ScheduleVersion | None) -> dict[date, list[Shift]]:
+            result: dict[date, list[Shift]] = defaultdict(list)
+            if version is not None:
+                rows = self.qs(Shift).filter(version=version, date__in=open_days, shift_type__isnull=False)
+                for shift in rows.select_related("assignment"):
+                    result[shift.date].append(shift)
+            return result
+
+        known, now = of_settings(published), of_settings(newest)
+        for day in open_days:
+            here = (str(location.id), day)
+            shifts, keep = known[day], [s for s in known[day] if s.slot_key in self.started]
+            by_manager = not keep and chosen.get(day) in days[day]
+            if not keep and not by_manager:
+                keep = [s for s in now[day] if s.own_hours or s.assignment.pinned]
+                shifts = now[day] if keep else known[day]
+            if by_manager:
+                number = chosen[day]
+                self.chosen_sets[here] = number
+            else:
+                number = closest_set(days[day], saved_places(shifts, self.tz), {s.slot_key for s in keep})
+            if not keep and not by_manager:
+                self.preferred_sets[here] = number
+                continue
+            days[day] = {number: days[day][number]}
+            if number != MAIN_SET:
+                self.settled_sets[here] = number
 
     # ----------------------------------------------------------------- people
 
@@ -856,7 +948,7 @@ class _Reader:
 
     def build(self) -> BuiltProblem:
         slots = self.slots()
-        keys = {s.id for s in slots}
+        keys = {s.key for s in slots}
         published: dict[str, str | None] = {}
         pinned: dict[str, str | None] = {}
         for period in self.periods:
@@ -886,8 +978,16 @@ class _Reader:
             forced=forced,
             external_shifts=tuple(self.external_shifts(employee_ids)),
             position_names=self.position_names(),
+            preferred_sets=self.preferred_sets,
         )
-        return BuiltProblem(problem=problem, periods=self.periods, sources=self.sources, notes=self.notes)
+        return BuiltProblem(
+            problem=problem,
+            periods=self.periods,
+            sources=self.sources,
+            notes=self.notes,
+            settled_sets=self.settled_sets,
+            chosen_sets=self.chosen_sets,
+        )
 
 
 class _VersionReader(_Reader):

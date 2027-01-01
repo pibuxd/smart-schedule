@@ -31,7 +31,7 @@ from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from functools import partial
 from time import monotonic
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -40,14 +40,26 @@ from django.db.models import Max
 from django.utils import timezone
 from ninja.errors import HttpError
 
-from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
-from apps.scheduling.problem_builder import BuiltProblem, build_problem_for_version, slot_key
+from apps.scheduling.models import (
+    MOVED,
+    Assignment,
+    AssignmentEvent,
+    GenerationRun,
+    SchedulePeriod,
+    ScheduleVersion,
+    Shift,
+)
+from apps.scheduling.periods import ARRANGING
+from apps.scheduling.problem_builder import BuiltProblem, build_problem_for_version, saved_places, slot_key
 from apps.staffing import day_staffing
-from apps.staffing.models import EmployeeProfile, LocationClosure, Position, ShiftType, works_in_q
+from apps.staffing.models import MAIN_SET, EmployeeProfile, LocationClosure, Position, ShiftType, works_in_q
 from engine.explain import added_violations, new_soft_violations, new_waived_violations, without_pin
 from engine.problem import Problem, Slot, shift_bounds
 from engine.scoring import Scores, score
 from engine.validator import FORCEABLE, WAIVABLE, Code, ValidationReport, Violation, position_violation, validate
+
+if TYPE_CHECKING:
+    from apps.deletions.models import Deletion
 
 # Hard rules the manager may break by hand (docs/plan.md, section 26, point 7): the generator always keeps them,
 # but a manual change, a removed place or publishing is not refused; the manager sees them as a warning. The target of
@@ -114,13 +126,14 @@ def to_fix(loaded: LoadedVersion) -> list[Violation]:
     """The hard problems of a saved schedule without those only about shifts that have already started. Who worked them
     is a fact: someone removed from the location or moved to another position since still worked there, and a
     correction has to be published for the hours to count."""
-    now, slots = timezone.now(), loaded.problem.slot_by_id
+    return [v for v in loaded.report.hard if not _is_fact(loaded.problem, v)]
 
-    def is_fact(v: Violation) -> bool:
-        about = v.slots or v.counted
-        return v.code in WAIVABLE and bool(about) and all(slots[s].start_utc <= now for s in about)
 
-    return [v for v in loaded.report.hard if not is_fact(v)]
+def _is_fact(problem: Problem, violation: Violation) -> bool:
+    """Only about shifts that have already started: how they were worked cannot be arranged differently any more."""
+    now, slots = timezone.now(), problem.slot_by_id
+    about = violation.slots or violation.counted
+    return violation.code in WAIVABLE and bool(about) and all(slots[s].start_utc <= now for s in about)
 
 
 def published_version(version: ScheduleVersion) -> ScheduleVersion | None:
@@ -158,7 +171,7 @@ def stops_publishing(loaded: LoadedVersion) -> list[Violation]:
 
 def save_scores(version: ScheduleVersion, scores: Scores) -> None:
     notes = (version.scores or {}).get("notes", [])
-    version.scores = {**scores.as_dict(), "notes": notes}
+    version.scores = {**scores.as_dict(), "notes": notes, **moved_hours(version)}
     version.is_complete = scores.is_complete
     version.save(update_fields=["scores", "is_complete"])
 
@@ -170,7 +183,7 @@ def save_scores(version: ScheduleVersion, scores: Scores) -> None:
 class CheckResult:
     ok: bool
     problems: list[str]  # new hard problems (Polish sentences); empty when ok
-    warnings: list[str]  # new broken soft rules, for information
+    warnings: list[str]  # new broken soft rules, for information (with clashes: once the person is off them)
     before: Scores
     after: Scores
     # Not ok, but the manager may save it anyway (`force`): every new problem is one the manager can overrule.
@@ -236,16 +249,20 @@ def _when(start: datetime, end: datetime, tz: str) -> str:
 
 
 def _other_version_ids(version: ScheduleVersion) -> list:
+    return _versions_around(version.period)
+
+
+def _versions_around(period: SchedulePeriod) -> list:
     """Versions of other periods around this one that hold people's shifts: each published schedule, and its
     newest draft when that is newer."""
     other_versions: dict = {}
     for version_id, period_id, status in (
-        ScheduleVersion.objects.for_company(version.company_id)
+        ScheduleVersion.objects.for_company(period.company_id)
         .filter(status__in=[ScheduleVersion.Status.DRAFT, ScheduleVersion.Status.PUBLISHED])
-        .exclude(period_id=version.period_id)
+        .exclude(period_id=period.pk)
         .filter(
-            period__start__lte=version.period.end + timedelta(days=1),
-            period__end__gte=version.period.start - timedelta(days=1),
+            period__start__lte=period.end + timedelta(days=1),
+            period__end__gte=period.start - timedelta(days=1),
         )
         .order_by("number")
         .values_list("pk", "period_id", "status")
@@ -255,6 +272,19 @@ def _other_version_ids(version: ScheduleVersion) -> list:
             kept.clear()  # an older draft is history once a newer version is published
         kept[status] = version_id
     return [v for kept in other_versions.values() for v in kept.values()]
+
+
+def busy_elsewhere(period: SchedulePeriod, people, start: datetime, end: datetime) -> list[tuple]:
+    """Shifts these people have between `start` and `end` in the schedules of other periods (published, or a newer
+    draft): (employee id, start, end). A deleted schedule that comes back gives no shift to somebody busy by now
+    (docs/plan.md, section 87)."""
+    rows = Assignment.objects.for_company(period.company_id).filter(
+        shift__version__in=_versions_around(period),
+        employee__in=people,
+        shift__start_at__lt=end,
+        shift__end_at__gt=start,
+    )
+    return list(rows.values_list("employee_id", "shift__start_at", "shift__end_at"))
 
 
 @dataclass(frozen=True)
@@ -442,6 +472,9 @@ def _check(
         left = blocking([*added_violations(before, removed, gained), *new_waived_violations(before, removed, gained)])
         problems_if_removed = [v.message for v in left]
         can_force_if_removed = bool(force(freed, schedule=moved, new=left, location=loaded.location_id)[0])
+        # The change cannot be saved with both shifts, so what the manager reads counts only the one that stays.
+        kept_on = accepted(added_violations(before, removed, gained))
+        warnings = [v.message for v in kept_on] + new_soft_violations(before, removed)
     return CheckResult(
         ok=not new,
         problems=[v.message for v in new],
@@ -855,12 +888,12 @@ def change_hours(
         shift = _shift_to_change(version, shift_id)
         _refuse_hours_by_hand(version, shift.date, start, end)
         before = load_version(version).report
-        location, tz = version.period.location, ZoneInfo(version.period.location.timezone)
+        tz = ZoneInfo(version.period.location.timezone)
         shift.start_at, shift.end_at = shift_bounds(shift.date, start, end, tz)
-        shift.own_hours = shift.shift_type is None or (start, end) != day_staffing.day_hours(
-            location, shift.date, shift.shift_type, shift.position
-        )
+        shift.own_hours = hours_by_hand(shift, shift.start_at, shift.end_at)
         shift.save(update_fields=["start_at", "end_at", "own_hours"])
+        shift.version = version
+        hours_by_manager(shift)
         assignment = shift.assignment
         employee, pinned = assignment.employee_id, assignment.pinned
         if employee is not None:
@@ -872,9 +905,47 @@ def change_hours(
     return shift
 
 
+def hours_by_hand(shift: Shift, start_at: datetime, end_at: datetime) -> bool:
+    """Whether these hours of the shift are the manager's own (`Shift.own_hours`), not the ones the location's
+    settings give it that day."""
+    if shift.shift_type is None:
+        return True
+    location = shift.version.period.location
+    tz = ZoneInfo(location.timezone)
+    usual = day_staffing.day_hours(
+        location, shift.date, shift.shift_type, shift.position, used_set(shift.version, shift.date)
+    )
+    return None in usual or (start_at, end_at) != shift_bounds(shift.date, *usual, tz)
+
+
+def problems_with_hours(assignment: Assignment, start_at: datetime, end_at: datetime) -> list[str]:
+    """The hard problems that other hours of a published shift would add to its schedule for the person who has it.
+    The manager may overrule them; two shifts at once are refused before (`worktime.services`)."""
+    loaded, key = load_version(assignment.shift.version), assignment.shift.slot_key
+    person, tz = str(assignment.employee_id), loaded.problem.tz
+    slot = replace(loaded.problem.slot_by_id[key], start=start_at.astimezone(tz), end=end_at.astimezone(tz))
+    slots = tuple(slot if s.id == key else s for s in loaded.problem.slots)
+    # As in a draft: an earlier override was about the hours before.
+    forced = {k: v for k, v in loaded.problem.forced.items() if k != key}
+    problem = replace(without_pin(loaded.problem, key), slots=slots, forced=forced)
+    after, gained = validate(problem, loaded.schedule), {key: person}
+    new = [*added_violations(loaded.report, after, gained), *new_waived_violations(loaded.report, after, gained)]
+    return list(dict.fromkeys(v.message for v in blocking(new) if not _is_fact(problem, v)))
+
+
 # ----------------------------------------------------------------------------------------------- places on a shift
 
 DAY_PASSED = "Ten dzień już minął, więc jego obsady nie można zmienić."
+
+
+def used_set(version: ScheduleVersion, day: date) -> int:
+    """The set of shifts of the location's settings that this day of the schedule follows (docs/plan.md section 83)."""
+    location = version.period.location
+    sets = day_staffing.weekly_sets(version.company_id, location.pk)[day.weekday()]
+    if len(sets) == 1 or day_staffing.has_exceptions(location, day):
+        return MAIN_SET
+    shifts = Shift.objects.for_company(version.company_id).filter(version=version, date=day)
+    return day_staffing.closest_set(sets, saved_places(shifts, ZoneInfo(location.timezone)))
 
 
 def _seats(version: ScheduleVersion, prefix: str) -> list[Shift]:
@@ -905,6 +976,7 @@ def add_seat(version: ScheduleVersion, day: date, shift_type: ShiftType, positio
         if day < timezone.localdate():
             raise HttpError(409, DAY_PASSED)
         _refuse_closed_day(version, day)
+        day_staffing.fix_day_set(location, day, used_set(version, day))
         seats = _seats(version, slot_key(day, str(shift_type.pk), str(position.pk), 0)[:-1])
         usual = next((seat for seat in seats if not seat.own_hours), None)  # hours written by hand are one person's
         if usual is not None:
@@ -953,6 +1025,8 @@ def remove_seat(version: ScheduleVersion, shift_id: str) -> None:
         if shift.date < timezone.localdate() and not outside_settings:
             raise HttpError(409, DAY_PASSED)
         before = load_version(version).report
+        if shift.shift_type_id is not None:
+            day_staffing.fix_day_set(version.period.location, shift.date, used_set(version, shift.date))
         seats = _seats(version, shift.slot_key.rsplit("/", 1)[0] + "/")
         last = seats[-1]
         if last.pk != shift.pk:
@@ -1049,8 +1123,22 @@ def restore_refusal(version: ScheduleVersion) -> str:
     if published is not None and version.number < published:
         return "Ta wersja powstała przed publikacją, więc nie da się do niej wrócić."
     if period.generation_runs.filter(status__in=(GenerationRun.Status.QUEUED, GenerationRun.Status.RUNNING)).exists():
-        return "Grafik na ten okres właśnie się układa. Poczekaj albo przerwij układanie."
+        return ARRANGING
     return ""
+
+
+def moved_hours(version: ScheduleVersion) -> dict[str, list[str]]:
+    """The part of a version's `scores` that says which hours the generator moved, to keep when they are rewritten."""
+    moved = (version.scores or {}).get(MOVED)
+    return {MOVED: moved} if moved else {}
+
+
+def hours_by_manager(shift: Shift) -> None:
+    """The manager gave this shift its hours, so they are no longer the ones "Ułóż z widełkami" moved."""
+    version = shift.version
+    if shift.slot_key in (version.scores or {}).get(MOVED, []):
+        version.scores = {**version.scores, MOVED: [key for key in version.scores[MOVED] if key != shift.slot_key]}
+        version.save(update_fields=["scores"])
 
 
 def _copy_version(version: ScheduleVersion, number: int, user, *, restored: bool = False) -> ScheduleVersion:
@@ -1111,31 +1199,42 @@ ALL_STARTED = (
 )
 
 
-def delete_version(version: ScheduleVersion, user, *, published: bool = False) -> SchedulePeriod:
-    """The bin in "Grafik": only the version the manager is looking at goes, for good.
+def delete_version(version: ScheduleVersion, user, *, published: bool = False, via: str = "screen") -> Deletion:
+    """The bin in "Grafik": only the version the manager is looking at goes. For a day it can be restored
+    (`apps/deletions/schedules.py`, docs/plan.md, section 87); the result is the entry of the list "Usunięte".
 
     - The newest draft ("Usuń szkic"): the version before it is current again (`_settle`).
     - An older version from the history just disappears.
     - The published schedule ("Usuń grafik"): `_withdraw`. `published` says that the manager saw it as published and
-      confirmed that; a screen opened before somebody published it must not delete what people already see."""
+      confirmed that; a screen opened before somebody published it must not delete what people already see.
+
+    `via`: on a screen, or by the assistant's plan that the person approved."""
+    from apps.deletions.schedules import Taking
+
     with transaction.atomic():
         version = _locked(version)
         period = version.period
         is_published = version.status == ScheduleVersion.Status.PUBLISHED
         if is_published != published:
             raise HttpError(409, PUBLISHED_MEANWHILE if is_published else UNPUBLISHED_MEANWHILE)
+        now = timezone.now()
         if not is_published and latest_version(period).pk != version.pk:
+            taking = Taking(version, user, via, "version", now)
             version.delete()
-            return period
+            return taking.done()
         arranging = (GenerationRun.Status.QUEUED, GenerationRun.Status.RUNNING)
         if period.generation_runs.filter(status__in=arranging).exists():
-            raise HttpError(409, "Grafik na ten okres właśnie się układa. Poczekaj albo przerwij układanie.")
+            raise HttpError(409, ARRANGING)
         if is_published:
-            _withdraw(version, user)
+            if what_goes(version, now) == "nothing":
+                raise HttpError(409, ALL_STARTED)
+            taking = Taking(version, user, via, "published", now)
+            taking.events = _withdraw(version, user, now)
         else:
+            taking = Taking(version, user, via, "draft", now)
             version.delete()
         _settle(period)
-    return period
+        return taking.done()
 
 
 def what_goes(version: ScheduleVersion, now: datetime | None = None) -> Literal["everything", "not_started", "nothing"]:
@@ -1166,21 +1265,19 @@ def _settle(period: SchedulePeriod) -> None:
     period.save(update_fields=["status"])
 
 
-def _withdraw(version: ScheduleVersion, user) -> None:
+def _withdraw(version: ScheduleVersion, user, now: datetime) -> list[AssignmentEvent]:
     """Take a published schedule back (the caller holds the locks and settles the period). Shifts that have started are
     facts, so when somebody worked any, the version stays published with those only: hours and pay count from them and
     arranging again keeps them. The period is not published any more, so nothing calls its other days free. Offers and
-    other hours of the shifts that go end with them, and everyone who saw the schedule is told."""
+    other hours of the shifts that go end with them, and everyone who saw the schedule is told. Returns what it wrote
+    into the history of the places."""
     from apps.assistant.agreements import reopen
     from apps.marketplace.models import ShiftClaim
     from apps.notifications.services import notify
     from apps.worktime.services import shifts_deleted
 
-    period, now = version.period, timezone.now()
-    goes = what_goes(version, now)
-    if goes == "nothing":
-        raise HttpError(409, ALL_STARTED)
-    worked = goes == "not_started"
+    period = version.period
+    worked = what_goes(version, now) == "not_started"
     going = Shift.objects.for_company(version.company_id).filter(version=version)
     if worked:
         going = going.filter(start_at__gt=now)
@@ -1195,7 +1292,7 @@ def _withdraw(version: ScheduleVersion, user) -> None:
         .values_list("employee__membership__user_id", flat=True)
     )
     shifts_deleted(version.company_id, period.pk, [row.shift.slot_key for row in rows])
-    AssignmentEvent.objects.bulk_create(
+    events = AssignmentEvent.objects.bulk_create(
         AssignmentEvent(
             company_id=version.company_id,
             location_id=row.shift.location_id,
@@ -1216,6 +1313,7 @@ def _withdraw(version: ScheduleVersion, user) -> None:
     period.status = SchedulePeriod.Status.COLLECTING
     reopen(period)
     notify(version.company_id, readers, "schedule_deleted", {**_period_payload(period), "started_stay": worked})
+    return events
 
 
 def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleVersion:
@@ -1249,6 +1347,15 @@ def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleV
         consume(version.period, version.published_at)
         period.status = SchedulePeriod.Status.PUBLISHED
         period.save(update_fields=["status"])
+        from apps.history.services import record
+
+        record(
+            "schedule_published",
+            company_id=version.company_id,
+            user=user,
+            location=period.location,
+            facts={"start": period.start.isoformat(), "end": period.end.isoformat(), "correction": correction},
+        )
         from apps.marketplace.services import refresh_after_publish
 
         refresh_after_publish(version, previous)
@@ -1357,6 +1464,18 @@ def _period_payload(period: SchedulePeriod) -> dict:
     }
 
 
+def notify_restored(version: ScheduleVersion) -> None:
+    """The deleted published schedule is back (docs/plan.md, section 87): whoever was told it was deleted is told."""
+    from apps.marketplace.models import ShiftClaim
+    from apps.notifications.services import notify
+
+    volunteers = ShiftClaim.objects.for_company(version.company_id).filter(
+        offer__assignment__shift__version=version, status=ShiftClaim.Status.PENDING
+    )
+    readers = _readers(version) | set(volunteers.values_list("employee__membership__user_id", flat=True))
+    notify(version.company_id, readers, "schedule_restored", _period_payload(version.period))
+
+
 def _notify_published(version: ScheduleVersion, *, first: bool) -> None:
     from apps.notifications.services import notify
 
@@ -1394,6 +1513,7 @@ __all__ = [
     "load_version",
     "manual_changes",
     "manual_changes_in",
+    "problems_with_hours",
     "publish",
     "published_version",
     "remove_seat",

@@ -4,6 +4,7 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import '../tenancy/models/deleted_out.dart' as models show DeletedOut;
 import 'models/ask_availability_in.dart' as models show AskAvailabilityIn;
 import 'models/ask_availability_out.dart' as models show AskAvailabilityOut;
 import 'models/changes_in.dart' as models show ChangesIn;
@@ -107,7 +108,8 @@ class SchedulingClient {
   ///
   /// Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
   /// employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
-  Future<void> deletePeriod({
+  /// For 24 hours it can be restored (`POST /deletions/{id}/restore`).
+  Future<models.DeletedOut> deletePeriod({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -128,13 +130,14 @@ class SchedulingClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/periods/" + Uri.encodeComponent(periodId),
       options: _options,
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Update Period
@@ -330,7 +333,7 @@ class SchedulingClient {
   /// My Schedule
   ///
   /// My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month
-  /// (approved other hours count instead of the schedule's) with the pay. Works in read-only mode.
+  /// with the pay. Works in read-only mode.
   Future<models.MyScheduleOut> mySchedule({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -399,8 +402,9 @@ class SchedulingClient {
   /// The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
   /// an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
   /// people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
-  /// With no draft and no published schedule left the period goes back to collecting.
-  Future<void> deleteScheduleVersion({
+  /// With no draft and no published schedule left the period goes back to collecting. For 24 hours the version can be
+  /// restored (`POST /deletions/{id}/restore`).
+  Future<models.DeletedOut> deleteScheduleVersion({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -422,14 +426,15 @@ class SchedulingClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/versions/" + Uri.encodeComponent(versionId),
       options: _options,
       queryParameters: <String, Object?>{if (published != null) "published": published},
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Schedule Xlsx
@@ -460,6 +465,40 @@ class SchedulingClient {
     );
     final response = await _transport.request<dynamic>(
       "/api/versions/" + Uri.encodeComponent(versionId) + "/schedule.xlsx",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return response.data as String;
+  }
+
+  /// Schedule Csv
+  ///
+  /// The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too.
+  Future<String> scheduleCsv({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String versionId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(versionId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/versions/" + Uri.encodeComponent(versionId) + "/schedule.csv",
       options: _options,
       cancelToken: cancelToken,
     );

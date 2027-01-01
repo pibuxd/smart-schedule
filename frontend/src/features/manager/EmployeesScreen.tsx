@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { MailQuestionMark, Pencil, Trash2, UserPlus } from 'lucide-react'
+import { MailQuestionMark, Pencil, UserPlus } from 'lucide-react'
 import { useId, useState } from 'react'
 
 import type {
@@ -18,7 +18,6 @@ import {
   useAddMyselfAsEmployee,
   useLocationEmployees,
   useLocationSetup,
-  useRemoveEmployee,
   useUpdateEmployee,
 } from '../../api/generated/staffing/staffing'
 import { useCancelInvitation, useInviteToLocation, useLocationInvitations } from '../../api/generated/tenancy/tenancy'
@@ -33,10 +32,12 @@ import { tidyBankAccount } from '../auth/bank-account'
 import { phoneParts, phoneToSend, POLAND, prettyPhone } from '../auth/phone'
 import { PhoneInput } from '../auth/PhoneInput'
 import { InviteManyButton } from './InviteMany'
+import { ManagersSection, PromoteEmployee, RemoveEmployee } from './LocationManagers'
 import { useManager } from './ManagerContext'
 import { OwnRates } from './PayRates'
 import { hoursWords, numberOf, targetChange, targetOf } from './target-hours'
 import { TargetFields } from './TargetFields'
+import { deletionId, useUndo } from './undo'
 import { EXPERIENCE, shifts } from './words'
 
 export function EmployeesScreen({ locationId }: { locationId: string }) {
@@ -78,6 +79,8 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
         )}
         <AddMyself locationId={locationId} employees={list} />
       </Section>
+
+      <ManagersSection locationId={locationId} />
 
       <InvitationsSection locationId={locationId} positions={positions} employees={list} onEdit={setEditing} />
 
@@ -199,6 +202,20 @@ function EmployeeList({
 
 type Level = 1 | 2 | 3
 
+/** Why this manager does not change the person's name and bank account number, or null when they may. The server
+ * decides (`can_change_account`, `staffing/personal_data.py`); the form says it before anything is typed. */
+function whyAccountLocked(employee: EmployeeOut): string | null {
+  if (employee.other_company) {
+    return 'Ta osoba ma konto także w innej firmie, więc imię i numer konta zmienia tylko ona sama w „Twoje dane”.'
+  }
+  if (employee.can_change_account !== false) return null
+  if (employee.is_manager) return 'Imię i numer konta kierownika albo właściciela zmienia tylko ta osoba albo właściciel firmy.'
+  if (employee.is_home === false) {
+    return `Imię i numer konta zmienia ta osoba albo kierownik jej lokalu głównego (${employee.home_location_name}).`
+  }
+  return 'Ta osoba nie przyjęła jeszcze zaproszenia, więc imię i numer konta zmienia tylko ona sama.'
+}
+
 function EmployeeForm({
   employee,
   positions,
@@ -268,9 +285,9 @@ function EmployeeForm({
   const toggle = (id: string) => setChosen((now) => (now.includes(id) ? now.filter((x) => x !== id) : [...now, id]))
   // Experience, hours and switching off are shared by all the person's locations: the main location sets them.
   const shared = employee.is_home !== false
-  // The account is shared with another company: only the person changes their name and bank account number.
-  const ownData = Boolean(employee.other_company)
-  const phoneEditable = Boolean(employee.invited) && shared
+  const accountLocked = whyAccountLocked(employee)
+  // Not after the person accepts, and not when they worked here before: then the number is their login.
+  const phoneEditable = Boolean(employee.can_change_phone) && shared
   // A target counts only while its rule is on, so a switched-off rule is said where the target is typed.
   const rules = useScopeRules('location', locationId, { query: { enabled: shared && target.kind !== 'none' } })
   const listed = (rules.data?.data as RulesOut | undefined)?.items ?? []
@@ -287,8 +304,8 @@ function EmployeeForm({
       )}
       <form onSubmit={submit} className="grid gap-5">
         <div className="grid gap-4 sm:grid-cols-2">
-          <TextField label="Imię" value={first} onChange={(e) => setFirst(e.target.value)} maxLength={80} required disabled={ownData} />
-          <TextField label="Nazwisko" value={last} onChange={(e) => setLast(e.target.value)} maxLength={80} disabled={ownData} />
+          <TextField label="Imię" value={first} onChange={(e) => setFirst(e.target.value)} maxLength={80} required disabled={Boolean(accountLocked)} />
+          <TextField label="Nazwisko" value={last} onChange={(e) => setLast(e.target.value)} maxLength={80} disabled={Boolean(accountLocked)} />
           {phoneEditable ? (
             <div className="grid content-start gap-1 sm:col-span-2">
               <label htmlFor={phoneId} className="text-sm font-semibold">
@@ -311,7 +328,7 @@ function EmployeeForm({
             </div>
           ) : (
             <p className="m-0 text-sm text-ink-muted sm:col-span-2">
-              {employee.invited
+              {employee.invited && !shared
                 ? `Numer ${prettyPhone(employee.phone)} poprawia kierownik lokalu głównego.`
                 : `Numer ${prettyPhone(employee.phone)} służy do logowania, więc zmienia go tylko administrator Grafikomatu.`}
             </p>
@@ -323,12 +340,8 @@ function EmployeeForm({
             maxLength={100}
             value={account}
             onChange={(e) => setAccount(e.target.value)}
-            disabled={ownData}
-            hint={
-              ownData
-                ? 'Ta osoba ma konto także w innej firmie, więc imię i numer konta zmienia tylko ona sama w „Twoje dane”.'
-                : 'Nieobowiązkowy. Pracownik może go wpisać sam w „Twoje dane”.'
-            }
+            disabled={Boolean(accountLocked)}
+            hint={accountLocked ?? 'Nieobowiązkowy. Pracownik może go wpisać sam w „Twoje dane”.'}
           />
         </div>
         <fieldset className="m-0 grid gap-1 border-0 p-0">
@@ -416,12 +429,15 @@ function EmployeeForm({
             {`Lokal główny tej osoby to ${employee.home_location_name}. Tu ustawiasz jej stanowiska w swoim lokalu. Doświadczenie, godziny i wyłączenie z grafiku ustawia kierownik lokalu głównego.`}
           </p>
         ) : (
-          <CheckField
-            label="W grafiku"
-            hint="Dawne zmiany tej osoby zostaną."
-            checked={active}
-            onChange={(e) => setActive(e.target.checked)}
-          />
+          // Managers and the owner are switched off only by the owner; `RemoveEmployee` below says so.
+          employee.can_remove !== false && (
+            <CheckField
+              label="W grafiku"
+              hint="Dawne zmiany tej osoby zostaną."
+              checked={active}
+              onChange={(e) => setActive(e.target.checked)}
+            />
+          )
         )}
         {!active && employee.is_active && (employee.draft_shifts ?? 0) > 0 && (
           <p role="alert" className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
@@ -434,87 +450,8 @@ function EmployeeForm({
         </Button>
       </form>
       <OwnRates employeeId={employee.id} positionIds={employee.position_ids} locationId={locationId} />
+      <PromoteEmployee employee={employee} locationId={locationId} onDone={onDone} />
       <RemoveEmployee employee={employee} locationId={locationId} onDone={onDone} />
-    </div>
-  )
-}
-
-/** "Usuń z lokalu": for good, unlike switching off. Asks once more, because it cannot be undone from here.
- * A person who also works in other locations leaves only this one. */
-function RemoveEmployee({
-  employee,
-  locationId,
-  onDone,
-}: {
-  employee: EmployeeOut
-  locationId: string
-  onDone: () => void
-}) {
-  const remove = useRemoveEmployee()
-  const queryClient = useQueryClient()
-  const [asking, setAsking] = useState(false)
-  const name = `${employee.first_name} ${employee.last_name}`.trim() || 'Ta osoba'
-  const others = employee.other_location_names ?? []
-  // Nobody who has joined yet: what ends is the invitation, and the person goes from the list with it.
-  const invited = Boolean(employee.invited)
-  if (!asking) {
-    return (
-      <Button variant="danger" size="normal" wide onClick={() => setAsking(true)}>
-        <Trash2 aria-hidden="true" size={18} />
-        {invited ? 'Anuluj zaproszenie' : 'Usuń z lokalu'}
-      </Button>
-    )
-  }
-  const question = invited ? `Anulować zaproszenie: ${name}?` : `Usunąć z lokalu: ${name}?`
-  return (
-    <div role="alert" className="grid gap-3 rounded-md border border-cannot bg-surface p-4">
-      {others.length > 0 ? (
-        <p className="m-0">
-          <b>{question}</b>{' '}
-          {`Przestanie pracować w tym lokalu i zostanie w: ${others.join(', ')}. Zmiany, na które jest już wpisana, zostaną w grafikach.`}
-        </p>
-      ) : (
-        <p className="m-0">
-          <b>{question}</b>{' '}
-          {invited
-            ? 'Zniknie z listy razem z tym, co dla niej ustawiono. Możesz ją potem zaprosić od nowa.'
-            : employee.is_manager
-              ? 'Zniknie z listy pracowników i nie dostanie nowych zmian. Dalej będzie kierownikiem. Zmiany w dawnych grafikach i godziny zostają.'
-              : 'Zniknie z listy i straci dostęp do firmy w Grafikomacie. Wróci tylko przez nowe zaproszenie. Zmiany w dawnych grafikach i godziny zostają.'}
-        </p>
-      )}
-      {others.length === 0 && (employee.published_shifts ?? 0) > 0 && (
-        <p className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
-          {`Ta osoba ma jeszcze ${shifts(employee.published_shifts ?? 0)} w opublikowanym grafiku. Zostanie na nich wpisana, ale nie zobaczy grafiku. Najpierw przenieś te zmiany na kogoś innego.`}
-        </p>
-      )}
-      {others.length === 0 && (employee.draft_shifts ?? 0) > 0 && (
-        <p className="m-0 rounded-sm bg-prefer-not-soft px-3 py-2 text-ink">
-          {`Ta osoba ma ${shifts(employee.draft_shifts ?? 0)} w szkicu grafiku. Potem ułóż grafik od nowa albo przenieś je ręcznie.`}
-        </p>
-      )}
-      {remove.isError && <InlineError>{errorMessage(remove.error, NETWORK_PROBLEM)}</InlineError>}
-      <Button
-        variant="danger"
-        wide
-        disabled={remove.isPending}
-        onClick={() =>
-          remove.mutate(
-            { employeeId: employee.id, params: { location_id: locationId } },
-            {
-              onSuccess: () => {
-                void queryClient.invalidateQueries()
-                onDone()
-              },
-            },
-          )
-        }
-      >
-        {invited ? 'Tak, anuluj zaproszenie' : 'Tak, usuń z lokalu'}
-      </Button>
-      <Button variant="secondary" wide onClick={() => setAsking(false)}>
-        Zostaw
-      </Button>
     </div>
   )
 }
@@ -673,8 +610,14 @@ function PendingInvitation({
   names: Map<string, string>
   decision: RowOptions
 }) {
-  const { readOnly } = useManager()
-  const cancel = useCancelInvitation({ mutation: decision })
+  const { readOnly, role, support } = useManager()
+  // Whoever may send an invitation in this role may take it back: a manager's the owner, an owner's our team.
+  const mayCancel = i.role === 'owner' ? support : i.role === 'employee' || role === 'owner'
+  const undo = useUndo()
+  // A cancelled invitation of an employee takes the person off the list, so it waits in "Usunięte" like a removal.
+  const cancel = useCancelInvitation({
+    mutation: { ...decision, onSuccess: (response) => undo.offer(deletionId(response), 'Anulowano zaproszenie.') },
+  })
   const queryClient = useQueryClient()
   return (
     <li className="grid gap-2 rounded-md border border-dashed border-line bg-surface px-4 py-2">
@@ -690,14 +633,16 @@ function PendingInvitation({
             <Tag key={id}>{names.get(id) ?? 'Stanowisko'}</Tag>
           ))}
         </span>
-        <Button
-          variant="quiet"
-          size="normal"
-          disabled={cancel.isPending || readOnly}
-          onClick={() => cancel.mutate({ invitationId: i.id }, { onSuccess: () => void queryClient.invalidateQueries() })}
-        >
-          Anuluj zaproszenie
-        </Button>
+        {mayCancel && (
+          <Button
+            variant="quiet"
+            size="normal"
+            disabled={cancel.isPending || readOnly}
+            onClick={() => cancel.mutate({ invitationId: i.id }, { onSuccess: () => void queryClient.invalidateQueries() })}
+          >
+            Anuluj zaproszenie
+          </Button>
+        )}
       </div>
       {cancel.isError && <InlineError>{errorMessage(cancel.error, NETWORK_PROBLEM)}</InlineError>}
     </li>

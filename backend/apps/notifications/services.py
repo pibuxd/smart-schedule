@@ -26,6 +26,7 @@ LINKS = {
     "availability_requested": "availability",
     "availability_set": "availability",
     "schedule_published": "schedule",
+    "schedule_restored": "schedule",
     "schedule_deleted": "schedule",
     "shift_offered": "schedule",
     "shift_claimed": "offers",
@@ -47,6 +48,16 @@ LINKS = {
     "hours_set": "schedule",
     "hours_lost": "schedule",
     "bank_account_set": "none",
+    "shifts_taken_off": "schedule",
+    "made_manager": "none",
+    "back_in_location": "schedule",
+    "person_back": "none",
+    "manager_role_taken": "none",
+    "leave_requested": "leaves",
+    "leave_cancelled": "leaves",
+    "leave_approved": "availability",
+    "leave_rejected": "availability",
+    "rules_changed": "changes",
 }
 
 
@@ -117,13 +128,17 @@ def push_path(kind: str, payload: dict) -> str:
         case "availability_requested":
             month = month_to_open(p.get("start"))
             return f"/kiedy-moge?miesiac={month}" if month else "/kiedy-moge"
-        case "availability_set":
+        case "availability_set" | "leave_approved" | "leave_rejected":
             month = month_to_open(first_day_set(p))
             return f"/kiedy-moge?miesiac={month}" if month else "/kiedy-moge"
         case "schedule_published":
             start = p.get("start")
             return f"/grafik?dzien={q(max(str(start), timezone.localdate().isoformat()))}" if start else "/grafik"
-        case "schedule_deleted":
+        case "schedule_deleted" | "shifts_taken_off":
+            return "/grafik"
+        case "schedule_restored":
+            return "/grafik"
+        case "back_in_location":
             return "/grafik"
         case "shift_offered":
             return f"/grafik?oferta={q(p['offer_id'])}" if p.get("offer_id") else "/grafik"
@@ -131,19 +146,25 @@ def push_path(kind: str, payload: dict) -> str:
             return "/kiedy-moge"
         case "hours_reported":
             return "/kierownik/godziny"
+        case "leave_requested" | "leave_cancelled":
+            return "/kierownik/urlopy"
         case "request_for_manager":
             if p.get("location_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/dyspozycje"
             return "/kierownik"
-        case "shift_emptied" | "account_deleted":
+        case "person_back":
+            return f"/kierownik/lokal/{q(p['location_id'])}/grafik" if p.get("location_id") else "/kierownik"
+        case "shift_emptied" | "account_deleted" | "shifts_freed":
             if p.get("location_id") and p.get("period_id"):
                 return f"/kierownik/lokal/{q(p['location_id'])}/grafik?okres={q(p['period_id'])}"
             return "/kierownik"
         case "invitation_declined":
             return f"/kierownik/lokal/{q(p['location_id'])}/pracownicy" if p.get("location_id") else "/kierownik"
+        case "rules_changed":
+            return f"/kierownik/historia?lokal={q(p['location_id'])}" if p.get("location_id") else "/kierownik/historia"
         case "borrowed":
             return "/kierownik/oddane-zmiany"
-        case "company_taken_over":
+        case "company_taken_over" | "made_manager":
             return "/kierownik"
     if kind in OFFER_KINDS:
         return (
@@ -235,12 +256,15 @@ def difference_words(minutes: int) -> str:
 
 
 def hours_words(payload: dict) -> str:
-    """'pt. 20.11, 06:00–15:00 zamiast 06:00–14:00 (nadgodziny: +1 h)'"""
-    what = difference_words(int(payload.get("difference") or 0))
-    return (
+    """'pt. 20.11, 06:00–15:00 zamiast 06:00–14:00 (nadgodziny: +1 h)'; without the difference when the manager only
+    changed the plan of a shift that has not started (`in_advance`)."""
+    words = (
         f"{_day(payload.get('date'))}, {payload.get('start_time', '')}–{payload.get('end_time', '')} zamiast "
-        f"{payload.get('planned_start_time', '')}–{payload.get('planned_end_time', '')} ({what})"
+        f"{payload.get('planned_start_time', '')}–{payload.get('planned_end_time', '')}"
     )
+    if payload.get("in_advance"):
+        return words
+    return f"{words} ({difference_words(int(payload.get('difference') or 0))})"
 
 
 # Days named in one sentence; the rest are counted.
@@ -252,6 +276,25 @@ def _days_words(days: list[str]) -> str:
     if len(days) <= DAYS_NAMED + 1:
         return ", ".join(_day(day) for day in days)
     return f"{', '.join(_day(day) for day in days[:DAYS_NAMED])} i jeszcze {len(days) - DAYS_NAMED} dni"
+
+
+# Stretches of days named in one sentence; the days after them are counted.
+STRETCHES_NAMED = 3
+
+
+def _stretches_words(days: list[str]) -> str:
+    """Leave in words: 'pon. 01.02 – pt. 05.02', 'pon. 01.02, śr. 03.02 – pt. 05.02'."""
+    stretches: list[list[date]] = []
+    for day in map(date.fromisoformat, days):
+        if stretches and (day - stretches[-1][-1]).days == 1:
+            stretches[-1].append(day)
+        else:
+            stretches.append([day])
+    named, rest = stretches[:STRETCHES_NAMED], sum(len(s) for s in stretches[STRETCHES_NAMED:])
+    words = ", ".join(" – ".join(_day(d.isoformat()) for d in ([s[0], s[-1]] if len(s) > 1 else s)) for s in named)
+    if rest:
+        words += f" i jeszcze {rest} {'dzień' if rest == 1 else 'dni'}"
+    return words
 
 
 def _people_dative(count: int) -> str:
@@ -306,6 +349,9 @@ def notification_text(kind: str, payload: dict) -> str:
                     "Poczekaj na nowy grafik."
                 )
             return f"Kierownik usunął grafik {where}. Te zmiany są nieaktualne. Poczekaj na nowy grafik."
+        case "schedule_restored":
+            where = f"na okres {_range(p)} ({p.get('location_name', '')})"
+            return f"Kierownik przywrócił usunięty grafik {where}. Jest znowu aktualny. Sprawdź swoje zmiany."
         case "shift_offered":
             return f"{giver} oddaje zmianę: {shift}. Jeśli możesz ją wziąć, naciśnij „Weź zmianę” w „Mój grafik”."
         case "offer_made":
@@ -404,6 +450,29 @@ def notification_text(kind: str, payload: dict) -> str:
                 f"{p.get('employee_name') or 'Pracownik'} zgłasza inne godziny{where}: {hours_words(p)}.{reason} "
                 "Zatwierdź albo odrzuć w „Godziny”."
             )
+        case "leave_requested":
+            return (
+                f"{p.get('employee_name') or 'Pracownik'} prosi o urlop: {_stretches_words(p.get('days') or [])}. "
+                "Zatwierdź albo odrzuć w „Urlopy”."
+            )
+        case "leave_cancelled":
+            if p.get("opened"):
+                return (
+                    f"{p.get('employee_name') or 'Pracownik'} nie ma już urlopu: "
+                    f"{_stretches_words(p.get('days') or [])}. Inny kierownik zmienił te dni w dyspozycjach."
+                )
+            return (
+                f"{p.get('employee_name') or 'Pracownik'} rezygnuje z zatwierdzonego urlopu: "
+                f"{_stretches_words(p.get('days') or [])}."
+            )
+        case "leave_approved":
+            return f"Kierownik zatwierdził Twój urlop: {_stretches_words(p.get('days') or [])}."
+        case "leave_rejected":
+            what = "cofnął zgodę na Twój urlop" if p.get("withdrawn") else "nie zatwierdził Twojego urlopu"
+            return (
+                f"Kierownik {what}: {_stretches_words(p.get('days') or [])}. W kalendarzu te dni to nadal „nie mogę”. "
+                "Jeśli możesz wtedy pracować, zmień je w „Kiedy mogę”."
+            )
         case "hours_approved":
             return f"Kierownik zatwierdził Twoje godziny: {hours_words(p)}. Tak liczymy tę zmianę."
         case "hours_rejected":
@@ -414,12 +483,14 @@ def notification_text(kind: str, payload: dict) -> str:
         case "hours_set":
             if p.get("start_time") == p.get("planned_start_time") and p.get("end_time") == p.get("planned_end_time"):
                 return (
-                    f"Kierownik przywrócił godziny z grafiku dla Twojej zmiany {_day(p.get('date'))}: "
+                    f"Kierownik przywrócił poprzednie godziny Twojej zmiany {_day(p.get('date'))}: "
                     f"{p.get('start_time', '')}–{p.get('end_time', '')}."
                 )
+            if p.get("in_advance"):
+                return f"Kierownik zmienił w grafiku godziny Twojej zmiany: {hours_words(p)}."
             return f"Kierownik zmienił godziny Twojej zmiany: {hours_words(p)}. Tak liczymy tę zmianę."
         case "hours_lost":
-            if p.get("overlap"):
+            if p.get("overlap"):  # written until 1.01.2027
                 return (
                     f"Po zmianie grafiku Twoje zatwierdzone godziny nachodzą na inną Twoją zmianę, więc już się nie "
                     f"liczą: {hours_words(p)}. Liczą się godziny z grafiku."
@@ -456,12 +527,48 @@ def notification_text(kind: str, payload: dict) -> str:
             )
             if count := int(p.get("count") or 0):
                 shifts = "zmianę" if count == 1 else f"zmiany ({count}), najbliższą"
-                text += f" W grafiku ma jeszcze {shifts} {_day(p.get('date'))}. Wpisz kogoś innego."
+                if p.get("freed"):
+                    text += f" Zwolniliśmy {shifts} {_day(p.get('date'))}. Wpisz kogoś innego w „Grafik”."
+                else:
+                    text += f" W grafiku ma jeszcze {shifts} {_day(p.get('date'))}. Wpisz kogoś innego."
             return text
+        case "shifts_freed":
+            count = int(p.get("count") or 1)
+            empty = "jest wolna zmiana" if count == 1 else f"są wolne zmiany ({count}), najbliższa"
+            return (
+                f"{p.get('name') or 'Ktoś'} nie będzie już pracować w lokalu {p.get('location_name', '')}, "
+                f"więc w grafiku {empty} {_day(p.get('date'))}. Wpisz kogoś innego w „Grafik”."
+            )
+        case "shifts_taken_off":
+            return (
+                f"Nie pracujesz już w lokalu {p.get('location_name', '')}, więc nie masz tam zmian. "
+                "Sprawdź „Mój grafik”."
+            )
+        case "back_in_location":
+            shifts = " Twoje zmiany, które były jeszcze wolne, wróciły do Ciebie." if p.get("shifts") else ""
+            return (
+                f"Znowu pracujesz w lokalu {p.get('location_name', '')}. Usunięcie zostało cofnięte.{shifts} "
+                "Sprawdź „Mój grafik”."
+            )
+        case "person_back":
+            return (
+                f"{p.get('name') or 'Ktoś'} znowu pracuje w lokalu {p.get('location_name', '')}: usunięcie zostało "
+                "cofnięte. Zmiany tej osoby, które były jeszcze wolne, wróciły do niej."
+            )
+        case "made_manager":
+            return f"Jesteś teraz kierownikiem lokalu {p.get('location_name', '')}. Znajdziesz go w panelu kierownika."
+        case "manager_role_taken":
+            return f"Nie jesteś już kierownikiem lokalu {p.get('location_name', '')}."
         case "company_taken_over":
             return (
                 f"Firma „{p.get('company_name', '')}” należy teraz do Ciebie, bo dotychczasowy właściciel usunął konto."
             )
+        case "rules_changed":
+            names = [str(name) for name in p.get("location_names") or ()]
+            rules = [f"„{rule}”" for rule in p.get("rules") or ()]
+            where = f"lokalu {names[0]}" if len(names) == 1 else f"{len(names)} Twoich lokali ({', '.join(names)})"
+            what = ", ".join(rules[:3]) + (f" i jeszcze {len(rules) - 3}" if len(rules) > 3 else "")
+            return f"Zmiana w „Zasadach” {where}: {what}. Zapisane przez: {p.get('by') or 'właściciel'}."
         case "bank_account_set":
             if not p.get("ending"):
                 return "Kierownik usunął Twój numer konta do wypłaty. Możesz go wpisać w „Twoje dane” na górze ekranu."

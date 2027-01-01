@@ -14,7 +14,7 @@ export const OPERATOR = {
 } as const
 
 /** The day the current text of the policy took effect. */
-export const POLICY_DATE = '26 grudnia 2026'
+export const POLICY_DATE = '1 stycznia 2027'
 
 /**
  * The version of the data processing agreement (`DataAgreement.tsx`): the day of its text, the same as `CURRENT_VERSION`

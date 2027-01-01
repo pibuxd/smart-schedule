@@ -16,6 +16,8 @@ export interface EmployeeOut {
   phone: string;
   bank_account?: string;
   other_company?: boolean;
+  can_change_account?: boolean;
+  can_change_phone?: boolean;
   position_ids: string[];
   experience: EmployeeOutExperience;
   position_experience: PositionLevel[];
@@ -24,6 +26,8 @@ export interface EmployeeOut {
   target_fte?: EmployeeOutTargetFte;
   is_active: boolean;
   is_manager: boolean;
+  is_owner?: boolean;
+  can_remove?: boolean;
   draft_shifts?: number;
   home_location_id?: string | null;
   home_location_name?: string;

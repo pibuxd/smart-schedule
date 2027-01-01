@@ -55,6 +55,12 @@ class SchedulePeriod(CompanyOwnedModel):
         return self.start - timedelta(days=self.location.availability_deadline_days)
 
 
+# In `ScheduleVersion.scores`: the slot keys whose hours the generator moved ("Ułóż z widełkami", docs/plan.md section
+# 97). Such a shift is saved as `Shift.own_hours`, so everything reads it like hours written by hand; unlike those,
+# arranging again brings the usual hours back unless the place is pinned (`problem_builder._with_own_hours`).
+MOVED = "moved"
+
+
 class GenerationRun(CompanyOwnedModel):
     """One solver job for a location or a whole group. Each resulting version points back via `from_run`."""
 
@@ -79,6 +85,9 @@ class GenerationRun(CompanyOwnedModel):
     status = models.CharField(max_length=16, choices=Status.choices, default=Status.QUEUED)
     # "Ułóż inaczej": the result has to differ clearly from the period's latest versions (docs/plan.md section 36).
     different = models.BooleanField("inny niż ostatnie wersje", default=False)
+    # "Ułóż z widełkami" (docs/plan.md section 97): how far hours may move where the usual ones leave a place empty,
+    # as the manager gave it (`engine.flex.Flex`: minutes, shortest, longest, together). Empty: the usual hours only.
+    flex = models.JSONField("widełki godzin", null=True, blank=True)
     requested_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="+")
     created_at = models.DateTimeField(default=timezone.now)
     started_at = models.DateTimeField(null=True, blank=True)
@@ -170,7 +179,8 @@ class Shift(CompanyOwnedModel):
         ]
 
     def __str__(self) -> str:
-        return f"{self.date} {self.start_at:%H:%M}–{self.end_at:%H:%M} {self.position.name}"
+        start, end = timezone.localtime(self.start_at), timezone.localtime(self.end_at)
+        return f"{self.date:%d.%m.%Y} {start:%H:%M}–{end:%H:%M} {self.position.name}"
 
 
 class Assignment(CompanyOwnedModel):

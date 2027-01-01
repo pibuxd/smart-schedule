@@ -11,8 +11,22 @@ from ninja import Field, File, Form, Router, Schema, UploadedFile
 from ninja.errors import HttpError
 from ninja.responses import Status
 
-from apps.assistant import agreements, calendars, claims, collecting, llm, reminders, services, shifts
+from apps.assistant import (
+    actions,
+    agreements,
+    calendars,
+    claims,
+    collecting,
+    companywide,
+    leaves,
+    llm,
+    location_days,
+    reminders,
+    services,
+    shifts,
+)
 from apps.assistant.models import AssistantCommand, ManagerInstruction
+from apps.core import native
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import EmployeeProfile, ShiftType, works_in_q
 from apps.tenancy import people_list
@@ -32,6 +46,26 @@ class CommandIn(Schema):
     screen_period_id: UUID | None = None
 
 
+class ToConfirmOut(Schema):
+    """One sensitive change of a plan (who manages a location…): it has a button of its own."""
+
+    number: int
+    line: str
+    # The old and the new value, "" when the sentence says everything.
+    before: str
+    after: str
+    button: str
+    # "closed": nobody confirmed it while the plan could be accepted.
+    state: Literal["waiting", "done", "closed"]
+    # What to say once it is confirmed.
+    saved: str
+
+
+class OtherLocationOut(Schema):
+    id: UUID
+    name: str
+
+
 class AssistantCommandOut(Schema):
     id: UUID
     text: str
@@ -45,7 +79,9 @@ class AssistantCommandOut(Schema):
     lines: list[str]
     effects: list[str]
     notes: list[str]
+    # Something "Zatwierdź zmiany" saves; the changes of `to_confirm` are not part of it.
     can_apply: bool
+    to_confirm: list[ToConfirmOut]
     # An answer to a question (data or how-to) with nothing to approve: the screen adds a note to check the data.
     informational: bool
     created_at: datetime
@@ -53,6 +89,11 @@ class AssistantCommandOut(Schema):
     rule_set_id: UUID | None
     period_label: str
     consumed_at: datetime | None
+    # What to say under a plan that was accepted or dismissed: the app's sentences, worded for the screen that asks
+    # (docs/plan.md 99). Empty while the plan waits. A new action adds its sentence here, never a field of its own.
+    outcome: list[str]
+    # The fields below, up to `changes_agreements`, say the same one action at a time. Phones with an older app read
+    # them, so they stay; the website and the current app read `outcome`.
     # The plan changes hours of published shifts (saved at once on acceptance).
     has_hours: bool
     # Only hours: the plan does not depend on the period's agreements, so a published period does not close it.
@@ -70,6 +111,10 @@ class AssistantCommandOut(Schema):
     has_reminder: bool
     # Accepting asks people for their availability for the first time.
     asks_availability: bool
+    # Accepting changes "Zasady" of locations of the company for good (only the owner's plans).
+    changes_company_rules: bool
+    # Accepting closes a location on some days or changes the staffing of single dates ("Ustawienia lokalu").
+    changes_days: bool
     # Nothing about the period's agreements: a published period does not close the plan.
     outside_agreements: bool
     # The plan changes the period's agreements (rules, instructions about people).
@@ -77,6 +122,9 @@ class AssistantCommandOut(Schema):
     # Accepting the plan arranges the period's schedule again; `run_id` is that arranging once accepted.
     arranges: bool
     run_id: UUID | None
+    # The message is about this other location of the person: the screen offers "Przejdź do rozmowy: …" with the same
+    # text in that chat's field. Nothing of it was proposed here.
+    other_location: OtherLocationOut | None = None
 
 
 class InstructionOut(Schema):
@@ -136,56 +184,106 @@ def _notes(command: AssistantCommand, plan: dict) -> list[str]:
     promises = (
         services.HOURS_NOTE,
         services.INVITES_NOTE,
+        services.CONFIRM_NOTE.split("{")[0],
         calendars.SAVED_NOTE,
         reminders.SENT_NOTE,
         collecting.SENT_NOTE,
         claims.SAVED_NOTE,
+        companywide.SAVED_NOTE,
+        location_days.SAVED_NOTE,
         claims.OTHERS_NOTE.split("{")[0],
     )
     about_shifts = {entry["note"] for entry in plan.get("shifts") or []}
     return [note for note in notes if not note.startswith(promises) and note not in about_shifts]
 
 
-def _command_out(command: AssistantCommand) -> AssistantCommandOut:
+# An app from before the buttons of important changes (plan.md 90) shows neither them nor the entries they belong to.
+NO_BUTTONS = (
+    "{lines} Ważne zmiany potwierdzasz osobnym przyciskiem, a ta wersja aplikacji go nie ma. Zaktualizuj aplikację "
+    "albo otwórz tę rozmowę na stronie Grafikomatu: propozycja tam czeka."
+)
+
+
+def _without_buttons(
+    reply: str | None, notes: list[str], waiting: list[str], rest: bool
+) -> tuple[str | None, list[str]]:
+    """The answer for a screen without those buttons: what waits and where to confirm it, in place of the note that
+    names a button it does not have. With nothing else to show, such a plan would look like no proposal at all."""
+    notes = [note for note in notes if not note.startswith(services.CONFIRM_NOTE.split("{")[0])]
+    if not waiting:
+        return reply, notes
+    words = NO_BUTTONS.format(lines=" ".join(waiting))
+    if rest:
+        words = f"{words} {services.NOT_WITH_THE_REST}"
+    return (reply, [words, *notes]) if reply else (words, notes)
+
+
+def _command_out(command: AssistantCommand, request) -> AssistantCommandOut:
     plan = command.plan or {}
     expires_at = command.created_at + services.COMMAND_MAX_AGE
     consumed_at = command.rule_set.consumed_at if command.rule_set_id else None
-    hours_only = services.has_hours(plan) and not services.needs_rule_set(plan) and not services.arranges(plan)
-    outside = services.outside_agreements(plan)
+    does = {action.name for action in actions.in_plan(plan)}
+    fresh = timezone.now() < expires_at
+    waits = fresh and command.status in (AssistantCommand.Status.READY, AssistantCommand.Status.APPLIED)
+    outside = actions.outside_agreements(plan)
+    can_apply = (
+        command.status == AssistantCommand.Status.READY
+        and bool(actions.ordinary(plan))
+        and fresh
+        and (outside or (command.rule_set_id is not None and consumed_at is None))
+    )
+    to_confirm = [
+        ToConfirmOut(
+            number=entry["number"],
+            line=entry["line"],
+            before=entry["before"],
+            after=entry["after"],
+            button=actions.button_of(action, entry),
+            state="done" if entry["confirmed_at"] else "waiting" if waits else "closed",
+            saved=action.saved,
+        )
+        for action, entry in actions.to_confirm(plan)
+    ]
+    # With the app's sentences about leave, which are kept apart so that the model never gets them (`leaves.shown`).
+    seen = leaves.shown(plan, waiting=command.status == AssistantCommand.Status.READY)
+    reply, notes = seen["reply"], [*seen["notes"], *_notes(command, plan)]
+    if to_confirm and not native.app_shows(request, "confirm"):
+        waiting = [change.line for change in to_confirm if change.state == "waiting"]
+        reply, notes = _without_buttons(reply, notes, waiting, can_apply)
     return AssistantCommandOut(
         id=command.pk,
         text=command.text,
         file_name=(command.attachment or {}).get("name") or None,
         status=command.status,
-        reply=plan.get("reply"),
-        question=plan.get("question"),
-        lines=plan.get("lines") or [],
+        reply=reply,
+        question=seen["question"],
+        lines=seen["lines"],
         effects=plan.get("effects") or [],
-        notes=_notes(command, plan),
-        can_apply=(
-            command.status == AssistantCommand.Status.READY
-            and services.has_changes(plan)
-            and timezone.now() < expires_at
-            and (outside or (command.rule_set_id is not None and consumed_at is None))
-        ),
+        notes=notes,
+        can_apply=can_apply,
+        to_confirm=to_confirm,
         informational=command.status == AssistantCommand.Status.READY and plan.get("informational") is True,
         created_at=command.created_at,
         expires_at=expires_at,
         rule_set_id=command.rule_set_id,
         period_label=agreements.label(command.rule_set),
         consumed_at=consumed_at,
-        has_hours=services.has_hours(plan),
-        hours_only=hours_only,
-        has_invites=services.has_invites(plan),
-        has_availability=services.has_availability(plan),
+        outcome=actions.outcome(plan, command.status, on_phone=native.app_platform(request) is not None),
+        has_hours="hours" in does,
+        hours_only="hours" in does and not does & {"agreements", "arrange"},
+        has_invites="invites" in does,
+        has_availability="availability" in does,
         shifts_in=shifts.where_saved(plan),
-        decides_claims=services.decides_claims(plan),
-        has_reminder=services.has_reminder(plan),
-        asks_availability=services.asks_availability(plan),
+        decides_claims="claims" in does,
+        has_reminder="reminder" in does,
+        asks_availability="ask" in does,
+        changes_company_rules="company_rules" in does,
+        changes_days="days" in does,
         outside_agreements=outside,
-        changes_agreements=services.needs_rule_set(plan),
-        arranges=services.arranges(plan),
+        changes_agreements="agreements" in does,
+        arranges="arrange" in does,
         run_id=command.generation_run_id,
+        other_location=plan.get("other_location") or None,
     )
 
 
@@ -304,7 +402,7 @@ def assistant_history(request, location_id: UUID):
         .filter(location=location, created_by=ctx.user)
         .order_by("-created_at", "-pk")[:50]
     )
-    return [_command_out(row) for row in reversed(rows)]
+    return [_command_out(row, request) for row in reversed(rows)]
 
 
 @router.post(
@@ -333,7 +431,8 @@ def send_assistant_command(request, location_id: UUID, payload: CommandIn):
                 payload.period_id,
                 client_message_id=payload.client_message_id,
                 screen_period_id=payload.screen_period_id,
-            )
+            ),
+            request,
         ),
     )
 
@@ -379,14 +478,14 @@ def send_assistant_file(
         if people:
             attachment["csv_people_count"] = len(people)
     command = services.submit_command(ctx, location, text.strip() or FILE_MESSAGE, period_id, attachment=attachment)
-    return Status(201, _command_out(command))
+    return Status(201, _command_out(command, request))
 
 
 @router.get("/assistant-commands/{command_id}", response={200: AssistantCommandOut, 403: ErrorOut, 404: ErrorOut})
 def assistant_command(request, command_id: UUID):
     """Poll this until the status is no longer "queued"."""
     _, command = _managed_command(request, command_id)
-    return _command_out(command)
+    return _command_out(command, request)
 
 
 @router.post(
@@ -406,7 +505,19 @@ def apply_assistant_command(request, command_id: UUID):
     ctx, command = _managed_command(request, command_id)
     ctx.require_writable()
     services.apply_command(ctx, command)
-    return _command_out(command)
+    return _command_out(command, request)
+
+
+@router.post(
+    "/assistant-commands/{command_id}/confirm/{number}",
+    response={200: AssistantCommandOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
+)
+def confirm_assistant_change(request, command_id: UUID, number: int):
+    """Accept one sensitive change of the plan (`to_confirm`), with its own button. The rest of the plan waits."""
+    ctx, command = _managed_command(request, command_id)
+    ctx.require_writable()
+    services.confirm_command(ctx, command, number)
+    return _command_out(command, request)
 
 
 @router.post(
@@ -426,7 +537,7 @@ def dismiss_assistant_command(request, command_id: UUID):
             attachment=services.drop_file_text(command.attachment),
         )
         command.refresh_from_db()
-    return _command_out(command)
+    return _command_out(command, request)
 
 
 @router.get("/locations/{location_id}/instructions", response={200: InstructionsOut, 403: ErrorOut, 404: ErrorOut})

@@ -182,7 +182,6 @@ def test_invitations_to_another_managed_location_and_managers_only_by_the_owner(
     assert body["lines"] == shown(
         [
             "Zaproszę: Anna Kowalska, 512 345 678, Piec (lokal Piekarnia Wieliczka).",
-            f"Zaproszę: Jan Nowak, 600 100 200, kierownik (lokal {a['location'].name}).",
             f"Zaproszę: Ewa Lis, 601 200 300 (lokal {a['location'].name}).",
         ]
     )
@@ -191,9 +190,14 @@ def test_invitations_to_another_managed_location_and_managers_only_by_the_owner(
         note.startswith("Z pliku zapraszam tylko pracowników, więc jako pracownika zaproszę: Ewa Lis.")
         for note in body["notes"]
     )
+    # The manager is no part of the list: the invitation waits for its own button.
+    [jan] = body["to_confirm"]
+    assert [jan["line"]] == shown([f"Zaproszę jako kierownika lokalu {a['location'].name}: Jan Nowak, 600 100 200."])
     assert api.post(f"/api/assistant-commands/{body['id']}/apply").status_code == 200
     anna = Invitation.objects.get(phone_e164="+48512345678")
     assert anna.location == other and [p.name for p in anna.positions.all()] == ["Piec"]
+    assert not Invitation.objects.filter(phone_e164="+48600100200").exists()
+    assert api.post(f"/api/assistant-commands/{body['id']}/confirm/{jan['number']}").status_code == 200
     assert Invitation.objects.get(phone_e164="+48600100200").role == Role.MANAGER
     assert Invitation.objects.get(phone_e164="+48601200300").role == Role.EMPLOYEE
 

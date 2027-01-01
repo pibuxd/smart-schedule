@@ -2,18 +2,21 @@ import { ChevronRight } from 'lucide-react'
 import type { DetailsHTMLAttributes, ReactNode } from 'react'
 
 import { cn } from '../../lib/cn'
+import { HELPER_BUTTON } from './button-look'
 
 /**
  * Something that folds open under a clickable line. Every fold in the app uses this, so they all look alike: the line
  * is framed like a quiet button (grey frame, standing on its edge while closed) with a blue chevron that turns down when
  * open (spec "Przyciski odróżnione od tekstu": a heading with a small arrow was taken for a plain heading).
  * `boxed` frames the whole fold (a section of a screen); a plain fold frames only its line and shows its content under
- * it. The chevron and the rounded corners follow only their own `<details>`, so folds can sit inside each other.
+ * it. `helper` is for what is rarely read (how something works, a history): a low line as wide as its words, like
+ * `HELPER_BUTTON`. The chevron and the rounded corners follow only their own `<details>`, so folds can sit inside each other.
  */
 export function Disclosure({
   summary,
   children,
   boxed = false,
+  helper = false,
   className,
   summaryClassName,
   contentClassName,
@@ -21,6 +24,7 @@ export function Disclosure({
 }: DetailsHTMLAttributes<HTMLDetailsElement> & {
   summary: ReactNode
   boxed?: boolean
+  helper?: boolean
   summaryClassName?: string
   /** Only for `boxed`: classes of the padded box under the summary. */
   contentClassName?: string
@@ -37,19 +41,26 @@ export function Disclosure({
     >
       <summary
         className={cn(
-          'flex min-h-(--touch) cursor-pointer list-none items-center gap-2 font-semibold text-ink transition-colors',
-          'hover:bg-accent-soft active:bg-accent-soft [&::-webkit-details-marker]:hidden',
-          boxed
-            ? 'rounded-md px-3 [details[open]>&]:rounded-b-none'
-            : 'rounded-md border-2 border-control bg-surface px-3 text-base shadow-edge active:translate-y-[3px] ' +
-                'active:shadow-none [details[open]>&]:mb-2 active:before:absolute active:before:-inset-x-0.5 ' +
-                "active:before:-top-2 active:before:h-2 active:before:content-['']",
+          'list-none [&::-webkit-details-marker]:hidden',
+          helper
+            ? [HELPER_BUTTON, 'flex w-fit [details[open]>&]:mb-2']
+            : 'flex min-h-(--touch) cursor-pointer items-center gap-2 font-semibold text-ink transition-colors ' +
+                'hover:bg-accent-soft active:bg-accent-soft',
+          boxed && 'rounded-md px-3 [details[open]>&]:rounded-b-none',
+          !boxed &&
+            !helper &&
+            'rounded-md border-2 border-control bg-surface px-3 text-base shadow-edge active:translate-y-[3px] ' +
+              'active:shadow-none [details[open]>&]:mb-2 active:before:absolute active:before:-inset-x-0.5 ' +
+              "active:before:-top-2 active:before:h-2 active:before:content-['']",
           summaryClassName,
         )}
       >
         <ChevronRight
           aria-hidden="true"
-          className="size-6 shrink-0 text-accent transition-transform [details[open]>summary>&]:rotate-90"
+          className={cn(
+            'shrink-0 text-accent transition-transform [details[open]>summary>&]:rotate-90',
+            helper ? '-ml-1 size-4' : 'size-6',
+          )}
         />
         {summary}
       </summary>

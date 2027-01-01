@@ -334,7 +334,7 @@ class _Finder:
         if like is not None:
             start, end = self._hours(like)
         elif asked["kind"] is not None and (start is None or end is None):
-            usual = day_hours(self.location, day, asked["kind"], position)
+            usual = day_hours(self.location, day, asked["kind"], position, editing.used_set(self._version(day), day))
             start, end = start or usual[0], end or usual[1]
         if start is None or end is None:
             missing = "Od której do której" if start is end else "Do której" if end is None else "Od której"

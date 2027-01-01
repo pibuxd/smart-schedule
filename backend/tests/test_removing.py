@@ -64,7 +64,7 @@ class TestRemoveEmployee:
     def test_person_without_shifts_is_deleted_and_can_be_invited_again(self, api, shop):
         api.login(shop["manager"])
         employees = f"/api/locations/{shop['location'].pk}/employees"
-        assert api.client.delete(f"/api/employees/{shop['employee'].pk}").status_code == 204
+        assert api.client.delete(f"/api/employees/{shop['employee'].pk}").status_code == 200
         assert api.get(employees).json() == []
         assert not EmployeeProfile.objects.filter(pk=shop["employee"].pk).exists()
         assert not Membership.objects.filter(user=shop["worker"]).exists()
@@ -86,14 +86,14 @@ class TestRemoveEmployee:
         api.login(shop["manager"])
         [row] = api.get(f"/api/locations/{shop['location'].pk}/employees").json()
         assert row["published_shifts"] == 1 and row["draft_shifts"] == 0  # the form warns before removing
-        assert api.client.delete(f"/api/employees/{shop['employee'].pk}").status_code == 204
+        assert api.client.delete(f"/api/employees/{shop['employee'].pk}").status_code == 200
         assert api.get(f"/api/locations/{shop['location'].pk}/employees").json() == []
         overview = api.get(f"/api/manager/overview?company_id={company}").json()
         assert overview["locations"][0]["employees"] == 0
-        # History stays: the shift still belongs to the person.
+        # The shift ahead waits for somebody else; the person stays, hidden, for the history.
         assignment.refresh_from_db()
         profile = EmployeeProfile.objects.get(pk=shop["employee"].pk)
-        assert assignment.employee_id == profile.pk
+        assert assignment.employee_id is None
         assert profile.removed_at is not None and not profile.is_active and not profile.positions.exists()
         assert not ManagerInstruction.objects.filter(employee=profile).exists()
         assert api.patch(f"/api/employees/{profile.pk}", {"is_active": True}).status_code == 404
@@ -119,7 +119,7 @@ class TestRemoveEmployee:
         api.login(shop["manager"])
         added = api.post(f"/api/locations/{shop['location'].pk}/employees/me")
         assert added.status_code == 200
-        assert api.client.delete(f"/api/employees/{added.json()['id']}").status_code == 204
+        assert api.client.delete(f"/api/employees/{added.json()['id']}").status_code == 200
         assert Membership.objects.filter(user=shop["manager"], role=Role.OWNER).exists()
         assert api.get(f"/api/locations/{shop['location'].pk}/employees").status_code == 200
 
@@ -179,7 +179,7 @@ class TestDeleteGroup:
         api.login(shop["manager"])
         before = [(i["code"], i["enabled"], i["params"]) for i in api.get(rules).json()["items"]]
 
-        assert api.client.delete(f"/api/groups/{group.pk}").status_code == 204
+        assert api.client.delete(f"/api/groups/{group.pk}").status_code == 200
         assert not LocationGroup.objects.filter(pk=group.pk).exists()
         location.refresh_from_db()
         assert location.group_id is None
@@ -264,7 +264,7 @@ class TestDeleteLocation:
         spare = Location.objects.create(company=shop["company"], name="Pomyłka")
         Invitation.objects.create(location=spare, phone_e164=next_phone())
         api.login(shop["manager"])
-        assert api.client.delete(f"/api/locations/{spare.pk}").status_code == 204
+        assert api.client.delete(f"/api/locations/{spare.pk}").status_code == 200
         assert not Location.objects.filter(pk=spare.pk).exists()
 
     def test_location_with_people_or_schedules_stays(self, api, shop):
@@ -275,8 +275,8 @@ class TestDeleteLocation:
         shop["period"].delete()
         response = api.client.delete(url)
         assert response.status_code == 409 and "pracowników" in response.json()["detail"]
-        assert api.client.delete(f"/api/employees/{shop['employee'].pk}").status_code == 204
-        assert api.client.delete(url).status_code == 204
+        assert api.client.delete(f"/api/employees/{shop['employee'].pk}").status_code == 200
+        assert api.client.delete(url).status_code == 200
 
     def test_owner_only(self, api, shop, make_company):
         spare = Location.objects.create(company=shop["company"], name="Pomyłka")
@@ -293,7 +293,7 @@ class TestDeletePeriod:
     def test_period_with_only_drafts_is_deleted(self, api, shop):
         schedule(shop, published=False)
         api.login(shop["manager"])
-        assert api.client.delete(f"/api/periods/{shop['period'].pk}").status_code == 204
+        assert api.client.delete(f"/api/periods/{shop['period'].pk}").status_code == 200
         assert not SchedulePeriod.objects.filter(pk=shop["period"].pk).exists()
         assert not Shift.objects.exists()
         assert api.get(f"/api/locations/{shop['location'].pk}/periods").json() == []

@@ -185,7 +185,8 @@ function Editor({
   const shown = dates.filter((date) => date >= firstGridDay(start, from))
   const open = dates.filter((date) => !locked.has(date))
   const allLocked = open.length === 0
-  const closedLater = dates.some((date) => date >= now && locked.has(date))
+  const onLeave = dates.some((date) => person.leave?.includes(date))
+  const closedLater = dates.some((date) => date >= now && locked.has(date) && !person.leave?.includes(date))
   const arranged = open.filter((date) => person.arranged.includes(date)).length
 
   return (
@@ -204,7 +205,14 @@ function Editor({
       )}
       {closedLater && (
         <Note>
-          Na szare dni grafik ułożył kierownik innego lokalu tej osoby. Zmianę dyspozycji uzgodnij z nim.
+          Na {onLeave ? 'część szarych dni' : 'szare dni'} grafik ułożył kierownik innego lokalu tej osoby. Zmianę dyspozycji uzgodnij z nim.
+        </Note>
+      )}
+
+      {onLeave && (
+        <Note>
+          {closedLater ? 'Część szarych dni' : 'Szare dni'} to urlop, o którym nie decydujesz. Zmieni je ta osoba, gdy
+          wycofa urlop, albo kierownik, który o nim decyduje.
         </Note>
       )}
 

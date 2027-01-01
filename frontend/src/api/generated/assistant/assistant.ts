@@ -713,6 +713,117 @@ export const useApplyAssistantCommand = <TError = ErrorOut,
       > => {
       return useMutation(getApplyAssistantCommandMutationOptions(options), queryClient);
     }
+    export type confirmAssistantChangeResponse200 = {
+  data: AssistantCommandOut
+  status: 200
+}
+
+export type confirmAssistantChangeResponse402 = {
+  data: ErrorOut
+  status: 402
+}
+
+export type confirmAssistantChangeResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type confirmAssistantChangeResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type confirmAssistantChangeResponse409 = {
+  data: ErrorOut
+  status: 409
+}
+
+export type confirmAssistantChangeResponseSuccess = (confirmAssistantChangeResponse200) & {
+  headers: Headers;
+};
+export type confirmAssistantChangeResponseError = (confirmAssistantChangeResponse402 | confirmAssistantChangeResponse403 | confirmAssistantChangeResponse404 | confirmAssistantChangeResponse409) & {
+  headers: Headers;
+};
+
+export type confirmAssistantChangeResponse = (confirmAssistantChangeResponseSuccess | confirmAssistantChangeResponseError)
+
+export const getConfirmAssistantChangeUrl = (commandId: string,
+    number: number,) => {
+
+
+
+
+  return `/api/assistant-commands/${commandId}/confirm/${number}`
+}
+
+/**
+ * Accept one sensitive change of the plan (`to_confirm`), with its own button. The rest of the plan waits.
+ * @summary Confirm Assistant Change
+ */
+export const confirmAssistantChange = async (commandId: string,
+    number: number, options?: Parameters<typeof apiFetch>[1]): Promise<confirmAssistantChangeResponse> => {
+
+  return apiFetch<confirmAssistantChangeResponse>(getConfirmAssistantChangeUrl(commandId,number),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getConfirmAssistantChangeMutationKey = () => ['confirmAssistantChange'] as const;
+
+export const getConfirmAssistantChangeMutationOptions = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmAssistantChange>>, TError,ConfirmAssistantChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmAssistantChange>>, TError,ConfirmAssistantChangeMutationVariables, TContext> => {
+
+const mutationKey = getConfirmAssistantChangeMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmAssistantChange>>, ConfirmAssistantChangeMutationVariables> = (props) => {
+          const {commandId,number} = props ?? {};
+
+          return  confirmAssistantChange(commandId,number,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmAssistantChangeMutationResult = NonNullable<Awaited<ReturnType<typeof confirmAssistantChange>>>
+
+    export type ConfirmAssistantChangeMutationError = ErrorOut
+    export type ConfirmAssistantChangeMutationVariables = {commandId: string;number: number}
+
+    /**
+ * Accept one sensitive change of the plan (`to_confirm`), with its own button. The rest of the plan waits.
+ * @summary Confirm Assistant Change
+ */
+export const useConfirmAssistantChange = <TError = ErrorOut,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmAssistantChange>>, TError,ConfirmAssistantChangeMutationVariables, TContext>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof confirmAssistantChange>>,
+        TError,
+        ConfirmAssistantChangeMutationVariables,
+        TContext
+      > => {
+      return useMutation(getConfirmAssistantChangeMutationOptions(options), queryClient);
+    }
     export type dismissAssistantCommandResponse200 = {
   data: AssistantCommandOut
   status: 200

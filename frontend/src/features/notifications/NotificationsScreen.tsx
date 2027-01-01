@@ -22,8 +22,13 @@ const LINKS = {
   schedule: { to: '/grafik', label: 'Zobacz „Mój grafik”' },
   availability: { to: '/kiedy-moge', label: 'Zaznacz, kiedy możesz' },
   offers: { to: '/kierownik/oddane-zmiany', label: 'Otwórz „Oddane zmiany”' },
+  leaves: { to: '/kierownik/urlopy', label: 'Otwórz „Urlopy”' },
   hours: { to: '/kierownik/godziny', label: 'Otwórz „Godziny”' },
+  changes: { to: '/kierownik/historia', label: 'Otwórz „Historia zmian”' },
 } as const
+
+/** The manager has marked the days or decided about leave: there is something to look at, nothing to mark. */
+const SEE_AVAILABILITY = new Set(['availability_set', 'leave_approved', 'leave_rejected'])
 
 /** In-app notifications, newest first. Opening the screen marks them as seen; new ones stay highlighted once. */
 export function NotificationsScreen({
@@ -141,8 +146,7 @@ function NotificationItem({
   onDismiss: () => void
 }) {
   const link = notification.link === 'none' ? null : LINKS[notification.link]
-  // The manager has marked the days already: there is something to look at, nothing to mark.
-  const label = notification.kind === 'availability_set' ? 'Zobacz „Kiedy mogę”' : link?.label
+  const label = SEE_AVAILABILITY.has(notification.kind) ? 'Zobacz „Kiedy mogę”' : link?.label
   return (
     // A card with a link opens with a tap anywhere on it (the link's area covers the card): people tap the message.
     <li

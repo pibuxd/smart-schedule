@@ -1,4 +1,4 @@
-// Other hours of a shift (overtime, leaving early): small helpers shared by the employee's and the manager's screens.
+// Changed hours of a shift (overtime, leaving early): small helpers shared by the employee's and the manager's screens.
 
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/
 
@@ -27,17 +27,23 @@ export function lengthText(minutes: number): string {
   return hours ? `${hours} h` : `${rest} min`
 }
 
-/** +60 -> "nadgodziny: +1 h", -120 -> "krócej o 2 h", 0 -> "tyle, ile w grafiku". */
+/** +60 -> "nadgodziny: +1 h", -120 -> "krócej o 2 h", 0 -> "tyle samo godzin". */
 export function differenceText(minutes: number): string {
   if (minutes > 0) return `nadgodziny: +${lengthText(minutes)}`
   if (minutes < 0) return `krócej o ${lengthText(minutes)}`
-  return 'tyle, ile w grafiku'
+  return 'tyle samo godzin'
 }
 
 /** The same with a capital letter, for a line of its own. */
 export function differenceSentence(minutes: number): string {
   const text = differenceText(minutes)
   return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+/** The new length of a shift that has not started: a new plan, so no word of overtime. */
+export function planSentence(minutes: number): string {
+  if (minutes === 0) return 'Tyle samo godzin, ile teraz.'
+  return `Zmiana ${minutes > 0 ? 'dłuższa' : 'krótsza'} o ${lengthText(minutes)}.`
 }
 
 const pad = (value: number) => String(value).padStart(2, '0')
@@ -55,6 +61,12 @@ function clockChange(startIso: string): number {
   const change = new Date(startIso)
   change.setUTCHours(1, 0, 0, 0)
   return change.getTime() > Date.parse(startIso) ? change.getTime() : change.getTime() + 24 * 3_600_000
+}
+
+/** Whether a shift of this day and wall-clock start has begun, by the clock of the device. */
+export function hasStarted(date: string, startTime: string, now = new Date()): boolean {
+  const [year, month, day] = date.split('-').map(Number)
+  return new Date(year, month - 1, day, 0, minutesOfDay(startTime)).getTime() <= now.getTime()
 }
 
 /**

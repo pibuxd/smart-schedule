@@ -82,7 +82,7 @@ def test_a_deleted_schedule_is_gone_for_everyone_and_a_new_one_can_be_arranged(a
     api.login(shop["manager"])
     assert api.get(url(published)).json()["deletes"] == "everything"
 
-    assert delete(api, published).status_code == 204
+    assert delete(api, published).status_code == 200
 
     assert not ScheduleVersion.objects.exists() and not Shift.objects.exists()
     period = period_out(api, shop)
@@ -107,7 +107,7 @@ def test_a_deleted_schedule_is_gone_for_everyone_and_a_new_one_can_be_arranged(a
 def test_everyone_who_saw_the_schedule_is_told_once(api, shop, published):
     Notification.objects.all().delete()
 
-    assert delete(api, published).status_code == 204
+    assert delete(api, published).status_code == 200
 
     rows = Notification.objects.all()
     assert {r.kind for r in rows} == {"schedule_deleted"}
@@ -132,7 +132,7 @@ def test_the_draft_from_before_the_publication_comes_back(api, shop, draft):
     newer = arrange(shop)
     assert api.post(url(newer, "/publish")).status_code == 200
 
-    assert delete(api, newer).status_code == 204
+    assert delete(api, newer).status_code == 200
 
     assert versions(shop["period"]) == {1: "draft"} and status(shop["period"]) == "draft"
     assert api.get(url(draft)).json()["editable"] is True
@@ -143,26 +143,26 @@ def test_an_earlier_publication_comes_back_only_as_a_draft(api, shop, published)
     correction = ScheduleVersion.objects.get(pk=api.post(url(published, "/draft")).json()["id"])
     assert api.post(url(correction, "/publish")).status_code == 200
 
-    assert delete(api, correction).status_code == 204
+    assert delete(api, correction).status_code == 200
 
     back = ScheduleVersion.objects.get(period=shop["period"])
     assert (back.pk, back.status, back.published_at) == (published.pk, "draft", None)
     assert status(shop["period"]) == "draft"
     assert my_schedule(api, shop, shop["people"][0])["shifts"] == []
     api.login(shop["manager"])
-    assert delete(api, back, published=False).status_code == 204  # the bin again: now nothing is left
+    assert delete(api, back, published=False).status_code == 200  # the bin again: now nothing is left
     assert status(shop["period"]) == "collecting"
 
 
 def test_a_correction_being_prepared_stays(api, shop, published):
     correction = ScheduleVersion.objects.get(pk=api.post(url(published, "/draft")).json()["id"])
 
-    assert delete(api, published).status_code == 204
+    assert delete(api, published).status_code == 200
 
     assert versions(shop["period"]) == {2: "draft"} and status(shop["period"]) == "draft"
     body = api.get(url(correction)).json()
     assert body["editable"] is True and body["changed_people"] == []
-    assert delete(api, correction, published=False).status_code == 204
+    assert delete(api, correction, published=False).status_code == 200
     assert status(shop["period"]) == "collecting"
 
 
@@ -171,7 +171,7 @@ def test_an_older_published_version_just_leaves_the_history(api, shop, published
     api.post(url(correction, "/publish"))
     Notification.objects.all().delete()
 
-    assert delete(api, published, published=False).status_code == 204
+    assert delete(api, published, published=False).status_code == 200
 
     assert versions(shop["period"]) == {2: "published"} and status(shop["period"]) == "published"
     assert not Notification.objects.exists()
@@ -232,7 +232,7 @@ def test_the_period_can_go_too(api, shop, published):
 
     delete(api, published)
 
-    assert api.client.delete(address).status_code == 204
+    assert api.client.delete(address).status_code == 200
     assert not SchedulePeriod.objects.filter(pk=shop["period"].pk).exists()
 
 
@@ -247,7 +247,7 @@ def test_shifts_that_have_started_stay_and_the_rest_is_arranged_anew(api, shop, 
     Notification.objects.all().delete()
     assert api.get(url(published)).json()["deletes"] == "not_started"
 
-    assert delete(api, published).status_code == 204
+    assert delete(api, published).status_code == 200
 
     left = Assignment.objects.filter(shift__version__period=shop["period"])
     assert dict(left.values_list("shift__slot_key", "employee")) == worked
@@ -290,7 +290,7 @@ def test_a_new_draft_deleted_after_that_leaves_the_period_collecting(api, shop, 
     by_hand = api.post(url(published, "/draft"))
     assert by_hand.status_code == 201 and status(shop["period"]) == "draft"
 
-    assert api.client.delete(f"/api/versions/{by_hand.json()['id']}").status_code == 204
+    assert api.client.delete(f"/api/versions/{by_hand.json()['id']}").status_code == 200
 
     assert status(shop["period"]) == "collecting" and versions(shop["period"]) == {1: "published"}
 
@@ -301,7 +301,7 @@ def test_started_shifts_nobody_had_do_not_keep_the_schedule(api, shop, published
     Assignment.objects.filter(shift__date__lte=WED).update(employee=None)
     assert api.get(url(published)).json()["deletes"] == "everything"
 
-    assert delete(api, published).status_code == 204
+    assert delete(api, published).status_code == 200
 
     assert not Shift.objects.exists()
 
@@ -323,9 +323,10 @@ def test_hours_already_worked_still_count_and_reports_of_deleted_shifts_end(api,
             end_at=row.shift.end_at + timedelta(hours=1),
             status=HoursChange.Status.APPROVED,
         )
+        Shift.objects.filter(pk=row.shift_id).update(end_at=row.shift.end_at + timedelta(hours=1))
     api.login(b["manager"])
 
-    assert delete(api, b["version"]).status_code == 204
+    assert delete(api, b["version"]).status_code == 200
 
     states = dict(HoursChange.objects.values_list("slot_key", "status"))
     assert states == {past.shift.slot_key: "approved", ahead.shift.slot_key: "expired"}
@@ -354,7 +355,7 @@ def test_given_away_shifts_go_with_the_schedule_and_the_volunteer_is_told(api, m
     Notification.objects.all().delete()
     api.login(m["manager"])
 
-    assert delete(api, m["version"]).status_code == 204
+    assert delete(api, m["version"]).status_code == 200
 
     assert not ShiftOffer.objects.exists() and not ShiftClaim.objects.exists()
     told = set(Notification.objects.filter(kind="schedule_deleted").values_list("user", flat=True))

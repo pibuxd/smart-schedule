@@ -70,7 +70,8 @@ def test_preflight_lets_in_only_the_apps():
         )
         assert response.status_code == 204
         assert response.headers["Access-Control-Allow-Origin"] == origin
-        assert "X-Grafikomat-Session" in response.headers["Access-Control-Allow-Headers"]
+        allowed = response.headers["Access-Control-Allow-Headers"]
+        assert "X-Grafikomat-Session" in allowed and "X-Grafikomat-Shows" in allowed
         assert "Access-Control-Allow-Credentials" not in response.headers  # cookies never ride along
 
     other = Client().options(

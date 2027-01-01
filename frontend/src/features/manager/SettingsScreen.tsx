@@ -42,6 +42,7 @@ import { PositionForm, RateNow, SupplementsSection } from './PayRates'
 import { hhmm, shiftHours } from './shift-hours'
 import { StaffingCalendar } from './StaffingCalendar'
 import { StaffingTable } from './StaffingTable'
+import { CAN_RESTORE, deletionId, useUndo } from './undo'
 
 /** The shift ends on the next morning; 0:00 is midnight, still the same evening. */
 const overnight = (st: { start_time: string | null; end_time: string | null }) =>
@@ -168,7 +169,10 @@ function ArchiveSection({ location }: { location: LocationOut }) {
   const update = useUpdateLocation()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
-  const remove = useDeleteLocation()
+  const undo = useUndo()
+  const remove = useDeleteLocation({
+    mutation: { onSuccess: (response) => undo.offer(deletionId(response), `Usunięto lokal „${location.name}”.`) },
+  })
   const [open, setOpen] = useState(false)
   const [removing, setRemoving] = useState(false)
   if (role !== 'owner') return null
@@ -192,7 +196,7 @@ function ArchiveSection({ location }: { location: LocationOut }) {
       <ConfirmSheet
         open={removing}
         onOpenChange={setRemoving}
-        title="Usunąć lokal na dobre?"
+        title="Usunąć lokal?"
         confirmLabel="Tak, usuń lokal"
         pending={remove.isPending}
         error={remove.error}
@@ -209,7 +213,7 @@ function ArchiveSection({ location }: { location: LocationOut }) {
         }
       >
         <p className="m-0">
-          {location.name} zniknie razem ze stanowiskami, zmianami, obsadą i zaproszeniami. Tego nie da się cofnąć.
+          {location.name} zniknie razem ze stanowiskami, zmianami, obsadą i zaproszeniami. {CAN_RESTORE}
         </p>
       </ConfirmSheet>
       <Sheet open={open} onOpenChange={setOpen} title="Przenieść do archiwum?">
@@ -380,7 +384,10 @@ function ShiftTypeForm({
 }) {
   const create = useCreateShiftType()
   const update = useUpdateShiftType()
-  const remove = useDeleteShiftType()
+  const undo = useUndo()
+  const remove = useDeleteShiftType({
+    mutation: { onSuccess: (response) => undo.offer(deletionId(response), `Usunięto zmianę „${shiftType?.name ?? ''}”.`) },
+  })
   const queryClient = useQueryClient()
   const [name, setName] = useState(shiftType?.name ?? '')
   const [kind, setKind] = useState<'fixed' | 'flexible'>(shiftType?.kind ?? 'fixed')
@@ -463,7 +470,7 @@ function ShiftTypeForm({
         <div role="alert" className="grid gap-3 rounded-md border border-cannot bg-surface p-4">
           <p className="m-0">
             <b>{`Usunąć zmianę „${shiftType.name}”?`}</b> Zniknie razem z obsadą na każdy dzień tygodnia i z wyjątkami.
-            W ułożonych już grafikach zostaje.
+            W ułożonych już grafikach zostaje. {CAN_RESTORE}
           </p>
           <Button
             variant="danger"
@@ -487,7 +494,10 @@ function ShiftTypeForm({
 function ClosuresSection({ locationId, setup }: { locationId: string; setup: LocationSetupOut }) {
   const { readOnly } = useManager()
   const create = useCreateClosure()
-  const remove = useDeleteClosure()
+  const undo = useUndo()
+  const remove = useDeleteClosure({
+    mutation: { onSuccess: (response) => undo.offer(deletionId(response), 'Usunięto dzień zamknięcia.') },
+  })
   const queryClient = useQueryClient()
   const [date, setDate] = useState('')
   const [note, setNote] = useState('')

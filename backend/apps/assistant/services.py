@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import logging
 import re
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -21,12 +23,13 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.accounts.models import POLISH_PREFIX, phone_for_text
-from apps.assistant import agreements, costs, giveaway, llm, marking, readings, takeover, tools
+from apps.assistant import agreements, costs, giveaway, leave_asking, llm, marking, readings, takeover, tools
 from apps.assistant import context as facts
 from apps.assistant.models import AssistantCommand, AssistantUsage, ManagerInstruction
 from apps.assistant.privacy import redact_accounts
 from apps.availability.models import AvailabilityDay, AvailabilityState, TextRequest
 from apps.core.holidays import holidays_line
+from apps.history.services import through_assistant
 from apps.notifications.services import tell_managers_of_request
 from apps.rules.services import NUMBER_PARAMS
 from apps.scheduling.models import SchedulePeriod
@@ -35,17 +38,19 @@ from apps.staffing.models import (
     LocationClosure,
     Position,
     ShiftType,
+    SpareStaffingRule,
     StaffingException,
     StaffingRule,
     works_in_q,
 )
 from apps.tenancy import invitations, people_list
-from apps.tenancy.context import TenantContext
+from apps.tenancy.context import TenantContext, has_access
 from apps.tenancy.models import Location, Membership, Role
 from engine.rules_catalog import RULES_BY_CODE
 
 logger = logging.getLogger(__name__)
 
+NOT_ANY_MORE = "Tego planu nie można już zastosować. Napisz polecenie jeszcze raz."
 COMMAND_MAX_AGE = timedelta(hours=24)
 # A message still "being read" after this long lost its job (worker down, deploy): it is failed, never left waiting.
 STALE_AFTER = timedelta(minutes=15)
@@ -373,6 +378,15 @@ def saved_requests(row: TextRequest):
     )
 
 
+def may_be_read(row: TextRequest) -> bool:
+    """The person who wrote could still send this message: they work here (in the period's location too), are not
+    switched off and can log in. The rule of `POST /me/requests`, asked again because a message waits in a queue."""
+    person = row.employee
+    if not (person.is_active and person.membership.user.is_active and has_access(person.membership)):
+        return False
+    return row.period_id is None or person.works_in(row.period.location_id)
+
+
 def interpret_request(
     request_id: str, text: str | None = None, today: date | None = None, *, written_at: str | None = None
 ) -> str:
@@ -403,7 +417,12 @@ def interpret_request(
         return "skipped"
     today = today or row.written_at.astimezone(ZoneInfo(row.location.timezone)).date()
     outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.OFF)
-    if llm.is_enabled():
+    if llm.is_enabled() and not may_be_read(row):
+        # Nothing of it goes to the model. The managers keep the words, as with any message the assistant did not read.
+        logger.info("request %s not read: the person no longer has access", row.pk)
+        outcome.reason = TextRequest.UnreadReason.FAILED
+        outcome.answer = {"error": "no access"}
+    elif llm.is_enabled():
         outcome.reason = TextRequest.UnreadReason.FAILED
         toolbox = tools.employee_toolbox(row.employee.membership.user, row.company_id)
         usage = llm.Usage()
@@ -582,7 +601,7 @@ def _confirmed_reading(row: TextRequest, asked: list[TextRequest]) -> llm.Employ
     except ValueError:
         return None
     # Hours reports and the cards with buttons were shown under the question itself.
-    shown = {key: [] for key in ("hours_changes", "give_away", "take_shift", "calendar_changes")}
+    shown = {key: [] for key in ("hours_changes", "give_away", "take_shift", "calendar_changes", "leave_days")}
     return reply.model_copy(update={"question": None, "answer": "", "answers_question": len(asked), **shown})
 
 
@@ -592,19 +611,19 @@ def _only_answers(reply: llm.EmployeeReply) -> bool:
         reply.topic == "app"
         and reply.answer.strip()
         and not (reply.preferences or reply.hours_changes or reply.question or reply.leave_to_manager)
-        and not (reply.give_away or reply.take_shift or reply.calendar_changes)
+        and not (reply.give_away or reply.take_shift or reply.calendar_changes or reply.leave_days)
     )
 
 
 def _only_replies(plan: llm.CommandPlan) -> bool:
     """The same for the manager: a plan without a single change."""
+    from apps.assistant import actions
+
     return bool(
         plan.topic == "app"
         and plan.reply.strip()
-        and not (plan.question or plan.rule_changes or plan.new_instructions or plan.remove_instructions)
-        and not (plan.hours_changes or plan.hours_decisions or plan.invitations or plan.arrange != "no")
-        and not (plan.availability_changes or plan.shift_changes or plan.remind_availability or plan.ask_availability)
-        and not plan.claim_decisions
+        and not (plan.question or plan.settings_request.strip() or plan.people_request.strip())
+        and not actions.asked_for(plan)  # the manager's own request too (`own_request`)
     )
 
 
@@ -865,7 +884,7 @@ def _checked_reply(
         if preference.type == "stanowisko" and (preference.avoid or preference.avoid_shift_type):
             preference.avoid_position = True  # "not there" said with the flag of another type
     asks_something = reply.preferences or reply.hours_changes or reply.leave_to_manager or reply.question
-    has_cards = bool(reply.give_away or reply.take_shift or reply.calendar_changes)
+    has_cards = bool(reply.give_away or reply.take_shift or reply.calendar_changes or reply.leave_days)
     asks_something = asks_something or has_cards
     if reply.topic == "unrelated" and not asks_something:
         outcome = _Outcome(TextRequest.Status.REJECTED)
@@ -878,10 +897,16 @@ def _checked_reply(
     alone = reply.replaces_request is None and reply.answers_question is None
     other_day = alone and readings.weekdays_as_written(reply.preferences, row.text, answer)
     hours, hours_notes = checked_hours(reply.hours_changes, row, today or timezone.localdate())
+    leave = leave_asking.check(reply.leave_days, row, today or timezone.localdate())
+    if leave.to_manager:
+        # Days the button cannot ask for (availability already collected, a schedule arranged): the manager reads the
+        # message, as every wish for a leave before there was a button.
+        reply.leave_to_manager = True
     prepared = [
         (giveaway, *giveaway.check(reply.give_away, row)),
         (takeover, *takeover.check(reply.take_shift, row)),
         (marking, *marking.check(_marks_asked_for(reply, row, alone), row, today or timezone.localdate())),
+        (leave_asking, leave.cards, leave.notes),
     ]
     # Up to MAX_QUESTIONS questions in a row about one request: each answer is read with the earlier messages, and
     # what is still unclear after the last one goes to the manager.
@@ -912,6 +937,8 @@ def _checked_reply(
         if not question:
             question = _hours_meaning_question(reply)
             why = "około czy co najmniej" if question else ""
+        if not question and leave.unclear:
+            question, why = leave_asking.WHICH_DAYS, "dni urlopu"
         if not question and unclear:
             question, why = UNCLEAR_QUESTION, "niejasne pytanie"
     if question and can_ask:
@@ -969,6 +996,9 @@ def _checked_reply(
         outcome.cards = [card for _, cards, _ in used for card in cards]
         added = [words for module, cards, notes in used for words in (module.ready(cards), *notes)]
         outcome.reply = " ".join(filter(None, [said, *added]))
+    if leave.to_manager and outcome.status == TextRequest.Status.NEEDS_MANAGER:
+        outcome.reply = " ".join(filter(None, [outcome.reply, leave_asking.TO_MANAGER]))
+        outcome.tell_managers = outcome.tell_managers or leave.arranged
     return outcome
 
 
@@ -995,7 +1025,7 @@ def _kept_from_the_manager(reply: llm.EmployeeReply, answer: str, raw: dict[str,
     answer goes to the manager would show them the whole message (24.12.2026)."""
     outcome = _Outcome(TextRequest.Status.ANSWERED)
     said = [x for x in readings.sentences(answer) if NOT_PASSED_ON.search(x) or not _PROMISE.search(x)]
-    has_cards = reply.give_away or reply.take_shift or reply.calendar_changes
+    has_cards = reply.give_away or reply.take_shift or reply.calendar_changes or reply.leave_days
     asked = reply.preferences or reply.hours_changes or has_cards or reply.question
     outcome.reply = " ".join([*said, COMPLAINT_NOTE] if asked else said)
     outcome.raw = raw
@@ -1416,7 +1446,7 @@ def checked_hours(
             continue
         shift = assignment.shift
         tz = ZoneInfo(shift.location.timezone)
-        planned = (shift.end_at - shift.start_at).total_seconds()
+        planned_start, planned_end = worktime.planned_hours(assignment)
         proposals[str(assignment.pk)] = {
             "assignment_id": str(assignment.pk),
             "period_id": str(shift.version.period_id),
@@ -1424,9 +1454,9 @@ def checked_hours(
             "date": day.isoformat(),
             "start_time": worktime.local_time(start_at, tz),
             "end_time": worktime.local_time(end_at, tz),
-            "planned_start_time": worktime.local_time(shift.start_at, tz),
-            "planned_end_time": worktime.local_time(shift.end_at, tz),
-            "difference": round(((end_at - start_at).total_seconds() - planned) / 60),
+            "planned_start_time": worktime.local_time(planned_start, tz),
+            "planned_end_time": worktime.local_time(planned_end, tz),
+            "difference": round(((end_at - start_at) - (planned_end - planned_start)).total_seconds() / 60),
             "location_name": shift.location.name,
             "position_name": shift.position.name,
             "reason": item.reason.strip()[: worktime.REASON_MAX],
@@ -1459,6 +1489,8 @@ def _checked_preference(
     confidence = min(1.0, max(0.0, float(preference.confidence)))
     if any(not start <= d <= end for d in preference.dates):
         return None, "dni spoza okresu"
+    if preference.type != "wolne_weekendy":
+        preference.dates, preference.weekdays = readings.weekdays_in_ranges(preference.dates, preference.weekdays, span)
     data = readings.clean(
         type=preference.type,
         person=preference.person,
@@ -1643,7 +1675,8 @@ def shift_notes(parts: list[dict[str, Any]], row: TextRequest) -> list[str]:
         return []
     staffed = {
         str(pk)
-        for pk in StaffingRule.objects.for_company(row.company_id)
+        for model in (StaffingRule, SpareStaffingRule)
+        for pk in model.objects.for_company(row.company_id)
         .filter(position__in=row.employee.positions.all(), count__gt=0)
         .values_list("shift_type_id", flat=True)
     }
@@ -1819,7 +1852,8 @@ def command_context(
         f"Zmiany: {_shift_lines(shift_types)}.",
         holidays_line([today, today + timedelta(days=92), *(p.end for p in periods)]),
         "",
-        "Zasady z katalogu w tych ustaleniach (kolejność = ważność, 1 = najważniejsza):",
+        "Zasady z katalogu w tych ustaleniach (kolejność = ważność, 1 = najważniejsza; wyłączone są bez opisu, "
+        "przeczytasz go w location_rules):",
     ]
     for place, item in enumerate(_rule_items(sc), start=1):
         rule = RULES_BY_CODE[item.code]
@@ -1834,7 +1868,9 @@ def command_context(
             elif name == "shift_type":
                 settings_.append(f"zmiana: {shift_names.get(str(value), 'nie wybrano')}")
         extra = f"; {'; '.join(settings_)}" if settings_ else ""
-        lines.append(f"{place}. [{rule.code}] {rule.label}: {state}{extra}. {rule.description}")
+        # A switched-off rule goes by its name; its description is a read away (docs/plan.md 94).
+        about = f" {rule.description}" if item.enabled else ""
+        lines.append(f"{place}. [{rule.code}] {rule.label}: {state}{extra}.{about}")
     lines += ["", "Polecenia o osobach (kolejność = ważność):"]
     for number, row in enumerate(instructions, start=1):
         lines.append(f"{number}. {instruction_text(row, names, shift_names)}")
@@ -1878,7 +1914,7 @@ def screen_line(period: SchedulePeriod | None) -> str:
 
 def run_command(command_id: str, today: date | None = None) -> str:
     """Worker: ask the assistant, check its plan and save it for the manager to accept. Safe to run twice."""
-    from apps.assistant import claims
+    from apps.assistant import claims, companywide, leaves, location_days, own, rates, removals, supplements
 
     command = (
         AssistantCommand.objects.select_related(
@@ -1908,7 +1944,12 @@ def run_command(command_id: str, today: date | None = None) -> str:
     status, plan, raw = AssistantCommand.Status.FAILED, None, None
     # Reads run as the manager who wrote: the assistant sees what they see in the app, nothing more.
     toolbox = (
-        tools.manager_toolbox(command.created_by, command.company_id, command.location_id)
+        tools.manager_toolbox(
+            command.created_by,
+            command.company_id,
+            command.location_id,
+            locations={location.name: str(location.pk) for location in companywide.locations_of(inviter)},
+        )
         if command.created_by is not None
         else None
     )
@@ -1931,6 +1972,8 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 command_context(
                     command.location, sc, today, instructions, reports, managed, command.created_at, volunteers
                 ),
+                *companywide.context_lines(inviter),
+                own.context_line(inviter, command.location),
                 facts.command_history(command),
             ]
         )
@@ -1955,7 +1998,47 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 )
             else:
                 answer = llm.plan_command(text, context, toolbox)
+            prepared = None
+            if answer.topic == "app" and answer.settings_request.strip():
+                # The other part of the assistant: only it can propose settings (docs/plan.md 88). A manager who is not
+                # the owner changes with it only the rules and the days of their own locations (89, 95).
+                rules_too = companywide.may_use(inviter)
+                prepared = llm.plan_settings(
+                    text,
+                    answer.settings_request,
+                    "\n".join(
+                        [
+                            _today_line(today),
+                            f"Lokal, z którego jest rozmowa: {command.location.name}.",
+                            *location_days.context_lines(inviter, command.location),
+                            *companywide.context_lines(inviter),
+                            *(companywide.catalog_lines() if rules_too else []),
+                            facts.command_history(command),
+                        ]
+                    ),
+                    tools.settings_toolbox(toolbox),
+                )
+            paid = None
+            if answer.topic == "app" and answer.people_request.strip():
+                # The part for rates: it gets the manager's own words and names, never what the everyday part read or
+                # wrote (docs/plan.md 93), so `people_request` itself only says that it should run.
+                paid = llm.plan_people(
+                    text,
+                    "\n".join(
+                        [
+                            _today_line(today),
+                            *rates.context_lines(command.location),
+                            *removals.context_lines(command.location),
+                            *supplements.context_lines(command.location, today),
+                            facts.people_history(command),
+                        ]
+                    ),
+                )
         raw = answer.model_dump(mode="json")
+        if prepared is not None:
+            raw["settings"] = prepared.model_dump(mode="json")
+        if paid is not None:
+            raw["people"] = paid.model_dump(mode="json")
         period = command.rule_set.period if command.rule_set_id and command.rule_set.period_id else None
         status, plan = (
             AssistantCommand.Status.READY,
@@ -1972,18 +2055,25 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 inviter=inviter,
                 phones=mask,
                 screen=command.screen_period,
+                settings=prepared,
+                said=facts.said_before(command),
+                rate_answer=paid,
+                written=[command.text, *facts.written_before(command)],
+                asked_before=facts.last_question(command),
+                leave_asked=leaves.asked_before(facts.last_plan(command)),
             ),
         )
         expected = attachment.get("csv_people_count")
         asked_to_invite = answer.invitations or re.search(r"zapro|zapraszaj|dodaj", command.text, re.I)
         if expected and asked_to_invite and not (plan.get("blocked") or plan.get("question")):
-            included = people_list.count_planned_file_numbers(attachment["text"], plan.get("invites") or [])
+            invited = [*(plan.get("invites") or []), *(plan.get("manager_invites") or [])]
+            included = people_list.count_planned_file_numbers(attachment["text"], invited)
             if included < expected:
                 plan.setdefault("notes", []).append(
                     f"W planie uwzględniono {included} z {expected} pozycji rozpoznanych w CSV. "
                     "Przed zatwierdzeniem sprawdź listę zaproszeń."
                 )
-        if plan.get("informational") and toolbox and _only_replies(answer):
+        if plan.get("informational") and plan.get("reply") and toolbox and _only_replies(answer):
             plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text, context)
         for key in ("reply", "question"):
             if plan.get(key):
@@ -2032,7 +2122,8 @@ def manager_context(command: AssistantCommand) -> TenantContext | None:
         .select_related("user", "company")
         .first()
     )
-    return TenantContext(company=membership.company, membership=membership) if membership else None
+    # A hidden membership of an account that is no longer the Grafikomat team's opens nothing.
+    return TenantContext(company=membership.company, membership=membership) if has_access(membership) else None
 
 
 def _number_param(code: str) -> str | None:
@@ -2077,6 +2168,23 @@ def _without_proposals(reply: str) -> str:
     return " ".join(x for x in readings.sentences(reply) if not re.search(announces, x, re.I))
 
 
+def _about_the_planned(reply: str, people: dict[str, str], writer: str, shown: str) -> str:
+    """The model's sentences without a proposal that names somebody the plan is not about: "Proponuję dopisać Annie
+    Nowickiej…" stood over the plan's "Anna Wiśniewska", with the surname of the manager who wrote (try-out of
+    1.01.2027). `people`: the location's people by label; `writer`: the full name of who wrote; `shown`: the plan's own
+    lines and the message, where a person may be named."""
+    surnames = {name.split()[-1] for name in (*people, writer) if len(name.split()) > 1}
+    forms = {surname: rf"\b{tools._name_forms(surname)}\b" for surname in surnames}
+    # In the answer a surname has its capital letter; the manager may have written it without one.
+    others = [re.compile(form) for form in forms.values() if not re.search(form, shown, re.I)]
+    announces = r"\b(?:proponuj|przygotowa|zapi[sz]|wpis|dopis|zamieni|zastąpi|zdejm)"
+    return " ".join(
+        sentence
+        for sentence in readings.sentences(reply)
+        if not (re.search(announces, sentence, re.I) and any(pattern.search(sentence) for pattern in others))
+    )
+
+
 # "Po zatwierdzeniu zapisze się w „Ustaleniach” i ułoży się według niego grafik": accepting arranges nothing by itself.
 _ARRANGES = re.compile(r"\bpo zatwierdzeniu\b.*\buł[oó]ż(?:y|ę|ymy|ony zostanie)\b", re.I)
 
@@ -2093,10 +2201,28 @@ def _without_app_claims(reply: str) -> str:
     return " ".join(x for x in readings.sentences(reply) if not re.search(claims, x, re.I))
 
 
+_DIFFERENCE = r"\b(?:dłużej|krócej) o\b|\bnadgodzin|\bróżnic|\b(?:dłuższ|krótsz)\w+ zmian|\bzmian\w* (?:dłuższ|krótsz)"
+
+
+def _without_the_difference(reply: str, *, ahead: bool) -> str:
+    """Hours to change, without the model's own count of how much longer or shorter they are: the plan's line has it
+    when it counts ("na 15:00–23:00 (dłużej o 2 h)" stood next to two shifts of 8 hours, 1.01.2027). `ahead`: every
+    shift is still to come, so there is no overtime at all, and the sentences that promise it go too."""
+    reply = re.sub(rf"\s*\([^()]*(?:{_DIFFERENCE})[^()]*\)", "", reply, flags=re.I)
+    if not ahead:
+        return reply
+    promises = re.compile(_DIFFERENCE, re.I)
+    denies = re.compile(r"\b(?:nie|bez)\b", re.I)
+    return readings.without(reply, lambda x: promises.search(x) and not denies.search(x))
+
+
 # The guide's words, in the form a person can look for: the button is „Wyślij kierownikowi” ("Wyślij kierownikiem" in a
-# live answer), and "zmieniasz sam" says a gender nobody told the assistant.
+# live answer), the parts of "Ustawienia lokalu" are „Obsada” and „Obsada w wybrane dni” ("Obsada na dni tygodnia" and
+# "Obsada w wybór dni" in the try-out of 1.01.2027), and "zmieniasz sam" says a gender nobody told the assistant.
 _WORDS = (
     (re.compile(r"„Wyślij kierowni\w+”"), "„Wyślij kierownikowi”"),
+    (re.compile(r"„Obsada w wyb\w+ dni\w*”"), "„Obsada w wybrane dni”"),
+    (re.compile(r"„Obsada (?:na|w) dni\w* tygodnia”"), "„Obsada”"),
     (
         re.compile(
             r"\b((?:zmieni|poprawi|z?robi|ustawi|układa|decyduj|dopisuj|wpisuj|zatwierdza|opublikuj|publikuj)"
@@ -2155,6 +2281,7 @@ ARRANGE_PUBLISHED = (
     "w zakładce „Grafik”."
 )
 ARRANGE_BUSY = "Grafik na ten okres właśnie się układa. Poczekaj na wynik i napisz polecenie jeszcze raz."
+STALE_RULES = "Zasady z tego planu ktoś zmienił po jego przygotowaniu. Nic nie zapisałem. Wyślij polecenie ponownie."
 STALE_ARRANGE = "Grafiku z tego planu nie da się już ułożyć. Napisz polecenie jeszcze raz."
 NOTHING_SAVED = "Nic z tego planu się nie zapisało."
 
@@ -2278,7 +2405,10 @@ class _ManagerHours:
         self.lines: list[str] = []
         self.notes: list[str] = []
         self.already: list[str] = []
+        self.question = ""  # which shift, when the manager named no day
         self.rejected = False
+        # Only shifts that have not started: new plans, without overtime.
+        self.ahead = False
 
     def refuse(self, note: str) -> None:
         if note not in self.notes:
@@ -2287,10 +2417,17 @@ class _ManagerHours:
 
 
 def _checked_manager_hours(
-    location: Location, answer: llm.CommandPlan, reports: list[tuple[Any, Any]], people: dict[str, str]
+    location: Location,
+    answer: llm.CommandPlan,
+    reports: list[tuple[Any, Any]],
+    people: dict[str, str],
+    text: str = "",
+    said: str = "",
 ) -> _ManagerHours:
     """The assistant's decisions on waiting reports and its changes of hours, checked as the endpoints check them.
-    Nothing is saved: the manager accepts the whole plan or nothing."""
+    Nothing is saved: the manager accepts the whole plan or nothing. A change without a day (neither in `text` nor
+    earlier in the chat, `said`) is about the person's only recent shift, or the app asks which one."""
+    from apps.assistant import which_shift
     from apps.notifications.services import hours_words
     from apps.scheduling.models import Assignment, ScheduleVersion
     from apps.worktime import services as worktime
@@ -2313,20 +2450,29 @@ def _checked_manager_hours(
         if key in decided and decided[key]["approve"] != decision.approve:
             result.refuse("To samo zgłoszenie godzin ma być i zatwierdzone, i odrzucone. Napisz, co z nim zrobić.")
             continue
+        problems: list[str] = []
         if decision.approve:
             try:
                 worktime.check_approve(change, assignment)
             except HttpError as exc:
                 result.refuse(f"Nie zatwierdzę zgłoszenia: {_report_words(change, assignment)}. {exc.message}")
                 continue
-        decided[key] = {"change_id": key, "approve": decision.approve, "assignment_id": str(assignment.pk)}
+            problems = worktime.check_rules(assignment, change.start_at, change.end_at)
+        decided[key] = {
+            "change_id": key,
+            "approve": decision.approve,
+            "assignment_id": str(assignment.pk),
+            "problems": problems,
+        }
         verb = "Zatwierdzę" if decision.approve else "Odrzucę"
-        decision_lines[key] = f"{verb} zgłoszenie: {_report_words(change, assignment)}."
+        decision_lines[key] = f"{verb} zgłoszenie: {_report_words(change, assignment)}.{_in_spite_of(problems)}"
         minutes[key] = int(worktime.payload(change, assignment.shift).get("difference") or 0)
 
     decided_shifts = {d["assignment_id"] for d in decided.values()}
     changed: dict[str, dict[str, Any]] = {}
     change_lines: dict[str, str] = {}
+    unclear: dict[str, list] = {}  # employee -> their recent shifts
+    ahead: dict[str, bool] = {}
     for item in answer.hours_changes[:MAX_ACTIONS]:
         employee = readings.find_person(item.person, people)
         if employee is None:
@@ -2336,8 +2482,22 @@ def _checked_manager_hours(
         day = readings._parse_date(item.date)
         try:
             start, end = _clock(item.start_time), _clock(item.end_time)
+            readable = True
         except HttpError:
-            start = end = None
+            start, end, readable = None, None, False
+        unnamed = not item.date.strip() if day is None else not which_shift.is_known(day, text, said)
+        if unnamed and readable:
+            recent = which_shift.recent(location, employee)
+            if not recent:
+                result.refuse(
+                    f"{name} nie ma zmiany z ostatnich {which_shift.RECENT_DAYS} dni w opublikowanym grafiku tego "
+                    "lokalu. Napisz, o który dzień chodzi."
+                )
+                continue
+            if len(recent) > 1 or (start is None and end is None):
+                unclear.setdefault(employee, recent)
+                continue
+            day = recent[0].shift.date
         if day is None or (start is None and end is None):
             result.refuse(f"Godziny osoby {name}: nie rozumiem dnia albo godzin. Podaj dzień i godziny od–do.")
             continue
@@ -2379,13 +2539,17 @@ def _checked_manager_hours(
             continue
         shift = assignment.shift
         tz = ZoneInfo(shift.location.timezone)
+        in_advance, before = worktime.compared_with(assignment, timezone.now())
+        ahead[key] = in_advance
+        problems = worktime.check_rules(assignment, start_at, end_at)
         times = {
             "date": shift.date.isoformat(),
             "start_time": worktime.local_time(start_at, tz),
             "end_time": worktime.local_time(end_at, tz),
-            "planned_start_time": worktime.local_time(shift.start_at, tz),
-            "planned_end_time": worktime.local_time(shift.end_at, tz),
-            "difference": round(((end_at - start_at) - (shift.end_at - shift.start_at)).total_seconds() / 60),
+            "planned_start_time": worktime.local_time(before[0], tz),
+            "planned_end_time": worktime.local_time(before[1], tz),
+            "difference": round(((end_at - start_at) - (before[1] - before[0])).total_seconds() / 60),
+            "in_advance": in_advance,
         }
         changed[key] = {
             "assignment_id": key,
@@ -2398,12 +2562,14 @@ def _checked_manager_hours(
             "reason": item.reason.strip()[: worktime.REASON_MAX],
             # Applying checks that the hours and the waiting report are still what this plan was made for.
             "seen": worktime.Seen.of(assignment).as_dict(),
+            # What the plan says it will save in spite of; anything else at acceptance is a refusal.
+            "problems": problems,
         }
         # The plan's lines name the person in full, as the lines about waiting reports do.
         full_name = assignment.employee.membership.user.full_name or name
-        if (start_at, end_at) == (shift.start_at, shift.end_at):
+        if (start_at, end_at) == before:
             line = (
-                f"Przywrócę godziny z grafiku: {full_name}, {_short_day(shift.date)}, "
+                f"Przywrócę poprzednie godziny: {full_name}, {_short_day(shift.date)}, "
                 f"{times['planned_start_time']}–{times['planned_end_time']}."
             )
         else:
@@ -2416,12 +2582,20 @@ def _checked_manager_hours(
                 f" Czekające zgłoszenie ({worktime.local_time(waiting.start_at, tz)}–"
                 f"{worktime.local_time(waiting.end_at, tz)}) przestanie czekać."
             )
-        change_lines[key] = line
-    result.decisions = [{"change_id": d["change_id"], "approve": d["approve"]} for d in decided.values()]
+        change_lines[key] = line + _in_spite_of(problems)
+    if unclear:
+        result.question = which_shift.question(list(unclear.values()))
+    keys = ("change_id", "approve", "problems")
+    result.decisions = [{key: decision[key] for key in keys} for decision in decided.values()]
     result.changes = list(changed.values())
+    result.ahead = bool(ahead) and all(ahead.values()) and not decided
     summary = [_hours_summary(decided, minutes)] if len(decided) >= HOURS_SUMMARY_FROM else []
     result.lines = [*summary, *decision_lines.values(), *change_lines.values()]
     return result
+
+
+def _in_spite_of(problems: list[str]) -> str:
+    return f" Zapiszę to mimo przeszkód: {' '.join(problems)}" if problems else ""
 
 
 def _hours_summary(decided: dict[str, dict[str, Any]], minutes: dict[str, int]) -> str:
@@ -2443,6 +2617,100 @@ def _hours_summary(decided: dict[str, dict[str, Any]], minutes: dict[str, int]) 
     return f"Razem: {' i '.join(parts)}."
 
 
+@dataclass
+class RuleChanges:
+    """Checked changes of one list of rules (`_changed_items` makes them), and the plan's words about them."""
+
+    entries: list[dict[str, Any]] = field(default_factory=list)
+    lines: list[str] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+    already: list[str] = field(default_factory=list)
+    rejected: bool = False
+
+
+def checked_rule_changes(
+    items: list, changes: list[llm.RuleChange], positions: dict[str, str], shift_types: dict[str, str]
+) -> RuleChanges:
+    """The model's rule changes against the list `items` and the names of the location's positions and shifts."""
+    out = RuleChanges()
+    by_code = {item.code: item for item in items}
+    for change in changes:
+        item = by_code.get(change.code)
+        if item is None:
+            out.notes.append("Pominąłem zmianę zasady, której nie ma na liście zasad.")
+            out.rejected = True
+            continue
+        rule = RULES_BY_CODE[change.code]
+        entry: dict[str, Any] = {"code": rule.code}
+        said, same = [], []
+        settings_given = (change.number, change.position or None, change.shift_type or None, change.no_exceptions)
+        if change.enabled is None and not item.enabled and any(v is not None for v in (*settings_given, change.place)):
+            change.enabled = True  # "najwyżej 5 dni z rzędu" about a rule that is off: it has to be on to count
+        if change.enabled is not None:
+            if change.enabled != item.enabled:
+                entry["enabled"] = change.enabled
+                said.append("włączę" if change.enabled else "wyłączę")
+            else:
+                same.append("włączona" if item.enabled else "wyłączona")
+        enabled = entry.get("enabled", item.enabled)
+        params = {}
+        number = _number_param(rule.code)
+        if (
+            (change.number is not None and number is None)
+            or (change.position and "position" not in rule.params)
+            or (change.shift_type and "shift_type" not in rule.params)
+        ):
+            out.notes.append(f"„{rule.label}”: ta zasada nie obsługuje wszystkich podanych ustawień.")
+            out.rejected = True
+            continue
+        if change.number is not None and number:
+            before = item.params.get(number)
+            if change.number != before:
+                params[number] = change.number
+                was = f" (teraz {before})" if item.enabled and before is not None else ""
+                said.append(f"{NUMBER_PARAMS[number][2]}: {change.number}{was}")
+            else:
+                same.append(f"{NUMBER_PARAMS[number][2]}: {change.number}")
+        for name, given, known, what in (  # a rule has one position and one shift: a new one replaces the old one
+            ("position", change.position, positions, "stanowisko"),
+            ("shift_type", change.shift_type, shift_types, "zmiana"),
+        ):
+            if given and name in rule.params:
+                found = readings._lookup(given, known)
+                if found is None:
+                    out.notes.append(f"„{rule.label}”: nie ma tu takiej pozycji jak „{given}” ({what}).")
+                    out.rejected = True
+                elif found != item.params.get(name):
+                    params[name] = found
+                    before = next((label for label, pk in known.items() if pk == str(item.params.get(name))), None)
+                    was = f" (zamiast: {before})" if item.enabled and before else ""
+                    said.append(f"{what}: {given}{was}")
+                else:
+                    same.append(f"{what}: {given}")
+        if params:
+            entry["params"] = params
+        if change.no_exceptions is not None and enabled:
+            if change.no_exceptions != item.is_hard:
+                entry["is_hard"] = change.no_exceptions
+                said.append("bez wyjątków" if change.no_exceptions else "z wyjątkami (już nie „bez wyjątków”)")
+            else:
+                same.append("bez wyjątków" if item.is_hard else "z wyjątkami")
+        if change.place is not None and enabled:
+            place = min(max(1, change.place), len(items))
+            others_move = sum(c.place is not None for c in changes) > 1
+            if place != items.index(item) + 1 or "enabled" in entry or others_move:
+                entry["place"] = place
+                said.append(f"miejsce {place} na liście zasad")
+            else:
+                same.append(f"miejsce {place} na liście zasad")
+        if len(entry) > 1:
+            out.entries.append(entry)
+            out.lines.append(f"Zasada „{rule.label}”: {', '.join(said)}.")
+        elif same:
+            out.already.append(f"„{rule.label}” ({', '.join(same)})")
+    return out
+
+
 def check_plan(
     location: Location,
     sc,
@@ -2456,6 +2724,12 @@ def check_plan(
     inviter: TenantContext | None = None,
     phones: people_list.PhoneMask | None = None,
     screen: SchedulePeriod | None = None,
+    settings: llm.SettingsPlan | None = None,
+    said: str = "",
+    rate_answer: llm.PeoplePlan | None = None,
+    written: list[str] | None = None,
+    asked_before: str = "",
+    leave_asked: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Turn the assistant's answer into a plan made only of things that exist in this location.
 
@@ -2465,13 +2739,49 @@ def check_plan(
     `reports` are the waiting reports of other hours and `volunteers` the people waiting for a given-away shift, as
     numbered in the assistant's context. `inviter` is the
     manager who wrote (who may be invited where, whose calendars they may change) and `phones` the numbers hidden from
-    the assistant. `screen` is the period on the manager's screen.
+    the assistant. `screen` is the period on the manager's screen. `settings` is the answer of the part that prepares
+    lasting settings of the company's locations, when the message asked for them. `said` is what was written in this
+    chat before, by both sides. `rate_answer` is the answer of the part that prepares rates, `written` the manager's
+    own messages, this one first: the only place a rate's amount, person and position may come from. `asked_before`
+    is the question this manager got right before the message, `leave_asked` the leave requests the app numbered in
+    it (`leaves.asked_before`).
     """
-    from apps.assistant import calendars, claims, collecting, reminders, shifts
+    from apps.assistant import (
+        actions,
+        calendars,
+        claims,
+        collecting,
+        companywide,
+        elsewhere,
+        leaves,
+        location_days,
+        own,
+        rates,
+        reminders,
+        removals,
+        shifts,
+        supplements,
+    )
+    from apps.assistant import positions as positions_part
     from apps.rules.api import RulesIn, _clean_items, _location_preview
 
     if answer.topic == "unrelated":
         return _out_of_scope_plan()
+    # A change that belongs to another location of this person is never proposed here (docs/plan.md 95). What the
+    # settings part prepared stays, because its plan names the location of every change; so does a plain answer.
+    other = elsewhere.named(inviter, location, answer.other_location, written or [text])
+    answered = other is not None and _only_replies(answer) and not _only_proposes(answer.reply)
+    if other is not None and not answered:
+        answer = llm.CommandPlan(
+            topic="app",
+            reply="",
+            question=None,
+            rule_changes=[],
+            new_instructions=[],
+            remove_instructions=[],
+            settings_request=answer.settings_request,
+        )
+        rate_answer = None
     people = _people(location)
     names = {pid: label for label, pid in people.items()}
     shift_types = {s.name: str(s.pk) for s in _shift_types(location)}
@@ -2500,82 +2810,12 @@ def check_plan(
     periods = list(SchedulePeriod.objects.for_company(location.company_id).filter(location=location, end__gte=today))
 
     items = _rule_items(sc)
-    by_code = {item.code: item for item in items}
-    rule_changes = []
-    for change in answer.rule_changes[:MAX_ACTIONS]:
-        item = by_code.get(change.code)
-        if item is None:
-            notes.append("Pominąłem zmianę zasady, której nie ma na liście zasad.")
-            rejected = True
-            continue
-        rule = RULES_BY_CODE[change.code]
-        entry: dict[str, Any] = {"code": rule.code}
-        said, same = [], []
-        settings_given = (change.number, change.position or None, change.shift_type or None, change.no_exceptions)
-        if change.enabled is None and not item.enabled and any(v is not None for v in (*settings_given, change.place)):
-            change.enabled = True  # "najwyżej 5 dni z rzędu" about a rule that is off: it has to be on to count
-        if change.enabled is not None:
-            if change.enabled != item.enabled:
-                entry["enabled"] = change.enabled
-                said.append("włączę" if change.enabled else "wyłączę")
-            else:
-                same.append("włączona" if item.enabled else "wyłączona")
-        enabled = entry.get("enabled", item.enabled)
-        params = {}
-        number = _number_param(rule.code)
-        if (
-            (change.number is not None and number is None)
-            or (change.position and "position" not in rule.params)
-            or (change.shift_type and "shift_type" not in rule.params)
-        ):
-            notes.append(f"„{rule.label}”: ta zasada nie obsługuje wszystkich podanych ustawień.")
-            rejected = True
-            continue
-        if change.number is not None and number:
-            before = item.params.get(number)
-            if change.number != before:
-                params[number] = change.number
-                was = f" (teraz {before})" if item.enabled and before is not None else ""
-                said.append(f"{NUMBER_PARAMS[number][2]}: {change.number}{was}")
-            else:
-                same.append(f"{NUMBER_PARAMS[number][2]}: {change.number}")
-        for name, given, known, what in (  # a rule has one position and one shift: a new one replaces the old one
-            ("position", change.position, positions, "stanowisko"),
-            ("shift_type", change.shift_type, shift_types, "zmiana"),
-        ):
-            if given and name in rule.params:
-                found = readings._lookup(given, known)
-                if found is None:
-                    notes.append(f"„{rule.label}”: nie ma tu takiej pozycji jak „{given}” ({what}).")
-                    rejected = True
-                elif found != item.params.get(name):
-                    params[name] = found
-                    before = next((label for label, pk in known.items() if pk == str(item.params.get(name))), None)
-                    was = f" (zamiast: {before})" if item.enabled and before else ""
-                    said.append(f"{what}: {given}{was}")
-                else:
-                    same.append(f"{what}: {given}")
-        if params:
-            entry["params"] = params
-        if change.no_exceptions is not None and enabled:
-            if change.no_exceptions != item.is_hard:
-                entry["is_hard"] = change.no_exceptions
-                said.append("bez wyjątków" if change.no_exceptions else "z wyjątkami (już nie „bez wyjątków”)")
-            else:
-                same.append("bez wyjątków" if item.is_hard else "z wyjątkami")
-        if change.place is not None and enabled:
-            place = min(max(1, change.place), len(items))
-            others_move = sum(c.place is not None for c in answer.rule_changes) > 1
-            if place != items.index(item) + 1 or "enabled" in entry or others_move:
-                entry["place"] = place
-                said.append(f"miejsce {place} na liście zasad")
-            else:
-                same.append(f"miejsce {place} na liście zasad")
-        if len(entry) > 1:
-            rule_changes.append(entry)
-            lines.append(f"Zasada „{rule.label}”: {', '.join(said)}.")
-        elif same:
-            already.append(f"„{rule.label}” ({', '.join(same)})")
+    checked = checked_rule_changes(items, answer.rule_changes[:MAX_ACTIONS], positions, shift_types)
+    rule_changes = checked.entries
+    lines += checked.lines
+    notes += checked.notes
+    already += checked.already
+    rejected = rejected or checked.rejected
 
     removed = []
     for number in dict.fromkeys(answer.remove_instructions[:MAX_ACTIONS]):
@@ -2600,6 +2840,10 @@ def check_plan(
     handovers = claims.Decisions()
     if answer.claim_decisions and inviter is not None:
         handovers = claims.check(inviter, location, answer.claim_decisions, volunteers or [])
+    # Leave: the model passes on only the manager's words, the app finds the requests and their days (plan.md 101).
+    vacation = leaves.Leaves()
+    if leaves.took_part(answer) and inviter is not None:
+        vacation = leaves.check(inviter, location, answer, people, today, leave_asked)
     if answer.shift_changes and inviter is not None:
         moves = shifts.check(inviter, location, answer.shift_changes, people, today)
     first_ask = collecting.Asking()
@@ -2649,6 +2893,10 @@ def check_plan(
             .filter(location=location, removed_at__isnull=True, employees__pk=employee)
             .values_list("name", "pk")
         )
+        if new.type != "wolne_weekendy":
+            new.dates, new.weekdays = readings.weekdays_in_ranges(
+                new.dates, new.weekdays, (period.start, period.end) if period is not None else None
+            )
         if not new.weekdays and new.min_days is None:
             new.dates = readings.range_as_written(new.dates, text)
         places = {}
@@ -2791,7 +3039,7 @@ def check_plan(
                     "blokady."
                 )
 
-    hours = _checked_manager_hours(location, answer, reports or [], people)
+    hours = _checked_manager_hours(location, answer, reports or [], people, text, said)
     lines += hours.lines
     notes += hours.notes
     already += hours.already
@@ -2804,11 +3052,87 @@ def check_plan(
     lines += moves.lines + handovers.lines + reminder.lines + first_ask.lines
     already += moves.already
     shift_changes, remind, ask = moves.entries, reminder.entry, first_ask.entry
-    decided = handovers.entries
-    rejected = rejected or any(part.rejected for part in (hours, marks, moves, handovers, reminder, first_ask))
+    decided, leave_entries = handovers.entries, vacation.entries
+    everywhere = companywide.check(inviter, settings.company_rules if settings else [])
+    dates = location_days.check(inviter, location, settings, today) if inviter else location_days.Changes()
+    # Who may change "Zasady" for good is the app's decision. The settings part says only that the message is about
+    # them (`about_rules`); whatever else it answered or asked, somebody without the right hears the refusal, and a
+    # message about something else (the staffing of every week) never does (try-out of 1.01.2027).
+    no_right = settings is not None and settings.about_rules and not companywide.may_use(inviter)
+    if no_right and not everywhere.rejected:
+        everywhere.refuse(companywide.NO_RIGHT)
+    answering = rates.is_ours(asked_before) or supplements.is_ours(asked_before)
+    own_words, day = written or [text], today or timezone.localdate()
+    spots = positions_part.check(inviter, location, rate_answer, own_words, positions_part.is_ours(asked_before))
+    pay = rates.check(inviter, location, rate_answer, own_words, day, answering, spots.adding())
+    extra = supplements.check(inviter, location, rate_answer, own_words, day, answering, spots.adding())
+    gone = removals.check(inviter, location, rate_answer, own_words, screen, removals.is_ours(asked_before))
+    # The manager's own request as an employee (docs/plan.md 100): only their own words are ever passed on.
+    nothing_else = not (
+        actions.asked_for(answer.model_copy(update={"own_request": ""}))
+        or answer.settings_request.strip()
+        or answer.people_request.strip()
+    )
+    mine = own.check(inviter, location, answer, text, period, day, nothing_else)
+    lines += everywhere.lines + dates.lines + spots.lines + mine.lines
+    already += everywhere.already + dates.already + spots.already + pay.already + extra.already
+    company_rules = everywhere.entries
+    closed_days, staffing_days = dates.closed, dates.staffing
+    position_entries, rate_entries, supplement_entries = spots.entries, pay.entries, extra.entries
+    removal_entries, restore_entries = gone.removals, gone.restores
+    own_entry = mine.entry
+    rejected = rejected or any(
+        part.rejected
+        for part in (
+            hours,
+            marks,
+            moves,
+            handovers,
+            vacation,
+            reminder,
+            first_ask,
+            everywhere,
+            dates,
+            spots,
+            pay,
+            extra,
+            gone,
+            mine,
+        )
+    )
     # A list of people is not one instruction: whoever cannot be invited is left out with a note, the rest stays.
-    invites, invite_lines, invite_notes = _checked_invites(location, answer, inviter, phones)
+    invites, manager_invites, invite_lines, invite_notes = _checked_invites(location, answer, inviter, phones)
     lines += invite_lines
+
+    arrange = None
+
+    def proposed_now() -> dict[str, Any]:
+        """The keys of `actions.ACTIONS` as they stand at this point of the check."""
+        return {
+            "rule_changes": rule_changes,
+            "new_instructions": new_instructions,
+            "remove_instructions": removed,
+            "hours_changes": hours_changes,
+            "hours_decisions": hours_decisions,
+            "arrange": arrange,
+            "invites": invites,
+            "manager_invites": manager_invites,
+            "availability": availability,
+            "shifts": shift_changes,
+            "claims": decided,
+            "leaves": leave_entries,
+            "reminder": remind,
+            "ask": ask,
+            "company_rules": company_rules,
+            "closed_days": closed_days,
+            "day_staffing": staffing_days,
+            "positions": position_entries,
+            "rates": rate_entries,
+            "supplements": supplement_entries,
+            "removals": removal_entries,
+            "restores": restore_entries,
+            "own_request": own_entry,
+        }
 
     effects: list[str] = []
     if rule_changes:
@@ -2820,7 +3144,6 @@ def check_plan(
             rejected = True
             lines = [line for line in lines if not line.startswith("Zasada „")]
             rule_changes = []
-    arrange = None
     arrange_note = only_arrange = ""
     if answer.arrange != "no" and ask and not rejected and _asked_first(location, period, text, screen, ask):
         notes.append(collecting.ARRANGE_LATER)
@@ -2833,19 +3156,7 @@ def check_plan(
             screen=screen,
             with_agreements=bool(rule_changes or new_instructions or removed),
         )
-        others = (
-            rule_changes
-            or new_instructions
-            or removed
-            or hours_changes
-            or hours_decisions
-            or invites
-            or availability
-            or shift_changes
-            or decided
-            or remind
-            or ask
-        )
+        others = actions.in_plan(proposed_now())
         if arrange is not None:
             lines.append(line)
         else:
@@ -2855,34 +3166,47 @@ def check_plan(
                 only_arrange = arrange_note  # nothing else was asked: the reason is the whole answer
             arrange_note = ""
             rejected = True
-    question = model_question(answer.question, strict=False)
+    own_question = model_question(answer.question, strict=False)
+    if leaves.took_part(answer):
+        own_question = leaves.without_own_question(own_question)
+    question = (
+        own_question
+        or (model_question(settings.question, strict=False) if settings and not no_right else "")
+        or (model_question(rate_answer.question, strict=False) if rate_answer else "")
+    )
     # Several places on the schedule fit the words, or none without an answer: the app asks, and proposes nothing yet.
-    asks = "" if rejected else moves.question or first_ask.question
+    asks = (
+        ""
+        if rejected
+        else moves.question
+        or first_ask.question
+        or hours.question
+        or dates.question
+        or spots.question
+        or pay.question
+        or extra.question
+        or gone.question
+        or vacation.question
+    )
     if asks:
         question = asks
-    elif question and (
-        rule_changes
-        or new_instructions
-        or removed
-        or hours_changes
-        or hours_decisions
-        or arrange
-        or invites
-        or availability
-        or shift_changes
-        or decided
-        or remind
-        or ask
-    ):
+    elif question and actions.in_plan(proposed_now()):
         rejected = True  # a clarification must not leave a partial plan available for acceptance
         notes.append("Najpierw odpowiedz na pytanie asystenta. Nie można jeszcze zatwierdzić tego planu.")
     if rejected or asks:
         rule_changes, new_instructions, removed, lines, effects = [], [], [], [], []
         hours_changes, hours_decisions, availability, shift_changes = [], [], [], []
         arrange, arrange_note, remind, ask, decided = None, "", None, None, []
-        invites, invite_notes = [], invite_notes if only_arrange else []
+        company_rules, closed_days, staffing_days, rate_entries, supplement_entries = [], [], [], [], []
+        position_entries, leave_entries, removal_entries, restore_entries = [], [], [], []
+        own_entry = None
+        invites, manager_invites, invite_notes = [], [], invite_notes if only_arrange else []
     if asks:
         notes, already = [], []
+    if company_rules:
+        effects.extend(everywhere.effects)
+    if closed_days or staffing_days:
+        dates.notes += location_days.about_schedules(inviter, dates, arrange["period_id"] if arrange else None)
     if new_instructions or removed:
         effects.extend(_personal_effects(sc, location, new_instructions, removed, names, shift_names, period))
     changed = _changed_items(items, rule_changes)
@@ -2925,31 +3249,31 @@ def check_plan(
     if hours_changes or hours_decisions:
         notes.insert(0, HOURS_NOTE)
     if not asks:
-        for part in (marks, reminder, first_ask, handovers, moves):
+        parts = (marks, reminder, first_ask, handovers, vacation, moves, everywhere, dates, spots, pay, extra, gone)
+        parts += (mine,)
+        for part in parts:
             notes[:0] = part.reasons if rejected else part.notes
     notes += invite_notes
     if invites:
         notes.insert(0, INVITES_NOTE)
+    waiting = actions.to_confirm(actions.numbered(proposed_now()))
+    if waiting:
+        buttons = sorted({f"„{actions.button_of(action, entry)}”" for action, entry in waiting})
+        note = CONFIRM_NOTE.format(buttons=", ".join(buttons))
+        notes.insert(0, f"{note} {NOT_WITH_THE_REST}" if actions.ordinary(proposed_now()) else note)
     if already and (only_arrange or not rejected):
         notes.insert(0, f"To już jest ustawione: {'; '.join(already)}.")
     if reminder.already and not rejected:
         notes.insert(0, f"Bez przypomnienia: {'; '.join(reminder.already)}.")
-    changes = bool(
-        rule_changes
-        or new_instructions
-        or removed
-        or hours_changes
-        or hours_decisions
-        or arrange
-        or invites
-        or availability
-        or shift_changes
-        or decided
-        or remind
-        or ask
-    )
-    reply = without_phone_marks(answer.reply.strip())[:1500]
-    if rule_changes:
+    changes = bool(actions.in_plan(proposed_now()))
+    # The app writes every sentence about a rate; the words of that part stay only when it proposed nothing.
+    proposed = rate_answer is not None and actions.asked_for(rate_answer)
+    about_pay = rate_answer.reply.strip() if rate_answer is not None and not proposed else ""
+    # The model has no leave data, so whatever it wrote about leave is a guess: the app says all of it.
+    everyday = leaves.without_own_words(answer.reply) if leaves.took_part(answer) else answer.reply.strip()
+    said = [everyday, settings.reply.strip() if settings else "", about_pay]
+    reply = without_phone_marks(" ".join(filter(None, said)))[:1500]
+    if rule_changes and not company_rules:
         reply = SAVED_IN_RULES.sub(r"\1w „Ustaleniach” okresu", reply)
     if only_arrange:
         # The answer to a question of the same message stays; words about the schedule being arranged do not.
@@ -2960,13 +3284,23 @@ def check_plan(
     elif asks:
         reply = _without_proposals(_without_app_claims(reply))
     elif changes:
-        if availability or shift_changes or decided or remind or ask:
+        if availability or shift_changes or decided or leave_entries or remind or ask:
             reply = _without_app_claims(reply)
+        if company_rules:
+            reply = companywide.own_words(reply, everywhere)
+        if hours_changes or hours_decisions:
+            # A question about overtime in the same message keeps its whole answer.
+            asks_overtime = "?" in text or "nadgodzin" in text.casefold()
+            reply = _without_the_difference(reply, ahead=hours.ahead and not asks_overtime)
         if first_ask.remind and remind:
             reply = collecting.without_the_request(reply)
         if not arrange:
             reply = " ".join(x for x in readings.sentences(reply) if not _ARRANGES.search(x))
+        writer = inviter.user.full_name if inviter is not None else ""
+        reply = _about_the_planned(reply, people, writer, "\n".join([text, *lines]))
         reply = reply or CHANGES_REPLY
+    elif vacation.listed and not question and (not reply or _only_proposes(reply)):
+        reply = ""  # the app's list of leaves is the whole answer (`kept_back`)
     elif not question and (not reply or skipped or (_only_proposes(reply) and not _only_replies(answer))):
         # Everything in the plan was already so or was left out: the notes say why, nothing waits for acceptance.
         if already:
@@ -2977,30 +3311,32 @@ def check_plan(
             reply = NO_INVITES_REPLY if answer.invitations else NO_CHANGES_REPLY
     if question:
         reply = _without_the_question(reply, question)
-    return {
+    plan = {
         "scope": "rules",
         "topic": answer.topic,
         "relative_append": True,
         "blocked": rejected,
-        "informational": bool(answer.reply.strip()) and not (rejected or changes or question),
+        "informational": (bool(answer.reply.strip()) or vacation.listed) and not (rejected or changes or question),
         "reply": reply or None,
         "question": question or None,
-        "rule_changes": rule_changes,
-        "new_instructions": new_instructions,
-        "remove_instructions": removed,
-        "hours_changes": hours_changes,
-        "hours_decisions": hours_decisions,
-        "arrange": arrange,
-        "invites": invites,
-        "availability": availability,
-        "shifts": shift_changes,
-        "claims": decided,
-        "reminder": remind,
-        "ask": ask,
+        **proposed_now(),
+        "rules_before": _rules_state(items, rule_changes) if rule_changes else None,
+        "left_out": [] if rejected or asks else everywhere.left_out,
         "lines": lines,
         "effects": effects,
         "notes": notes,
     }
+    # Sentences with leave data: for the manager's screen only, never for the model (`leaves.shown`).
+    asks_about_leave = bool(asks) and asks == vacation.question
+    if kept := vacation.for_plan(blocked=rejected, asks=asks_about_leave, proposed=bool(leave_entries)):
+        plan["kept_back"] = kept
+    if other is not None:
+        plan["other_location"] = elsewhere.entry(other)
+        if settings is None and not answered:
+            plan.update(reply=elsewhere.MOVE.format(other=other.name, here=location.name), notes=[])
+        elif not answered:
+            plan["notes"].append(elsewhere.REST.format(other=other.name))
+    return plan
 
 
 def _full_stop(text: str) -> str:
@@ -3050,11 +3386,13 @@ def _never_staffed(location: Location, employee: str, data: dict[str, Any], peri
     fields = {"location": location, "position__in": list(mine)}
     if data.get("shift_type"):
         fields["shift_type_id"] = data["shift_type"]
-    weekdays = set(
-        StaffingRule.objects.for_company(location.company_id)
+    weekdays = {
+        weekday
+        for model in (StaffingRule, SpareStaffingRule)
+        for weekday in model.objects.for_company(location.company_id)
         .filter(count__gt=0, **fields)
         .values_list("weekday", flat=True)
-    )
+    }
     dated = StaffingException.objects.for_company(location.company_id).filter(count__gt=0, date__in=days, **fields)
     extra = set(dated.values_list("date", flat=True))
     closed = set(
@@ -3073,6 +3411,8 @@ INVITES_NOTE = (
     "Zaproszenia zapiszę po zatwierdzeniu. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały się w Grafikomacie "
     "swoim numerem, a zobaczą zaproszenie."
 )
+CONFIRM_NOTE = "Ważne zmiany potwierdzasz osobno, ich własnym przyciskiem: {buttons}."
+NOT_WITH_THE_REST = "„Zatwierdź zmiany” ich nie zapisze."
 MAX_LISTED_SKIPS = 15
 # The assistant reads numbers without a country code as Polish. Excel drops a leading 0, so a Ukrainian 050… arrives
 # as a Polish-looking 50…: when a list also has numbers of another country, the manager is told (Prelint on #81).
@@ -3105,13 +3445,16 @@ def _checked_invites(
     answer: llm.CommandPlan,
     inviter: TenantContext | None,
     phones: people_list.PhoneMask | None,
-) -> tuple[list[dict[str, Any]], list[str], list[str]]:
-    """(invitations of the plan, their lines, notes about the people left out)."""
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], list[str]]:
+    """(invitations of employees and their lines; invitations of managers, each confirmed on its own; notes about the
+    people left out), as (employees, managers, lines, notes)."""
+    from apps.assistant.actions import MAX_SENSITIVE, sensitive_entry
+
     rows = answer.invitations
     if not rows:
-        return [], [], []
+        return [], [], [], []
     if inviter is None:
-        return [], [], ["Zapraszać ludzi może tylko kierownik lokalu."]
+        return [], [], [], ["Zapraszać ludzi może tylko kierownik lokalu."]
     managed = {loc.name: loc for loc in inviter.managed_locations().filter(archived_at__isnull=True)}
     people, unknown, as_employees = [], [], []
     for row in rows[:MAX_INVITES]:
@@ -3155,7 +3498,7 @@ def _checked_invites(
             as_employees.append(person)
     to_check = [person for person, _ in people if person.problem is None]
     invitations.check_people(inviter, location, to_check)
-    invites, lines, skipped = [], [], []
+    invites, managers, lines, skipped = [], [], [], []
     several = any(person.problem is None and person.location.pk != location.pk for person, _ in people)
     ready = [person for person, _ in people if person.problem is None]
     for person, missing in people:
@@ -3163,27 +3506,28 @@ def _checked_invites(
         if person.problem is not None:
             skipped.append(f"{name} ({invitations.short_problem(person.problem)})")
             continue
-        invites.append(
-            {
-                "location_id": str(person.location.pk),
-                "phone": person.phone_e164,
-                "first_name": person.first_name,
-                "last_name": person.last_name,
-                "position_ids": [str(pk) for pk in person.position_ids],
-                "role": person.role,
-            }
-        )
+        entry = {
+            "location_id": str(person.location.pk),
+            "phone": person.phone_e164,
+            "first_name": person.first_name,
+            "last_name": person.last_name,
+            "position_ids": [str(pk) for pk in person.position_ids],
+            "role": person.role,
+        }
         names = {pk: label for label, pk in _position_names(person.location).items()}
         parts = [name, pretty_phone(person.phone_e164)]
         chosen = [names[pk] for pk in person.position_ids if pk in names]
         if chosen:
             parts.append(", ".join(chosen))
         if person.role == Role.MANAGER:
-            parts.append("kierownik")
-        line = "Zaproszę: " + ", ".join(parts)
-        if several:
-            line += f" (lokal {person.location.name})"
-        lines.append(line + ".")
+            if len(managers) == MAX_SENSITIVE:
+                skipped.append(f"{name} (naraz zapraszam najwyżej {MAX_SENSITIVE} kierowników)")
+                continue
+            line = f"Zaproszę jako kierownika lokalu {person.location.name}: {', '.join(parts)}."
+            managers.append(sensitive_entry(line, **entry))
+        else:
+            invites.append(entry)
+            lines.append(f"Zaproszę: {', '.join(parts)}{f' (lokal {person.location.name})' if several else ''}.")
         if missing:
             unknown.append(f"{name}: {', '.join(missing)}")
     notes = []
@@ -3217,7 +3561,7 @@ def _checked_invites(
             f"Naraz zapraszam najwyżej {MAX_INVITES} osób. Resztę listy wyślij w kolejnej wiadomości albo zaproś "
             "w „Pracownicy” („Zaproś kilka osób”)."
         )
-    return invites, lines, notes
+    return invites, managers, lines, notes
 
 
 def _position_names(location: Location) -> dict[str, Any]:
@@ -3318,115 +3662,60 @@ def _changed_items(items: list, changes: list[dict[str, Any]]) -> list:
     return result
 
 
-def has_changes(plan: dict[str, Any] | None) -> bool:
-    return (
-        needs_rule_set(plan)
-        or has_hours(plan)
-        or arranges(plan)
-        or has_invites(plan)
-        or has_availability(plan)
-        or has_shifts(plan)
-        or decides_claims(plan)
-        or has_reminder(plan)
-        or asks_availability(plan)
-    )
-
-
-def has_shifts(plan: dict[str, Any] | None) -> bool:
-    """The plan puts people on shifts or swaps them (saved at once on acceptance, in the schedule it was made for)."""
-    return bool((plan or {}).get("shifts"))
-
-
-def decides_claims(plan: dict[str, Any] | None) -> bool:
-    """The plan approves or turns down volunteers for given-away shifts (done at once on acceptance)."""
-    return bool((plan or {}).get("claims"))
-
-
-def has_reminder(plan: dict[str, Any] | None) -> bool:
-    """The plan reminds people about their availability (sent at once on acceptance)."""
-    return bool((plan or {}).get("reminder"))
-
-
-def asks_availability(plan: dict[str, Any] | None) -> bool:
-    """The plan asks people for their availability for the first time (sent at once on acceptance)."""
-    return bool((plan or {}).get("ask"))
-
-
-def has_availability(plan: dict[str, Any] | None) -> bool:
-    """The plan changes people's availability (saved at once on acceptance, whatever the period)."""
-    return bool((plan or {}).get("availability"))
-
-
-def has_invites(plan: dict[str, Any] | None) -> bool:
-    """The plan invites people (saved at once on acceptance, whatever the period)."""
-    return bool((plan or {}).get("invites"))
-
-
-def outside_agreements(plan: dict[str, Any] | None) -> bool:
-    """Nothing in the plan depends on the agreements of a period (hours, invitations, availability, people on shifts,
-    reminders, a first schedule), so publishing that period's schedule does not close it. Each of these is checked
-    against the data itself when it is saved (`shifts.apply`, `_apply_arrange`)."""
-    first = bool(((plan or {}).get("arrange") or {}).get("first"))
-    return has_changes(plan) and not needs_rule_set(plan) and (first or not arranges(plan))
-
-
-def arranges(plan: dict[str, Any] | None) -> bool:
-    """Accepting the plan arranges the schedule of the agreements' period (docs/plan.md 36; the first one: 80)."""
-    return bool((plan or {}).get("arrange"))
-
-
-def needs_rule_set(plan: dict[str, Any] | None) -> bool:
-    """The plan changes the agreements of a period (rules or instructions about people)."""
-    plan = plan or {}
-    return bool(plan.get("rule_changes") or plan.get("new_instructions") or plan.get("remove_instructions"))
-
-
-def has_hours(plan: dict[str, Any] | None) -> bool:
-    """The plan changes hours of published shifts (works after the period's schedule is published, too)."""
-    plan = plan or {}
-    return bool(plan.get("hours_changes") or plan.get("hours_decisions"))
-
-
-def apply_command(ctx: TenantContext, command: AssistantCommand) -> None:
-    """The manager accepted the plan: change the rule list, the instructions, the hours, people's shifts and their
-    availability, send the reminder or the first request for availability and queue the arranging the plan asks for,
-    in one transaction (when arranging cannot start, nothing is saved)."""
-    from apps.assistant import calendars, claims, collecting, reminders, shifts
+@contextmanager
+def _saving(ctx: TenantContext, command: AssistantCommand, *statuses: str):
+    """One accepted plan while it is being saved: one transaction, the locks, and whether it may still be accepted."""
+    from apps.assistant import actions
 
     with transaction.atomic():
         agreements.lock_location(command.location)
         locked = ctx.qs(AssistantCommand).select_for_update().get(pk=command.pk)
-        plan = locked.plan or {}
-        if locked.status != AssistantCommand.Status.READY or not has_changes(plan):
-            raise HttpError(409, "Tego planu nie można już zastosować. Napisz polecenie jeszcze raz.")
+        if locked.status not in statuses:
+            raise HttpError(409, NOT_ANY_MORE)
         if timezone.now() >= locked.created_at + COMMAND_MAX_AGE:
             raise HttpError(409, "Propozycja wygasła po 24 godzinach. Wyślij polecenie ponownie, aby przygotować nową.")
         location = ctx.qs(Location).select_for_update().get(pk=command.location_id)
-        if has_shifts(plan):
-            # First and in the order they were tried out in, so nothing else of this plan changes what stood in the way.
-            shifts.lock(ctx, plan["shifts"])
-            calendars.apply(ctx, location, plan)
-            shifts.apply(ctx, location, plan)
-        if needs_rule_set(plan):
-            _apply_agreements(ctx, command, locked, location, plan)
-        _apply_hours(ctx, location, plan)
-        if arranges(plan):
-            locked.generation_run = _apply_arrange(ctx, locked, location, plan["arrange"])
-        if has_invites(plan):
-            left_out = _apply_invites(ctx, location, plan)
-            if left_out:
-                locked.plan = {**plan, "notes": [*(plan.get("notes") or []), left_out]}
-        reminders.apply(ctx, location, plan)
-        collecting.apply(ctx, location, plan)
-        claims.apply(ctx, location, plan)
-        if not has_shifts(plan):
-            # Last, because it locks people. The arranging queued above starts after all of it is saved.
-            calendars.apply(ctx, location, plan)
-        locked.status = AssistantCommand.Status.APPLIED
-        locked.decided_at = timezone.now()
+        with through_assistant(locked):
+            yield actions.Saving(ctx, locked, location, locked.plan or {})
         locked.save(update_fields=["status", "decided_at", "generation_run", "plan"])
     command.status, command.decided_at = locked.status, locked.decided_at
     command.generation_run, command.plan = locked.generation_run, locked.plan
+
+
+def apply_command(ctx: TenantContext, command: AssistantCommand) -> None:
+    """The manager accepted the plan: change the rule list (the owner: also "Zasady" of other locations), the
+    instructions, the hours, people's shifts and their availability, send the reminder or the first request for
+    availability and queue the arranging the plan asks for, in one transaction (when arranging cannot start, nothing
+    is saved). Its sensitive entries stay as they are: each waits for `confirm_command`."""
+    from apps.assistant import actions
+
+    with _saving(ctx, command, AssistantCommand.Status.READY) as saving:
+        if not actions.ordinary(saving.plan):
+            raise HttpError(409, NOT_ANY_MORE)
+        actions.save(saving)
+        if saving.notes:
+            saving.command.plan = {**saving.plan, "notes": [*(saving.plan.get("notes") or []), *saving.notes]}
+        saving.command.status = AssistantCommand.Status.APPLIED
+        saving.command.decided_at = timezone.now()
+
+
+def confirm_command(ctx: TenantContext, command: AssistantCommand, number: int) -> None:
+    """The manager pressed the button of one sensitive entry of the plan. Also after the rest was accepted; the plan
+    counts as accepted once nothing in it waits any more."""
+    from apps.assistant import actions, removals
+
+    with transaction.atomic():
+        # The row of "Usunięte" that is coming back is locked before anything else, as its screen does.
+        removals.lock_first(ctx, actions.entry_numbered(command.plan, number))
+        with _saving(ctx, command, AssistantCommand.Status.READY, AssistantCommand.Status.APPLIED) as saving:
+            actions.confirm(saving, number)
+            if saving.notes:
+                saving.command.plan = {**saving.plan, "notes": [*(saving.plan.get("notes") or []), *saving.notes]}
+            plan = saving.command.plan
+            waits = any(not entry["confirmed_at"] for _, entry in actions.to_confirm(plan))
+            if saving.command.status == AssistantCommand.Status.READY and not waits and not actions.ordinary(plan):
+                saving.command.status = AssistantCommand.Status.APPLIED
+                saving.command.decided_at = timezone.now()
 
 
 def drop_file_text(attachment: dict | None) -> dict | None:
@@ -3435,20 +3724,28 @@ def drop_file_text(attachment: dict | None) -> dict | None:
     return {"name": attachment.get("name", "")} if attachment else attachment
 
 
+def _person_to_invite(entry: dict[str, Any]) -> invitations.Person:
+    return invitations.Person(
+        phone=entry["phone"],
+        first_name=entry.get("first_name", ""),
+        last_name=entry.get("last_name", ""),
+        position_ids=entry.get("position_ids") or [],
+        location_id=entry.get("location_id"),
+        role=entry.get("role", Role.EMPLOYEE),
+    )
+
+
+def _apply_manager_invite(ctx: TenantContext, location: Location, entry: dict[str, Any]) -> None:
+    """Invite one manager (only the owner may, as on the screen), or say why not any more."""
+    _, skipped = invitations.invite_people(ctx, location, [_person_to_invite(entry)])
+    for person in skipped:
+        raise HttpError(409, f"Nie zaproszę tej osoby: {invitations.short_problem(person.problem or '')}.")
+
+
 def _apply_invites(ctx: TenantContext, location: Location, plan: dict[str, Any]) -> str:
     """Invite the plan's people (the manager's rights now). Who cannot be invited any more is left out, the rest is
     saved: the returned note names them ("" when everyone was invited)."""
-    people = [
-        invitations.Person(
-            phone=entry["phone"],
-            first_name=entry.get("first_name", ""),
-            last_name=entry.get("last_name", ""),
-            position_ids=entry.get("position_ids") or [],
-            location_id=entry.get("location_id"),
-            role=entry.get("role", Role.EMPLOYEE),
-        )
-        for entry in plan.get("invites") or []
-    ]
+    people = [_person_to_invite(entry) for entry in plan.get("invites") or []]
     _, skipped = invitations.invite_people(ctx, location, people)
     if not skipped:
         return ""
@@ -3481,9 +3778,21 @@ def _apply_arrange(ctx: TenantContext, command: AssistantCommand, location: Loca
     return run
 
 
-def _apply_agreements(
-    ctx: TenantContext, command: AssistantCommand, locked: AssistantCommand, location: Location, plan: dict[str, Any]
-) -> None:
+def _rules_state(items: list, changes: list[dict[str, Any]]) -> dict[str, Any]:
+    """What the plan's rule changes were compared with: the settings of these rules, and the order of the rules that
+    are on when the plan gives one a place (JSON values, saved in the plan as `rules_before`)."""
+    codes = {change["code"] for change in changes}
+    return {
+        "settings": {
+            item.code: [item.enabled, item.is_hard, {name: str(value) for name, value in item.params.items()}]
+            for item in items
+            if item.code in codes
+        },
+        "order": [item.code for item in items if item.enabled] if any("place" in c for c in changes) else None,
+    }
+
+
+def _apply_agreements(ctx: TenantContext, locked: AssistantCommand, location: Location, plan: dict[str, Any]) -> None:
     if locked.rule_set_id is None:
         raise HttpError(409, "Ten plan nie ma przypisanego zestawu zasad. Wyślij polecenie ponownie.")
     agreements.require_open(locked.rule_set)
@@ -3509,9 +3818,13 @@ def _apply_agreements(
             raise HttpError(409, "Osoby lub zmiany z tego planu już się zmieniły. Napisz polecenie jeszcze raz.")
     if plan.get("rule_changes"):
         sc = rules_scope(ctx, location, locked.rule_set)
+        items = _rule_items(sc)
+        before = plan.get("rules_before")  # None: a plan made before 31.12.2026
+        if before is not None and before != _rules_state(items, plan["rule_changes"]):
+            raise HttpError(409, STALE_RULES)
         agreements.save_items(
             locked.rule_set,
-            _changed_items(_rule_items(sc), plan["rule_changes"]),
+            _changed_items(items, plan["rule_changes"]),
             {change["code"] for change in plan["rule_changes"]},
         )
     ctx.qs(ManagerInstruction).filter(
@@ -3529,7 +3842,7 @@ def _apply_agreements(
             employee=employee,
             data=new["data"],
             position=0,
-            source_text=command.text,
+            source_text=locked.text,
             created_by=ctx.user,
         )
         place = new.get("place")
@@ -3558,7 +3871,9 @@ def _apply_hours(ctx: TenantContext, location: Location, plan: dict[str, Any]) -
             change = ctx.qs(HoursChange).filter(pk=decision["change_id"], location=location).first()
             if change is None:
                 raise HttpError(409, worktime.DECIDED)
-            worktime.decide(change, ctx.user, approve=decision["approve"])
+            worktime.decide(
+                change, ctx.user, approve=decision["approve"], force=False, known=decision.get("problems") or ()
+            )
         for entry in plan.get("hours_changes") or []:
             # By the shift's key, so a correction published since with the same shift still finds it.
             assignment = (
@@ -3582,6 +3897,8 @@ def _apply_hours(ctx: TenantContext, location: Location, plan: dict[str, Any]) -
                 ctx.user,
                 employee_id=entry["employee"],
                 seen=worktime.Seen.from_dict(entry.get("seen")),
+                force=False,
+                known=entry.get("problems") or (),
             )
     except HttpError as exc:
         raise HttpError(409, f"{exc.message} {NOTHING_SAVED} Napisz polecenie jeszcze raz.") from exc

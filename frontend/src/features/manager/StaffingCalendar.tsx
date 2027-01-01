@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Lock, Minus, PenLine, Plus } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Layers, Lock, Minus, PenLine, Plus } from 'lucide-react'
 import { useState } from 'react'
 
 import type { ClosureOut, LocationSetupOut, ShiftTypeOut, StaffingExceptionOut } from '../../api/generated/model'
@@ -7,25 +7,58 @@ import { useCreateClosure, useDeleteClosure, useSaveDayStaffing } from '../../ap
 import { Button } from '../../components/ui/button'
 import { Disclosure } from '../../components/ui/disclosure'
 import { Section, TextField } from '../../components/ui/field'
+import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
-import { InlineError } from '../../components/ui/status'
+import { InlineError, Note } from '../../components/ui/status'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { calendarWeeks } from '../../lib/calendar-weeks'
 import { cn } from '../../lib/cn'
 import { dayTitle, monthName, parseDate, shortTime, toIsoDate, WEEKDAY_HEADERS, weekdayIndex } from '../../lib/dates'
 import { useManager } from './ManagerContext'
+import { deletionId, useUndo } from './undo'
 
 type Cell = { count: number; experienced: number; start: string; end: string }
 const pairKey = (shiftTypeId: string, positionId: string) => `${shiftTypeId}|${positionId}`
 const hhmm = (value: string | null | undefined) => (value ? value.slice(0, 5) : '')
 
-/** What a date needs for every shift and position: the weekday's staffing with the date's own changes on top. */
+/** The number of the main set of shifts; the spare ones of a weekday have the next numbers (docs/plan.md section 83). */
+const MAIN = 1
+const setName = (number: number) => (number === MAIN ? 'Zestaw główny' : `Zestaw zapasowy ${number - 1}`)
+/** The spare sets somebody works in on the weekday of `date`. */
+const spareSets = (setup: LocationSetupOut, date: string) => {
+  const weekday = weekdayIndex(parseDate(date))
+  const numbers = setup.spare_staffing.filter((c) => c.weekday === weekday && c.count > 0).map((c) => c.staffing_set)
+  return [...new Set(numbers)].sort()
+}
+/**
+ * The set of shifts the manager chose for the date; 0 = arranging chooses. A spare one counts while the weekday still
+ * has it and the date has no staffing of its own, which is always the main set with changes.
+ */
+const chosenSet = (setup: LocationSetupOut, date: string) => {
+  const number = setup.day_sets.find((d) => d.date === date)?.staffing_set ?? 0
+  if (number === MAIN) return MAIN
+  const own = setup.exceptions.some((e) => e.date === date)
+  return !own && spareSets(setup, date).includes(number) ? number : 0
+}
+
+/**
+ * What a date needs for every shift and position: the weekday's staffing with the date's own changes on top, or the
+ * whole spare set chosen for the date.
+ */
 function dayCells(setup: LocationSetupOut, date: string): { usual: Record<string, Cell>; now: Record<string, Cell> } {
   const weekday = weekdayIndex(parseDate(date))
   const usual: Record<string, Cell> = {}
   for (const c of setup.staffing) {
     if (c.weekday !== weekday) continue
     usual[pairKey(c.shift_type_id, c.position_id)] = { count: c.count, experienced: c.experienced, start: '', end: '' }
+  }
+  const chosen = chosenSet(setup, date)
+  if (chosen > MAIN) {
+    const spare = setup.spare_staffing.filter((c) => c.weekday === weekday && c.staffing_set === chosen)
+    const cells = spare.map((c) => [
+      pairKey(c.shift_type_id, c.position_id), { count: c.count, experienced: c.experienced, start: '', end: '' },
+    ])
+    return { usual, now: Object.fromEntries(cells) as Record<string, Cell> }
   }
   const now = { ...usual }
   for (const e of setup.exceptions) {
@@ -55,7 +88,7 @@ export function StaffingCalendar({ locationId, setup, today = new Date() }: { lo
   const closed = new Map(setup.closures.map((c) => [c.date, c]))
 
   return (
-    <Section title="Obsada w wybrane dni" description="Wybierz dzień, żeby ustawić w nim inną obsadę niż zwykle, np. w Wigilię.">
+    <Section title="Obsada w wybrane dni" description="Wybierz dzień, żeby ustawić w nim inną obsadę niż zwykle, np. w Wigilię. Gdy dzień tygodnia ma zapasowy zestaw zmian, wybierzesz tu też, który zestaw obowiązuje tego dnia.">
       <div className="grid gap-2 rounded-md border border-line bg-surface p-3">
         <div className="flex items-center justify-between gap-2">
           <Button variant="quiet" size="normal" aria-label="Poprzedni miesiąc" disabled={offset === 0} onClick={() => setOffset(offset - 1)}>
@@ -76,7 +109,9 @@ export function StaffingCalendar({ locationId, setup, today = new Date() }: { lo
               const closure = closed.get(date)
               const other = changed.has(date)
               const total = people(dayCells(setup, date).now)
-              const words = closure ? 'lokal zamknięty' : `${total} os.${other ? ', inaczej niż zwykle' : ''}`
+              const chosen = closure ? 0 : chosenSet(setup, date)
+              const fixed = chosen ? `, wybrany ${setName(chosen).toLowerCase()}` : ''
+              const words = closure ? 'lokal zamknięty' : `${total} os.${other ? ', inaczej niż zwykle' : ''}${fixed}`
               return (
                 <button
                   key={date}
@@ -92,7 +127,13 @@ export function StaffingCalendar({ locationId, setup, today = new Date() }: { lo
                 >
                   <span className="text-xs text-ink-muted">{parseDate(date).getDate()}</span>
                   <span className="flex items-center gap-0.5 text-sm font-semibold">
-                    {closure ? <Lock aria-hidden="true" size={16} /> : <>{other && <PenLine aria-hidden="true" size={14} className="text-accent" />}{total}</>}
+                    {closure ? <Lock aria-hidden="true" size={16} /> : (
+                      <>
+                        {other && <PenLine aria-hidden="true" size={14} className="text-accent" />}
+                        {chosen > 0 && <Layers aria-hidden="true" size={14} className="text-accent" />}
+                        {total}
+                      </>
+                    )}
                   </span>
                 </button>
               )
@@ -102,6 +143,9 @@ export function StaffingCalendar({ locationId, setup, today = new Date() }: { lo
         <ul className="m-0 flex list-none flex-wrap gap-x-5 gap-y-1 p-0 text-sm text-ink-muted">
           <li>Liczba: ile osób potrzeba</li>
           <li className="flex items-center gap-1.5"><PenLine aria-hidden="true" size={16} className="text-accent" /> inaczej niż zwykle</li>
+          {setup.day_sets.length > 0 && (
+            <li className="flex items-center gap-1.5"><Layers aria-hidden="true" size={16} className="text-accent" /> wybrany zestaw zmian</li>
+          )}
           <li className="flex items-center gap-1.5"><Lock aria-hidden="true" size={16} /> lokal zamknięty</li>
         </ul>
       </div>
@@ -138,11 +182,23 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
   const { readOnly } = useManager()
   const save = useSaveDayStaffing()
   const close = useCreateClosure()
-  const reopen = useDeleteClosure()
+  const undo = useUndo()
+  const reopen = useDeleteClosure({
+    mutation: { onSuccess: (response) => undo.offer(deletionId(response), 'Usunięto dzień zamknięcia.') },
+  })
   const queryClient = useQueryClient()
   const [{ usual, now }] = useState(() => dayCells(setup, date))
   const [cells, setCells] = useState(now)
   const [note, setNote] = useState(exceptions.find((e) => e.note)?.note ?? '')
+  // Which set of shifts the date uses: offered only on weekdays that have a spare one.
+  const spare = spareSets(setup, date)
+  const [daySet, setDaySet] = useState(() => String(chosenSet(setup, date)))
+  const sets = [
+    { value: '0', label: 'Wybiera Grafikomat' },
+    ...[MAIN, ...spare].map((number) => ({ value: String(number), label: setName(number) })),
+  ]
+  const whole = Number(daySet) > MAIN // a spare set comes whole: the numbers below are changes of the main one
+  const choice = spare.length > 0 ? { day_set: Number(daySet) } : {}
   const busy = save.isPending || close.isPending || reopen.isPending
   const done = { onSuccess: () => { void queryClient.invalidateQueries(); onDone() } }
   const error = save.error ?? close.error ?? reopen.error
@@ -178,13 +234,30 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
         start_time: cell?.start || null, end_time: cell?.end || null,
       }
     }))
-    save.mutate({ locationId, day: date, data: { cells: sent, note } }, done)
+    save.mutate({ locationId, day: date, data: { cells: whole ? [] : sent, note: whole ? '' : note, ...choice } }, done)
   }
 
   return (
     <form onSubmit={submit} className="grid gap-4">
       {arrangedNote}
-      {setup.shift_types.map((st) => (
+      {spare.length > 0 && (
+        <SelectField
+          label="Zestaw zmian tego dnia"
+          value={daySet}
+          onChange={setDaySet}
+          options={sets}
+          disabled={readOnly || busy}
+          hint={daySet === '0'
+            ? 'Zapasowy wchodzi tylko wtedy, gdy główny się nie sprawdza.'
+            : 'Zostaje przy każdym układaniu grafiku, dopóki tego nie zmienisz.'}
+        />
+      )}
+      {whole && (
+        <Note>
+          Tego dnia obowiązuje cały {setName(Number(daySet)).toLowerCase()}. Liczby osób zmienisz w „Obsadzie”.
+        </Note>
+      )}
+      {!whole && setup.shift_types.map((st) => (
         <fieldset key={st.id} disabled={readOnly || busy} className="m-0 grid gap-2 rounded-md border border-line bg-surface p-3">
           <legend className="px-1 font-bold">{st.name} <span className="font-normal text-ink-muted">({usualHours(st)})</span></legend>
           {setup.positions.map((pos) => {
@@ -214,10 +287,10 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
                 </div>
                 {cell.count > 0 && (
                   <Disclosure
+                    helper
                     // From what the day had at first: following the fields, it would close under the cursor.
                     open={(now[key]?.experienced ?? 0) > 0 || !!now[key]?.start || (st.kind === 'flexible' && !st.start_time)}
                     summary="Doświadczeni i inne godziny"
-                    summaryClassName="w-fit text-sm"
                   >
                     <div className="grid grid-cols-3 gap-2">
                       <TextField label="Doświadczeni" aria-label={`W tym doświadczonych: ${name}`} type="number" inputMode="numeric" min={0} max={cell.count}
@@ -232,7 +305,7 @@ function DayForm({ locationId, setup, date, closure, arranged, exceptions, onDon
           })}
         </fieldset>
       ))}
-      <TextField label="Powód (nieobowiązkowo)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="np. Wigilia" />
+      {!whole && <TextField label="Powód (nieobowiązkowo)" value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="np. Wigilia" />}
       {error && <InlineError>{errorMessage(error, NETWORK_PROBLEM)}</InlineError>}
       <Button type="submit" wide disabled={busy || readOnly}>Zapisz obsadę dnia</Button>
       {exceptions.length > 0 && (

@@ -15,6 +15,7 @@ from django.test import Client
 from apps.pay.models import PaySupplement, PersonalRate, PositionRate
 from apps.staffing.models import Position
 from tests.test_generation import add_employee
+from tests.test_reports import csv_tables
 from tests.test_worktime import bakery, user_of  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
@@ -52,7 +53,7 @@ def night(b, value="6", **fields):
 
 def csv_lines(api, b, day):
     text = api.get(f"/api/reports/hours.csv?company_id={b['company'].id}&month={day:%Y-%m}").content
-    header, *lines = text.decode("utf-8-sig").strip().splitlines()
+    (header, *lines), _ = csv_tables(text.decode("utf-8-sig"))
     return header, {line.split(";")[0]: line.split(";") for line in lines}
 
 
@@ -72,7 +73,8 @@ def test_the_assistant_reads_sums_per_location_and_position(api, bakery):
     box = tools.manager_toolbox(b["manager"], b["company"].pk, b["location"].pk)
 
     def read(**narrow):
-        text, error = box.run("hours_report", {"month": f"{first:%Y-%m}", "person": None, "position": None, **narrow})
+        asked = {"month": f"{first:%Y-%m}", "person": None, "position": None, "with_pay": True, **narrow}
+        text, error = box.run("hours_report", asked)
         assert not error
         return json.loads(text)
 
@@ -188,7 +190,7 @@ def test_a_longer_record_gets_an_own_rate_from_a_day(api, bakery):
     baker = Position.objects.create(location=b["location"], name="Piekarz")  # not hers
     refused = api.post(path, {"position_id": str(baker.id), "hourly_rate": 40})
     assert refused.status_code == 400 and "na którym ta osoba pracuje" in refused.json()["detail"]
-    assert api.client.delete(f"/api/personal-rates/{listed[0]['id']}").status_code == 204
+    assert api.client.delete(f"/api/personal-rates/{listed[0]['id']}").status_code == 200
     assert row_of(report(api, b, first), "Ewa Nowak")["pay"] == 24 * 30
 
 
@@ -238,6 +240,26 @@ def test_the_report_counts_pay_with_own_rates_overtime_and_missing_rates(api, ba
     assert header.endswith(";Krótsze zmiany;Wypłata brutto, zł;W tym dodatki, zł;Godziny bez stawki;Numer konta;Uwagi")
     assert cells["Pracownik"][-5:-2] == ["298,30", "0,00", "0,00"]
     assert cells["Ewa Nowak"][-5:-2] == ["282,00", "0,00", "4,00"]
+
+
+def test_csv_days_add_up_to_the_totals(api, bakery):
+    """7 h 20 min is 7.333… h: rounded on their own, three such days would give 21.99 next to a total of 22.00."""
+    b = bakery
+    three = days(b)[:3]
+    for day in three:
+        b["shift"](b["ola"], day, (6, 0), (13, 20))
+        b["shift"](b["ewa"], day, (6, 0), (13, 20))
+    api.login(b["manager"])
+    url = f"/api/reports/hours.csv?company_id={b['company'].id}&month={three[0]:%Y-%m}"
+
+    summary, (_, _, *rows) = csv_tables(api.get(url).content.decode("utf-8-sig"))
+
+    cells = [[Decimal(c.replace(",", ".") or "0") for c in row.split(";")[2:-1]] for row in rows]
+    *people, total = cells
+    assert [[c for c in person if c] for person in people] == [[Decimal(c) for c in ("7.33", "7.34", "7.33", "22")]] * 2
+    assert all(sum(row[:-1]) == row[-1] for row in cells)
+    assert [sum(column) for column in zip(*people, strict=True)] == total
+    assert all(";22,00;" in line for line in summary[1:])
 
 
 def test_without_rates_there_is_no_pay(api, bakery):
@@ -392,9 +414,9 @@ def test_a_supplement_changes_and_ends_from_a_day(api, bakery):
         (None, f"{tenth - timedelta(days=1)}"),
         (f"{tenth}", None),
     ]
-    assert api.client.delete(f"/api/supplements/{raised.json()['id']}?end_from={twentieth}").status_code == 204
+    assert api.client.delete(f"/api/supplements/{raised.json()['id']}?end_from={twentieth}").status_code == 200
     assert extra() == 48 + 64  # none from the 20th
-    assert api.client.delete(f"/api/supplements/{raised.json()['id']}?end_from={tenth}").status_code == 204
+    assert api.client.delete(f"/api/supplements/{raised.json()['id']}?end_from={tenth}").status_code == 200
     assert extra() == 48 and PaySupplement.objects.count() == 1  # it would start on that day: gone
 
 
@@ -407,7 +429,7 @@ def test_a_supplement_for_a_removed_position_can_still_be_changed(api, bakery):
     supplement = night(b, all_positions=False)
     supplement.positions.set([b["position"]])
     api.login(b["manager"])
-    assert api.client.delete(f"/api/positions/{b['position'].id}").status_code == 204
+    assert api.client.delete(f"/api/positions/{b['position'].id}").status_code == 200
     body = {"name": "Noc", "start_time": "22:00", "end_time": "06:00", "weekdays": list(range(7)), "value": 9}
     chosen = {"all_positions": False, "position_ids": [str(b["position"].id)]}
 

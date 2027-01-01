@@ -1,17 +1,25 @@
 """Schedule periods of a location: the checks of their dates and the only place that adds one ("Nowy okres grafiku",
-and the same asked for in the manager's chat, docs/plan.md 80)."""
+and the same asked for in the manager's chat, docs/plan.md 80) or deletes one ("Usuń ten okres")."""
 
 from __future__ import annotations
 
 from datetime import date, timedelta
+from typing import TYPE_CHECKING
 
 from django.db import transaction
 from django.utils import timezone
 from ninja.errors import HttpError
 
-from apps.scheduling.models import SchedulePeriod
+from apps.scheduling.models import AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion
 from apps.tenancy.context import TenantContext
 from apps.tenancy.models import Location, SchedulePeriodKind
+
+if TYPE_CHECKING:
+    from apps.deletions.models import Deletion
+
+PERIOD_PUBLISHED = "Ten okres ma opublikowany grafik. Najpierw usuń go koszem w „Grafik”."
+PERIOD_WORKED = "W tym okresie ktoś już pracował i liczą się z tego godziny, więc zostaje."
+ARRANGING = "Grafik na ten okres właśnie się układa. Poczekaj albo przerwij układanie."
 
 MAX_PERIOD_DAYS = 62
 # Periods are planned around today: a typo like year 0001 or 9999 would break date arithmetic everywhere.
@@ -56,6 +64,35 @@ def add_period(ctx: TenantContext, location: Location, start: date, end: date, d
             availability_deadline=deadline,
             deadline_set_at=timezone.now(),
         )
+
+
+def delete_period(period: SchedulePeriod, user, *, via: str = "screen") -> Deletion:
+    """Delete a period added by mistake (e.g. wrong dates), with its drafts, the requests written for it and its
+    agreements. A period with a published schedule stays: employees see it and hours are counted from it. After "Usuń
+    grafik" it can go, unless somebody worked by it. For a day it can be restored (`apps/deletions/periods.py`,
+    docs/plan.md, section 87); the result is the entry of the list "Usunięte"."""
+    from apps.deletions import periods as kept
+    from apps.worktime.models import HoursChange
+
+    company = period.company_id
+    with transaction.atomic():
+        period = SchedulePeriod.objects.for_company(company).select_for_update().get(pk=period.pk)
+        versions = ScheduleVersion.objects.for_company(company).filter(period=period)
+        published = versions.filter(status=ScheduleVersion.Status.PUBLISHED).first()
+        if published is not None and period.status == SchedulePeriod.Status.PUBLISHED:
+            raise HttpError(409, PERIOD_PUBLISHED)
+        if published is not None:
+            raise HttpError(409, PERIOD_WORKED)
+        arranging = (GenerationRun.Status.QUEUED, GenerationRun.Status.RUNNING)
+        if period.generation_runs.filter(status__in=arranging).exists():
+            raise HttpError(409, ARRANGING)
+        taking = kept.Taking(period, user, via)
+        versions.delete()
+        # What a deleted schedule left behind: nobody worked by it.
+        AssignmentEvent.objects.for_company(company).filter(period=period).delete()
+        HoursChange.objects.for_company(company).filter(period=period).delete()
+        period.delete()
+        return taking.done()
 
 
 def move_deadline(period: SchedulePeriod, deadline: date) -> None:

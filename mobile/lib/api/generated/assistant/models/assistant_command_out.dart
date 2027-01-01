@@ -2,6 +2,8 @@
 
 import 'assistant_command_out_shifts_in.dart';
 import 'assistant_command_out_status.dart';
+import 'other_location_out.dart';
+import 'to_confirm_out.dart';
 
 class AssistantCommandOut {
   const AssistantCommandOut({
@@ -15,12 +17,14 @@ class AssistantCommandOut {
     required this.effects,
     required this.notes,
     required this.canApply,
+    required this.toConfirm,
     required this.informational,
     required this.createdAt,
     required this.expiresAt,
     required this.ruleSetId,
     required this.periodLabel,
     required this.consumedAt,
+    required this.outcome,
     required this.hasHours,
     required this.hoursOnly,
     required this.hasInvites,
@@ -29,10 +33,13 @@ class AssistantCommandOut {
     required this.decidesClaims,
     required this.hasReminder,
     required this.asksAvailability,
+    required this.changesCompanyRules,
+    required this.changesDays,
     required this.outsideAgreements,
     required this.changesAgreements,
     required this.arranges,
     required this.runId,
+    this.otherLocation,
     this.additionalProperties = const {},
   });
 
@@ -69,12 +76,16 @@ class AssistantCommandOut {
       effects: (json["effects"] as List<Object?>).map((item) => item as String).toList(),
       notes: (json["notes"] as List<Object?>).map((item) => item as String).toList(),
       canApply: json["can_apply"] as bool,
+      toConfirm: (json["to_confirm"] as List<Object?>)
+          .map((item) => ToConfirmOut.fromJson(item as Map<String, Object?>))
+          .toList(),
       informational: json["informational"] as bool,
       createdAt: DateTime.parse(json["created_at"] as String).toUtc(),
       expiresAt: DateTime.parse(json["expires_at"] as String).toUtc(),
       ruleSetId: json["rule_set_id"] as String?,
       periodLabel: json["period_label"] as String,
       consumedAt: json["consumed_at"] == null ? null : DateTime.parse(json["consumed_at"] as String).toUtc(),
+      outcome: (json["outcome"] as List<Object?>).map((item) => item as String).toList(),
       hasHours: json["has_hours"] as bool,
       hoursOnly: json["hours_only"] as bool,
       hasInvites: json["has_invites"] as bool,
@@ -83,10 +94,17 @@ class AssistantCommandOut {
       decidesClaims: json["decides_claims"] as bool,
       hasReminder: json["has_reminder"] as bool,
       asksAvailability: json["asks_availability"] as bool,
+      changesCompanyRules: json["changes_company_rules"] as bool,
+      changesDays: json["changes_days"] as bool,
       outsideAgreements: json["outside_agreements"] as bool,
       changesAgreements: json["changes_agreements"] as bool,
       arranges: json["arranges"] as bool,
       runId: json["run_id"] as String?,
+      otherLocation: json.containsKey("other_location")
+          ? json["other_location"] == null
+                ? null
+                : OtherLocationOut.fromJson(json["other_location"] as Map<String, Object?>)
+          : null,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -114,6 +132,8 @@ class AssistantCommandOut {
 
   final bool canApply;
 
+  final List<ToConfirmOut> toConfirm;
+
   final bool informational;
 
   final DateTime createdAt;
@@ -125,6 +145,8 @@ class AssistantCommandOut {
   final String periodLabel;
 
   final DateTime? consumedAt;
+
+  final List<String> outcome;
 
   final bool hasHours;
 
@@ -142,6 +164,10 @@ class AssistantCommandOut {
 
   final bool asksAvailability;
 
+  final bool changesCompanyRules;
+
+  final bool changesDays;
+
   final bool outsideAgreements;
 
   final bool changesAgreements;
@@ -149,6 +175,8 @@ class AssistantCommandOut {
   final bool arranges;
 
   final String? runId;
+
+  final OtherLocationOut? otherLocation;
 
   static const _knownKeys = <String>{
     "id",
@@ -161,12 +189,14 @@ class AssistantCommandOut {
     "effects",
     "notes",
     "can_apply",
+    "to_confirm",
     "informational",
     "created_at",
     "expires_at",
     "rule_set_id",
     "period_label",
     "consumed_at",
+    "outcome",
     "has_hours",
     "hours_only",
     "has_invites",
@@ -175,10 +205,13 @@ class AssistantCommandOut {
     "decides_claims",
     "has_reminder",
     "asks_availability",
+    "changes_company_rules",
+    "changes_days",
     "outside_agreements",
     "changes_agreements",
     "arranges",
     "run_id",
+    "other_location",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -196,12 +229,14 @@ class AssistantCommandOut {
     "effects": this.effects.map((item) => item).toList(),
     "notes": this.notes.map((item) => item).toList(),
     "can_apply": this.canApply,
+    "to_confirm": this.toConfirm.map((item) => item.toJson()).toList(),
     "informational": this.informational,
     "created_at": this.createdAt.toUtc().toIso8601String(),
     "expires_at": this.expiresAt.toUtc().toIso8601String(),
     "rule_set_id": this.ruleSetId,
     "period_label": this.periodLabel,
     "consumed_at": this.consumedAt?.toUtc().toIso8601String(),
+    "outcome": this.outcome.map((item) => item).toList(),
     "has_hours": this.hasHours,
     "hours_only": this.hoursOnly,
     "has_invites": this.hasInvites,
@@ -210,9 +245,12 @@ class AssistantCommandOut {
     "decides_claims": this.decidesClaims,
     "has_reminder": this.hasReminder,
     "asks_availability": this.asksAvailability,
+    "changes_company_rules": this.changesCompanyRules,
+    "changes_days": this.changesDays,
     "outside_agreements": this.outsideAgreements,
     "changes_agreements": this.changesAgreements,
     "arranges": this.arranges,
     "run_id": this.runId,
+    if (this.otherLocation != null) "other_location": this.otherLocation?.toJson(),
   };
 }

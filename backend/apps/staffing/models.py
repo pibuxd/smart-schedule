@@ -18,6 +18,8 @@ class Weekday(models.IntegerChoices):
 
 
 WEEKDAY_RANGE = Q(weekday__gte=0, weekday__lte=6)
+# Equivalent sets of shifts for one weekday: the main one and up to four spare ones (docs/plan.md section 83).
+MAIN_SET, MAX_SETS = 1, 5
 
 
 class Position(CompanyOwnedModel):
@@ -83,7 +85,9 @@ class ShiftType(CompanyOwnedModel):
 
 
 class StaffingRule(CompanyOwnedModel):
-    """How many people of a position a shift needs on a weekday. Hours only for flexible shift types."""
+    """How many people of a position a shift needs on a weekday. Hours only for flexible shift types.
+
+    These are the main sets of shifts; a weekday's other sets are in `SpareStaffingRule`."""
 
     company_from = "location"
 
@@ -118,6 +122,98 @@ class StaffingRule(CompanyOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.get_weekday_display()}: {self.shift_type.name} – {self.position.name} × {self.count}"
+
+
+class SpareStaffingRule(CompanyOwnedModel):
+    """A row of a spare set of shifts: a whole other staffing of the weekday, which the generator uses on dates when it
+    leaves fewer places empty than the main one.
+
+    A table of its own, so that a version of the app without spare sets works on the same database: it does not see
+    these rows, and the database itself removes them (`ON DELETE CASCADE`, migration 0011) when that version deletes
+    the company, location, shift or position. Hence `db_constraint=False`: the migration makes the foreign keys."""
+
+    company_from = "location"
+
+    company = models.ForeignKey(
+        "tenancy.Company",
+        on_delete=models.CASCADE,
+        related_name="+",
+        blank=True,
+        verbose_name="firma",
+        db_constraint=False,
+    )
+    location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="+", db_constraint=False)
+    weekday = models.PositiveSmallIntegerField("dzień tygodnia", choices=Weekday.choices)
+    staffing_set = models.PositiveSmallIntegerField("zestaw zmian (2 = pierwszy zapasowy)")
+    shift_type = models.ForeignKey(ShiftType, on_delete=models.CASCADE, related_name="+", db_constraint=False)
+    position = models.ForeignKey(Position, on_delete=models.CASCADE, related_name="+", db_constraint=False)
+    count = models.PositiveSmallIntegerField("liczba osób")
+    experienced = models.PositiveSmallIntegerField("w tym doświadczonych", default=0)
+    start_time = models.TimeField("początek (dowolne godziny)", null=True, blank=True)
+    end_time = models.TimeField("koniec (dowolne godziny)", null=True, blank=True)
+
+    class Meta:
+        verbose_name = "obsada zapasowa"
+        verbose_name_plural = "obsada zapasowa"
+        ordering = ["location", "staffing_set", "weekday", "shift_type"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["location", "staffing_set", "weekday", "shift_type", "position"],
+                name="spare_staffing_unique_slot",
+            ),
+            models.CheckConstraint(
+                condition=Q(staffing_set__gt=MAIN_SET, staffing_set__lte=MAX_SETS), name="spare_staffing_set_range"
+            ),
+            models.CheckConstraint(condition=WEEKDAY_RANGE, name="spare_staffing_weekday_range"),
+            models.CheckConstraint(
+                condition=Q(experienced__lte=models.F("count")), name="spare_staffing_experienced_le_count"
+            ),
+            models.CheckConstraint(
+                condition=Q(start_time__isnull=True, end_time__isnull=True)
+                | Q(start_time__isnull=False, end_time__isnull=False),
+                name="spare_staffing_hours_both_or_none",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return (
+            f"{self.get_weekday_display()} ({self.staffing_set}): "
+            f"{self.shift_type.name} – {self.position.name} × {self.count}"
+        )
+
+
+class DaySetChoice(CompanyOwnedModel):
+    """The manager's choice of the set of shifts for one date: arranging uses that set there (1 = the main one) instead
+    of choosing, until the choice is taken off. A table of its own with the database's own cascade, like
+    `SpareStaffingRule`, so that a version without it works on the same database."""
+
+    company_from = "location"
+
+    company = models.ForeignKey(
+        "tenancy.Company",
+        on_delete=models.CASCADE,
+        related_name="+",
+        blank=True,
+        verbose_name="firma",
+        db_constraint=False,
+    )
+    location = models.ForeignKey(Location, on_delete=models.CASCADE, related_name="+", db_constraint=False)
+    date = models.DateField("dzień")
+    staffing_set = models.PositiveSmallIntegerField("zestaw zmian (1 = główny)")
+
+    class Meta:
+        verbose_name = "zestaw zmian wybrany na dzień"
+        verbose_name_plural = "zestawy zmian wybrane na dni"
+        ordering = ["location", "date"]
+        constraints = [
+            models.UniqueConstraint(fields=["location", "date"], name="day_set_choice_unique_day"),
+            models.CheckConstraint(
+                condition=Q(staffing_set__gte=MAIN_SET, staffing_set__lte=MAX_SETS), name="day_set_choice_set_range"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.date}: zestaw {self.staffing_set}"
 
 
 class StaffingException(CompanyOwnedModel):

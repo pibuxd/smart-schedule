@@ -13,6 +13,9 @@ expired (or that never entered a code) is read-only.
 
 The Grafikomat team's accounts (`User.is_support`) open every company: the first request makes them a hidden owner
 there (`Membership.hidden`), so everything an owner can do works without a second set of permissions.
+
+A request can be pinned to one company (`pin_to_company`): every other company then looks as if it did not exist,
+whoever asks, and no access is made on the way. The assistant's reads are pinned to the company of the conversation.
 """
 
 from dataclasses import dataclass
@@ -123,12 +126,20 @@ def has_access(membership: Membership | None) -> bool:
     return not membership.hidden or membership.user.is_support
 
 
+def pin_to_company(request, company_id: UUID | str) -> None:
+    """From now on this request opens only this company, and only if the person already has access to it."""
+    request.pinned_company_id = str(company_id)
+
+
 def tenant_context(request, company_id: UUID | str) -> TenantContext:
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         raise HttpError(401, "Zaloguj się.")
+    pinned = getattr(request, "pinned_company_id", None)
+    if pinned is not None and str(company_id) != pinned:
+        raise HttpError(404, "Nie znaleziono.")
     membership = Membership.objects.select_related("company", "user").filter(user=user, company_id=company_id).first()
-    if user.is_support and not has_access(membership):
+    if user.is_support and pinned is None and not has_access(membership):
         membership = support_membership(user, company_id)
     if not has_access(membership):
         raise HttpError(404, "Nie znaleziono.")

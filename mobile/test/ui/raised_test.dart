@@ -41,6 +41,33 @@ void main() {
     expect(link.side?.resolve({}), BorderSide.none);
   });
 
+  testWidgets('a helper button is low and thin, still a box on an edge with 48 px for a finger', (tester) async {
+    final style = AppButtons.helper();
+    expect(sideOf(style)!.color, AppColors.control);
+    expect(sideOf(style)!.width, 1);
+    expect((shapeOf(style)! as RaisedBorder).depth, helperEdge);
+    expect((shapeOf(style, {WidgetState.pressed})! as RaisedBorder).sunk, 1);
+    var taps = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: theme,
+        home: Center(
+          child: TextButton.icon(
+            style: style,
+            onPressed: () => taps++,
+            icon: const Icon(Icons.info_outline),
+            label: const Text('Jak działa asystent'),
+          ),
+        ),
+      ),
+    );
+    final box = find.descendant(of: find.byType(TextButton), matching: find.byType(Material));
+    expect(tester.getSize(box).height, 36);
+    expect(tester.getSize(find.byType(TextButton)).height, 48);
+    await tester.tapAt(tester.getTopLeft(find.byType(TextButton)) + const Offset(20, 2));
+    expect(taps, 1);
+  });
+
   test('the frame of what can be tapped is 3:1 or more against white and the paper', () {
     double contrast(Color a, Color b) {
       final (x, y) = (a.computeLuminance(), b.computeLuminance());

@@ -155,7 +155,20 @@ export function PrivacyPolicy() {
             Grafik i godziny: dopóki firma korzysta z Grafikomatu, bo są jej potrzebne do rozliczeń. Gdy usuniesz konto,
             przy Twoich zmianach zostaje „Osoba usunięta”.
           </li>
+          <li>
+            Historia zmian w firmie (kto i kiedy zmienił zasady, stawki i grafik): tak długo jak grafik i godziny. Gdy
+            usuniesz konto, Twoje imię i nazwisko znikają też stąd.
+          </li>
+          <li>
+            Rozmowa z asystentem: 180 dni. Prośby i ustalenia, które z niej powstały, zostają tak długo jak grafik, a przy
+            prośbie także pytania asystenta o nią. Gdy usuniesz konto, rozmowa znika od razu.
+          </li>
           <li>Kody logowania: do doby. Kopie zapasowe bazy: najdłużej 14 dni.</li>
+          <li>
+            To, co kierownik usunie w panelu, na przykład grafik, okres z prośbami albo osobę z listy lokalu razem z jej
+            dyspozycjami i prośbami, czeka jeszcze 24 godziny, żeby dało się to przywrócić. Potem znika. Gdy usuniesz
+            konto, Twoje prośby i dyspozycje znikają stamtąd od razu.
+          </li>
           <li>Akceptacja umowy powierzenia: dopóki mamy dane firmy, także po usunięciu Twojego konta.</li>
           <li>
             Dane firmy, której dostęp wygasł, zostają, żeby mogła wrócić do swoich grafików. Usuwamy je na prośbę

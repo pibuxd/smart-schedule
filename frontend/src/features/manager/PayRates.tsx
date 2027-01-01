@@ -50,6 +50,7 @@ import {
   stepsAfter,
 } from '../../lib/money'
 import { useManager } from './ManagerContext'
+import { CAN_RESTORE, deletionId, useUndo } from './undo'
 
 const hhmm = (value: string) => value.slice(0, 5)
 
@@ -107,7 +108,7 @@ function RateHistory({
   if (steps.length === 0) return null
   return (
     <>
-      <Disclosure summary={<span className="text-sm">{`Zmiany stawki (${steps.length})`}</span>}>
+      <Disclosure helper summary={`Zmiany stawki (${steps.length})`}>
         <ul className="m-0 grid list-none gap-1 p-0 pb-2">
           {[...steps].sort(byDay).map((s) => (
             <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -256,8 +257,15 @@ export function PositionForm({
 }) {
   const rename = useUpdatePosition()
   const save = useSetPositionRate()
-  const removeRate = useDeletePositionRate()
-  const remove = useDeletePosition()
+  const undo = useUndo()
+  const removeRate = useDeletePositionRate({
+    mutation: {
+      onSuccess: (response) => undo.offer(deletionId(response), 'Usunięto stawkę stanowiska.'),
+    },
+  })
+  const remove = useDeletePosition({
+    mutation: { onSuccess: (response) => undo.offer(deletionId(response), `Usunięto stanowisko „${position.name}”.`) },
+  })
   const queryClient = useQueryClient()
   const refresh = () => void queryClient.invalidateQueries()
   const now = stepOn(steps, today)
@@ -337,7 +345,7 @@ export function PositionForm({
           <p className="m-0">
             <b>{`Usunąć stanowisko „${position.name}”?`}</b> Zniknie z obsady i z wyjątków.
             {position.employees > 0 ? ` Stracą je też osoby, które je mają (${position.employees}).` : ''} W ułożonych
-            już grafikach zostaje.
+            już grafikach zostaje. {CAN_RESTORE}
           </p>
           <Button
             variant="danger"
@@ -405,7 +413,12 @@ export function OwnRates({
   const settings = usePaySettings(locationId, { query: { enabled: open } })
   const personal = usePersonalRates(locationId, { query: { enabled: open } })
   const save = useSetPersonalRate()
-  const remove = useDeletePersonalRate()
+  const undo = useUndo()
+  const remove = useDeletePersonalRate({
+    mutation: {
+      onSuccess: (response) => undo.offer(deletionId(response), 'Usunięto własną stawkę.'),
+    },
+  })
   const queryClient = useQueryClient()
   const [saving, setSaving] = useState<string | null>(null)
   const refresh = () => void queryClient.invalidateQueries()
@@ -517,7 +530,12 @@ function Supplements({ locationId, data, today }: { locationId: string; data: Pa
   const { readOnly } = useManager()
   const create = useCreateSupplement()
   const update = useUpdateSupplement()
-  const end = useEndSupplement()
+  const undo = useUndo()
+  const end = useEndSupplement({
+    mutation: {
+      onSuccess: (response) => undo.offer(deletionId(response), 'Zakończono dodatek.'),
+    },
+  })
   const queryClient = useQueryClient()
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -597,7 +615,7 @@ function Supplements({ locationId, data, today }: { locationId: string; data: Pa
         <p className="m-0 text-ink-muted">Lokal nie ma dodatków.</p>
       )}
       {ended.length > 0 && (
-        <Disclosure summary={<span className="text-sm">{`Zakończone dodatki (${ended.length})`}</span>}>
+        <Disclosure helper summary={`Zakończone dodatki (${ended.length})`}>
           <ul className="m-0 grid list-none overflow-hidden rounded-md border border-line bg-surface p-0">
             {ended.map((s) => item(s, false))}
           </ul>
@@ -650,7 +668,7 @@ function Supplements({ locationId, data, today }: { locationId: string; data: Pa
           )
         }
       >
-        <p className="m-0">Zmiany przed tym dniem zachowają dodatek.</p>
+        <p className="m-0">Zmiany przed tym dniem zachowają dodatek. {CAN_RESTORE}</p>
         <DateField label="Bez dodatku od dnia" value={endFrom} onChange={setEndFrom} required />
         {endFrom && inPastMonth(endFrom, today) && <PastMonthsNote />}
       </ConfirmSheet>

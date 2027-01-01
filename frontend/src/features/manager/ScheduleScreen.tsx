@@ -46,6 +46,7 @@ import type {
 import {
   getLocationPeriodsQueryKey,
   getScheduleVersionQueryKey,
+  getScheduleCsvUrl,
   getScheduleXlsxUrl,
   useAddScheduleSeat,
   useChangeAssignments,
@@ -69,7 +70,7 @@ import { Disclosure } from '../../components/ui/disclosure'
 import { Section, Tag } from '../../components/ui/field'
 import { Select, SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
-import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
+import { EmptyState, ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
@@ -77,6 +78,7 @@ import { dayAndMonth, parseDate, shortTime, weekdayIndex, weekdayShort } from '.
 import { dragWords } from '../../lib/drag-words'
 import { useChatPeriod } from './assistant-drawer'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
+import { FlexButton, FlexNotice } from './ArrangeWithFlex'
 import { useManager } from './ManagerContext'
 import { noteRuns, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
 import { ClashQuestion } from './ClashQuestion'
@@ -86,8 +88,9 @@ import { type DropCheck, dropWords, isDropTarget } from './drop-preview'
 import { AddShiftSheet } from './OwnHours'
 import { buildGrid, type GridColumn, isOwnShift, OWN_HOURS_COLUMN, percent, swapChanges } from './schedule-grid'
 import { ShiftSheet } from './ShiftSheet'
+import { CAN_RESTORE, deletionId, useUndo } from './undo'
 import { verdict } from './verdict'
-import { addedShift, countWords, daysUntil, PERIOD_STATUS, periodTitle, shifts as shiftsWord, shortDay } from './words'
+import { addedShift, countWords, daysUntil, people, PERIOD_STATUS, periodTitle, shifts as shiftsWord, shortDay } from './words'
 
 const VERSION_STATUS: Record<VersionOut['status'], string> = {
   draft: 'Szkic',
@@ -199,7 +202,8 @@ function useLostChange({ latest_version_id: latest, latest_version_status: statu
 }
 
 /** What the card at the top shows whichever version is on screen. */
-type Head = { period: PeriodOut; picker: ReactNode; arrange: ReactNode }
+// `flex`: "Ułóż z widełkami" once more, for the note under a draft with shifts without a person.
+type Head = { period: PeriodOut; picker: ReactNode; arrange: ReactNode; flex?: ReactNode }
 
 /**
  * The card at the top of "Grafik", kept short so that the people are in view without scrolling: which schedule this
@@ -294,10 +298,14 @@ function PeriodSchedule({
           onStarted={onStarted}
         />
         {period.latest_version_id && (
-          <ArrangeButton targets={[target]} disabled={readOnly} variant="secondary" different onStarted={onStarted} />
+          <>
+            <ArrangeButton targets={[target]} disabled={readOnly} variant="secondary" different onStarted={onStarted} />
+            <FlexButton target={target} disabled={readOnly} onStarted={onStarted} />
+          </>
         )}
       </>
     ),
+    flex: period.active_run_id ? null : <FlexButton target={target} disabled={readOnly} onStarted={onStarted} />,
   }
 
   return (
@@ -409,6 +417,9 @@ function VersionView({
             <span key={p}>{p}</span>
           ))}
         </div>
+      )}
+      {data.editable && !data.with_flex && data.scores.holes > 0 && head.flex && (
+        <FlexNotice holes={data.scores.holes}>{head.flex}</FlexNotice>
       )}
       {data.editable && <UnpinnedChanges data={data} />}
       {/* Published on this screen: what the grid last said was about the draft. */}
@@ -586,19 +597,28 @@ function versionBefore(data: VersionOut) {
 
 /** What the bin calls the version on screen: the draft, the schedule people see now, or one they saw before. */
 const BIN = {
-  draft: { label: 'Usuń szkic', title: 'Usunąć szkic grafiku?', confirm: 'Tak, usuń szkic' },
-  published: { label: 'Usuń grafik', title: 'Usunąć opublikowany grafik?', confirm: 'Tak, usuń grafik' },
-  old: { label: 'Usuń wersję', title: 'Usunąć starszą wersję?', confirm: 'Tak, usuń wersję' },
+  draft: { label: 'Usuń szkic', title: 'Usunąć szkic grafiku?', confirm: 'Tak, usuń szkic', done: 'Usunięto szkic grafiku.' },
+  published: {
+    label: 'Usuń grafik',
+    title: 'Usunąć opublikowany grafik?',
+    confirm: 'Tak, usuń grafik',
+    done: 'Usunięto opublikowany grafik.',
+  },
+  old: { label: 'Usuń wersję', title: 'Usunąć starszą wersję?', confirm: 'Tak, usuń wersję', done: 'Usunięto starszą wersję grafiku.' },
 }
 
 /** The bin: only the version on screen goes. After the current draft or the published schedule the one before it is the
  * draft again (else the period collects availability); an older one just leaves the history. */
 function DeleteVersion({ data, current, onDeleted }: { data: VersionOut; current: boolean; onDeleted: () => void }) {
-  const remove = useDeleteScheduleVersion()
-  const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
+  const undo = useUndo()
   const published = data.status === 'published'
   const words = BIN[published ? 'published' : data.published_at ? 'old' : 'draft']
+  const remove = useDeleteScheduleVersion({
+    // "Cofnij" also when this version's screen is gone by then.
+    mutation: { onSuccess: (response) => undo.offer(deletionId(response), words.done) },
+  })
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
   return (
     <>
       <button
@@ -637,8 +657,9 @@ function DeleteVersion({ data, current, onDeleted }: { data: VersionOut; current
         ) : current ? (
           <DeletingDraft data={data} />
         ) : (
-          <p className="m-0">{`Wersja ${data.number} zniknie na dobre z historii. Bieżący grafik zostaje bez zmian.`}</p>
+          <p className="m-0">{`Wersja ${data.number} zniknie z historii. Bieżący grafik zostaje bez zmian.`}</p>
         )}
+        <p className="m-0">{CAN_RESTORE}</p>
       </ConfirmSheet>
     </>
   )
@@ -650,10 +671,10 @@ function DeletingDraft({ data }: { data: VersionOut }) {
     <>
       <p className="m-0">
         {!before || isDeleted(before.status, data.period)
-          ? 'Szkic zniknie na dobre razem z poprawkami, a okres wróci do zbierania dyspozycji.'
+          ? 'Szkic zniknie razem z poprawkami, a okres wróci do zbierania dyspozycji.'
           : before.status === 'published'
-            ? 'Szkic zniknie na dobre razem z poprawkami. Zostaje opublikowany grafik, który widzą pracownicy.'
-            : `Szkic zniknie na dobre razem z poprawkami. Wróci poprzedni szkic, wersja ${before.number} z ${madeAt(before.created_at)}, z jego poprawkami i przypięciami.`}
+            ? 'Szkic zniknie razem z poprawkami. Zostaje opublikowany grafik, który widzą pracownicy.'
+            : `Szkic zniknie razem z poprawkami. Wróci poprzedni szkic, wersja ${before.number} z ${madeAt(before.created_at)}, z jego poprawkami i przypięciami.`}
       </p>
       <p className="m-0">Obsada dni i zmiany w grafikach innych lokali zostają.</p>
     </>
@@ -668,8 +689,8 @@ function DeletingPublished({ data }: { data: VersionOut }) {
     <>
       <p className="m-0">
         {started
-          ? 'Na dobre znikną zmiany, które się jeszcze nie zaczęły. Pozostałe zostają, bo liczą się z nich godziny.'
-          : 'Grafik zniknie na dobre razem z poprawkami.'}
+          ? 'Znikną zmiany, które się jeszcze nie zaczęły. Pozostałe zostają, bo liczą się z nich godziny.'
+          : 'Grafik zniknie razem z poprawkami.'}
       </p>
       <p className="m-0">
         Pracownicy nie zobaczą już usuniętych zmian w „Mój grafik” i dostaną powiadomienie. Oddania i zgłoszone godziny
@@ -1041,6 +1062,14 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
             <Download aria-hidden="true" size={20} />
             Pobierz do Excela
           </a>
+          <a
+            href={getScheduleCsvUrl(data.id)}
+            download
+            className={cn(buttonLook({ variant: 'secondary', size: 'normal' }), 'mb-[3px] no-underline max-sm:w-full')}
+          >
+            <Download aria-hidden="true" size={20} />
+            Pobierz CSV
+          </a>
           {editable && (
             <SelectField
               label="Pokaż, kiedy ta osoba chce i może pracować"
@@ -1054,7 +1083,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
             />
           )}
         </div>
-        <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
+        <Legend person={!!personId} hours={data.shifts.some((s) => s.changed_from || s.hours_report)} />
       </div>
       <DayStrip
         days={days}
@@ -1312,7 +1341,7 @@ function ShiftChip({
     shift.pinned ? 'przypięta' : '',
     shift.manual ? 'zmieniona ręcznie' : '',
     shift.forced ? 'wpisana mimo przeszkód' : '',
-    shift.worked ? `naprawdę ${shift.worked.start_time}–${shift.worked.end_time}` : '',
+    shift.changed_from ? `wcześniej ${shift.changed_from.start_time}–${shift.changed_from.end_time}` : '',
     shift.hours_report ? 'czeka zgłoszenie innych godzin' : '',
     bad ? 'łamie regułę' : '',
     fit ? FIT_WORDS[fit.fit] : '',
@@ -1322,7 +1351,7 @@ function ShiftChip({
 
   const marks = (
     <>
-      {(shift.worked || shift.hours_report) && (
+      {(shift.changed_from || shift.hours_report) && (
         <Clock
           aria-hidden="true"
           size={16}
@@ -1439,24 +1468,46 @@ function Legend({ person, hours = false }: { person: boolean; hours?: boolean })
 
 const hoursOrDash = (hours: number | null) => (hours === null ? '–' : String(hours).replace('.', ','))
 
+const JOB_TO: Record<number, string> = { 100: 'pełnego etatu', 75: '3/4 etatu', 50: '1/2 etatu' }
+
+const sumOf = (numbers: number[]) => Math.round(numbers.reduce((sum, n) => sum + n, 0) * 100) / 100
+
+/** Each person's hours in this schedule and altogether; who has fewer than their job or target asks for is marked. */
 function PeopleHours({ data }: { data: VersionOut }) {
+  const underJob = data.employees.filter((e) => e.job_fte && (e.hours_missing ?? 0) > 0).length
   return (
-    <section className="grid content-start gap-2">
-      <h2 className="m-0 text-lg font-extrabold">Godziny osób w tym grafiku</h2>
+    <Section
+      title="Godziny osób w tym grafiku"
+      description={
+        'Suma to godziny z tego grafiku i z opublikowanych grafików innych lokali w tych samych dniach, także zmienione ' +
+        'później (np. nadgodziny). Cel i maksimum są na dni tego grafiku. Etat to 8 godzin za każdy dzień ' +
+        'od poniedziałku do piątku, minus 8 za każde święto poza niedzielą (Kodeks pracy, art. 130). Urlop i zwolnienie ' +
+        'lekarskie zmniejszają te godziny, ale aplikacja ich nie odejmuje. Jeśli okres rozliczeniowy jest dłuższy niż ' +
+        'ten grafik, brakujące godziny można zaplanować później w tym okresie.'
+      }
+    >
+      {underJob > 0 && (
+        <Note tone="wait" icon={AlertTriangle}>
+          Mniej godzin, niż wynosi etat: {people(underJob)}. Urlopy i zwolnienia odejmij samodzielnie.
+        </Note>
+      )}
       <div className="overflow-x-auto rounded-md border border-line bg-surface">
-        <table className="w-full border-collapse text-left">
+        <table aria-label="Godziny osób w tym grafiku" className="w-full border-collapse text-left max-sm:[&_:is(td,th)]:px-1.5">
           <thead>
             <tr className="border-b-2 border-ink">
               <th className="px-3 py-2">Osoba</th>
               <th className="px-3 py-2 text-right">Zmiany</th>
               <th className="px-3 py-2 text-right">Godziny</th>
+              <th className="px-3 py-2 text-right">Suma</th>
               <th className="px-3 py-2 text-right">Cel / maks.</th>
             </tr>
           </thead>
           <tbody>
             {data.employees.map((e) => {
               const elsewhere = e.hours_elsewhere ?? 0
-              const over = e.max_hours !== null && e.hours + elsewhere > e.max_hours
+              const total = e.hours_total ?? 0
+              const missing = e.hours_missing ?? 0
+              const over = e.max_hours !== null && total > e.max_hours
               return (
                 <tr key={e.id} className="border-b border-grid">
                   <td className="px-3 py-2">
@@ -1465,15 +1516,25 @@ function PeopleHours({ data }: { data: VersionOut }) {
                       <span className="block text-sm text-ink-muted">lokal główny: {e.home_location_name}</span>
                     )}
                     {!e.active && <span className="block text-sm text-ink-muted">wyłączony z grafiku</span>}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{e.shifts}</td>
-                  <td className={cn('px-3 py-2 text-right tabular-nums', over && 'font-semibold text-cannot')}>
-                    {String(e.hours).replace('.', ',')}
-                    {elsewhere > 0 && (
-                      <span className="block text-sm font-normal text-ink-muted">
-                        +{String(elsewhere).replace('.', ',')} w innych lokalach
+                    {missing > 0 && (
+                      <span className="block">
+                        <Tag tone={e.job_fte ? 'bad' : 'warn'}>
+                          <AlertTriangle aria-hidden="true" size={14} className="shrink-0" />
+                          brakuje {hoursOrDash(missing)} godz. do {e.job_fte ? JOB_TO[e.job_fte] : 'celu'}
+                        </Tag>
                       </span>
                     )}
+                  </td>
+                  <td className="px-3 py-2 text-right tabular-nums">{e.shifts}</td>
+                  <td className="px-3 py-2 text-right tabular-nums">
+                    {hoursOrDash(e.hours)}
+                    {elsewhere > 0 && (
+                      <span className="block text-sm text-ink-muted">+{hoursOrDash(elsewhere)} w innych lokalach</span>
+                    )}
+                  </td>
+                  <td className={cn('px-3 py-2 text-right font-semibold tabular-nums', over && 'text-cannot')}>
+                    {hoursOrDash(total)}
+                    {over && <span className="block text-sm">ponad maks.</span>}
                   </td>
                   <td className="px-3 py-2 text-right text-ink-muted tabular-nums">
                     {hoursOrDash(e.target_hours)} / {hoursOrDash(e.max_hours)}
@@ -1482,10 +1543,22 @@ function PeopleHours({ data }: { data: VersionOut }) {
               )
             })}
           </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-ink font-semibold">
+              <th scope="row" className="px-3 py-2">
+                Razem
+              </th>
+              <td className="px-3 py-2 text-right tabular-nums">{sumOf(data.employees.map((e) => e.shifts))}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{hoursOrDash(sumOf(data.employees.map((e) => e.hours)))}</td>
+              <td className="px-3 py-2 text-right tabular-nums">
+                {hoursOrDash(sumOf(data.employees.map((e) => e.hours_total ?? 0)))}
+              </td>
+              <td />
+            </tr>
+          </tfoot>
         </table>
       </div>
-      <p className="m-0 text-sm text-ink-muted">Cel i maksimum są na dni tego grafiku.</p>
-    </section>
+    </Section>
   )
 }
 

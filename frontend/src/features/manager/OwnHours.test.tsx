@@ -51,7 +51,7 @@ const version = {
 // "Piekarz" is on no shift of this schedule, only in the location's settings.
 const setup = {
   positions: [{ id: 'pos1', name: 'Sprzedawca', employees: 2 }, { id: 'pos2', name: 'Piekarz', employees: 1 }],
-  shift_types: [], staffing: [], exceptions: [], closures: [], arranged: [],
+  shift_types: [], staffing: [], exceptions: [], day_sets: [], closures: [], arranged: [], spare_staffing: [],
 }
 
 const fine = {
@@ -232,6 +232,14 @@ describe('Other hours of one shift', () => {
     fireEvent.click(await sheet.findByRole('button', { name: 'Zmień godziny' }))
     return sheet
   }
+
+  it('tells hours moved by "Ułóż z widełkami" from hours written by hand', async () => {
+    const moved = shift('s1', '2026-12-01', { end_time: '15:00', hours: 9, own_hours: true, moved_hours: true })
+    api({ data: { ...version, shifts: [moved] } })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: /^Anna Wróbel, 06:00/ }))
+    expect(await (await inside()).findByText('06:00–15:00, przesunięte widełkami')).toBeInTheDocument()
+  })
 
   it('saves them for this place only', async () => {
     const calls = api()

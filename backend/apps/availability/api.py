@@ -19,9 +19,9 @@ from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 from ninja.responses import Status
 
-from apps.assistant import giveaway, llm, marking, takeover
+from apps.assistant import giveaway, leave_asking, llm, marking, takeover
 from apps.assistant.context import MAX_CONVERSATION
-from apps.assistant.services import queue_request
+from apps.assistant.services import may_be_read, queue_request
 from apps.availability.models import (
     AvailabilityDay,
     AvailabilityPattern,
@@ -29,8 +29,11 @@ from apps.availability.models import (
     AvailabilitySubmission,
     TextRequest,
 )
+from apps.core import native
 from apps.core.names import by_surname
 from apps.core.schemas import ErrorOut
+from apps.leave import services as leave
+from apps.leave.schemas import MyLeaveOut, my_leave_out
 from apps.notifications.services import notify, tell_managers_of_request
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
 from apps.staffing.me import employee_context
@@ -109,6 +112,14 @@ class MyCalendarOut(Schema):
     submitted_by_manager: bool = False
     # My locations, the main one first: with more than one the screen says that availability is shared by all.
     location_names: list[str]
+    # Days of this range on which marking "nie mogę" brings the question "czy to urlop?" (nobody has asked me for
+    # availability for them yet).
+    leave_askable: list[date] = Field(default_factory=list)
+    # My leaves that are not over, also outside this range. Days of a waiting or approved one do not change until I
+    # withdraw it.
+    leaves: list[MyLeaveOut] = Field(default_factory=list)
+    # False when I manage my main location: my leave is approved at once.
+    leave_needs_approval: bool = True
 
 
 class CalendarIn(Schema):
@@ -238,6 +249,22 @@ class CalendarMarksOut(Schema):
     status: Literal["done", "closed", "expired"] | None
 
 
+class LeaveAskOut(Schema):
+    """A leave I asked the assistant for. Only "Poproś o urlop" asks: `PUT /me/calendar` with `mark` (when there
+    is anything in it), then `POST /me/leaves` with `days`, as "Kiedy mogę" does."""
+
+    # While `status` is None: the days the button asks for. Later: the days the message was about.
+    days: list[date]
+    # Of `days`, the ones my calendar does not show as "nie mogę" yet.
+    mark: list["DayIn"]
+    # False when I manage my main location: the leave is approved at once ("Zapisz urlop").
+    needs_approval: bool
+    # None = it can be asked for; done = a leave for these days was asked for since the message; closed = the days
+    # have passed, their schedule is arranged or the manager has asked for availability meanwhile; expired = the
+    # message is older than a day.
+    status: Literal["done", "closed", "expired"] | None
+
+
 class WindowOut(Schema):
     start: str  # "HH:MM"
     end: str  # "HH:MM"; "00:00" = midnight
@@ -309,6 +336,8 @@ class MyRequestOut(Schema):
     take_shifts: list[ShiftToTakeOut] = Field(default_factory=list)
     # Days this message asks to mark in my calendar.
     calendar_marks: CalendarMarksOut | None = None
+    # The leave this message asks for, to send with "Poproś o urlop".
+    leave_ask: LeaveAskOut | None = None
     # The assistant was not sure what the person meant and asks them this (nothing is saved until they answer).
     question: str | None = None
     # The question has no answer yet: "Twoje prośby" lists the message as not saved, so it is not lost quietly.
@@ -429,6 +458,11 @@ def _save_days(
         ctx.qs(EmployeeProfile).select_for_update().get(pk=profile.pk)
         if _published_dates(ctx, profile, min(states), max(states)).intersection(states):
             raise HttpError(409, ARRANGED)
+        if source in (AvailabilityDay.Source.PATTERN, AvailabilityDay.Source.COPY):
+            # A whole month filled in at once goes around the leave.
+            states = {day: value for day, value in states.items() if day not in leave.leave_days(profile)}
+        else:
+            leave.guard(profile, (day for day, (state, _) in states.items() if state != AvailabilityState.CANNOT))
     _write_days(ctx, profile, states, source)
 
 
@@ -564,11 +598,12 @@ def my_calendar(request, company_id: UUID, start: date, end: date):
     )
     submission = ctx.qs(AvailabilitySubmission).filter(employee=profile, period=period).first() if period else None
     days = ctx.qs(AvailabilityDay).filter(employee=profile, date__gte=start, date__lte=end).order_by("date")
+    locked = _locked_days(ctx, profile, start, end)
     return MyCalendarOut(
         start=start,
         end=end,
         days=[_day_out(d) for d in days],
-        locked=sorted(_locked_days(ctx, profile, start, end)),
+        locked=sorted(locked),
         unpublished=sorted(_unpublished_days(ctx, profile, max(start, timezone.localdate()), end)),
         period=_period_out(period) if period else None,
         submitted_at=submission.submitted_at if submission else None,
@@ -577,6 +612,9 @@ def my_calendar(request, company_id: UUID, start: date, end: date):
             profile.home_location.name,
             *profile.extra_locations.order_by("name").values_list("name", flat=True),
         ],
+        leave_askable=leave.askable_days(profile, start, end, locked),
+        leaves=[my_leave_out(row) for row in leave.shown_to_employee(profile)],
+        leave_needs_approval=not leave.needs_no_approval(profile),
     )
 
 
@@ -704,7 +742,8 @@ class _Calendar:
                     self.windows[day].append((_clock(start_2) or "00:00", _clock(end_2) or "00:00"))
             if one_shift:
                 self.one_shift.add(day)
-        self.locked = _locked_days(ctx, profile, start, end)
+        # A leave is withdrawn first, so nothing is offered for its days.
+        self.locked = _locked_days(ctx, profile, start, end) | leave.leave_days(profile)
 
     def offer(self, day: date, hours: list[tuple[str | None, str | None]] | None) -> tuple | None:
         """What to offer for a day the request says the person cannot work (`hours`; None = the whole day), as
@@ -735,10 +774,12 @@ def _request_out(
     later: int = 0,
     carried_to: date | None = None,
     screen: tuple[date, date] | None = None,
+    shows_leave: bool = True,
 ) -> MyRequestOut:
     """`later`: how many messages of the same chat came after this one (the assistant reads the last few).
     `carried_to`: the first day of the period (month) on screen when the request is a lasting one written earlier;
-    `screen`: the days of that period (month), where its lasting "nie mogę" can be marked in the calendar."""
+    `screen`: the days of that period (month), where its lasting "nie mogę" can be marked in the calendar.
+    `shows_leave`: the screen that asks has the card with "Poproś o urlop" (`_shows_leave`)."""
     carried = carried_to is not None
     ended = carried and text_request.ends_from is not None and text_request.ends_from <= carried_to
     if calendar is None or (carried and (screen is None or ended)):
@@ -750,12 +791,13 @@ def _request_out(
     interpreted = text_request.status == TextRequest.Status.INTERPRETED
     question = (text_request.question or None) if text_request.status == TextRequest.Status.ANSWERED else None
     waiting = bool(question) and not text_request.answers.all()
+    leave_ask = leave_asking.card_now(text_request)
     return MyRequestOut(
         id=text_request.id,
         text=text_request.text,
         status=text_request.status,
         summary=_with_pause(_summary(text_request), text_request),
-        reply=text_request.reply or None,
+        reply=" ".join(filter(None, [text_request.reply, leave_asking.ready_now(leave_ask, shows_leave)])) or None,
         cannot_marks=unmarked,
         unmarked_days=sorted(d for mark in unmarked if not mark.windows for d in mark.days),
         parts=_parts(text_request),
@@ -765,6 +807,7 @@ def _request_out(
         give_away=[ShiftToGiveOut(**item) for item in giveaway.proposals_now(text_request)],
         take_shifts=[ShiftToTakeOut(**card) for card in takeover.cards_now(text_request)],
         calendar_marks=CalendarMarksOut(**card) if (card := marking.card_now(text_request)) else None,
+        leave_ask=LeaveAskOut(**leave_ask) if leave_ask else None,
         question=question,
         waiting=waiting,
         can_answer=waiting and later < MAX_CONVERSATION,
@@ -777,6 +820,12 @@ def _request_out(
         ended=ended,
         closed=bool(_closed(text_request)),
     )
+
+
+def _shows_leave(request) -> bool:
+    """Whether the screen that asks has the card with "Poproś o urlop" (the website has; a phone app says so in
+    `X-Grafikomat-Shows`): the words under the answer name the button only for a screen that shows it."""
+    return native.app_shows(request, "leave")
 
 
 def _exchange(row: TextRequest) -> list["AskedOut"]:
@@ -1025,8 +1074,11 @@ def my_requests(request, company_id: UUID, period_id: UUID | None = None, month:
         chat = (r.period_id, r.month) if r.pk in carried else None  # the rest is one chat, `context.chat_q`
         later.append(seen.get(chat, 0))
         seen[chat] = seen.get(chat, 0) + 1
+    shows = _shows_leave(request)
     return [
-        _request_out(r, calendar, n, carried_to=first_day if r.pk in carried else None, screen=screen)
+        _request_out(
+            r, calendar, n, carried_to=first_day if r.pk in carried else None, screen=screen, shows_leave=shows
+        )
         for r, n in zip(requests, reversed(later), strict=True)
     ]
 
@@ -1058,26 +1110,33 @@ def _require_request_open(text_request: TextRequest) -> None:
         raise HttpError(409, why)
 
 
-@router.post("/me/requests", response={201: MyRequestOut, 400: ErrorOut, 402: ErrorOut, 404: ErrorOut, 409: ErrorOut})
-def create_my_request(request, payload: RequestIn):
-    """ "Coś jeszcze?": a request in words for things the calendar cannot say. Only managers read it."""
-    ctx, profile = employee_context(request, payload.company_id)
+def send_request(
+    ctx: TenantContext,
+    profile: EmployeeProfile,
+    text: str,
+    period_id: UUID | None = None,
+    month: date | None = None,
+    client_message_id: UUID | None = None,
+) -> TextRequest:
+    """The person's request in words, for a period that collects availability or for a month, with the limits of
+    the employee's chat; the assistant reads it in the worker. Also how a manager who works on shifts sends their own
+    request from the manager's chat (docs/plan.md 100)."""
     with transaction.atomic():
         ctx.qs(EmployeeProfile).select_for_update().get(pk=profile.pk)
-        if payload.client_message_id is not None:
-            existing = ctx.qs(TextRequest).filter(employee=profile, client_message_id=payload.client_message_id).first()
+        if client_message_id is not None:
+            existing = ctx.qs(TextRequest).filter(employee=profile, client_message_id=client_message_id).first()
             if existing is not None:
-                return Status(201, _request_out(existing))
-        if payload.period_id is not None:
-            period, month = _editable_period(ctx, profile, payload.period_id), None
+                return existing
+        if period_id is not None:
+            period, month = _editable_period(ctx, profile, period_id), None
             scope = {"period": period}
         else:
             ctx.require_writable()
-            if payload.month is None:
+            if month is None:
                 raise HttpError(400, "Wybierz miesiąc.")
-            period, month = None, _request_month(payload.month)
+            period, month = None, _request_month(month)
             scope = {"period": None, "month": month}
-        text = payload.text.strip()
+        text = text.strip()
         if not text:
             raise HttpError(400, "Napisz, o co chodzi.")
         if llm.is_enabled():
@@ -1097,10 +1156,18 @@ def create_my_request(request, payload: RequestIn):
             period=period,
             month=month,
             text=text,
-            client_message_id=payload.client_message_id,
+            client_message_id=client_message_id,
         )
         queue_request(text_request)  # the assistant reads it in the worker; without a key the manager does
-    return Status(201, _request_out(text_request))
+    return text_request
+
+
+@router.post("/me/requests", response={201: MyRequestOut, 400: ErrorOut, 402: ErrorOut, 404: ErrorOut, 409: ErrorOut})
+def create_my_request(request, payload: RequestIn):
+    """ "Coś jeszcze?": a request in words for things the calendar cannot say. Only managers read it."""
+    ctx, profile = employee_context(request, payload.company_id)
+    sent = send_request(ctx, profile, payload.text, payload.period_id, payload.month, payload.client_message_id)
+    return Status(201, _request_out(sent, shows_leave=_shows_leave(request)))
 
 
 @router.patch(
@@ -1177,7 +1244,7 @@ def update_my_request(request, request_id: UUID, payload: RequestChangeIn):
                 raise HttpError(409, _cannot_last(text_request))
             text_request.set_lasting(payload.lasting)
             text_request.save(update_fields=["lasting", "ends_from", "ended_by", "interpretation", "updated_at"])
-    return _request_out(text_request)
+    return _request_out(text_request, shows_leave=_shows_leave(request))
 
 
 @router.post(
@@ -1222,7 +1289,7 @@ def end_my_request(request, request_id: UUID, payload: RequestEndIn):
                 raise HttpError(409, "Tę prośbę zakończył kierownik. Napisz nową, jeśli nadal jest aktualna.")
             text_request.ends_from, text_request.ended_by = None, None
         text_request.save(update_fields=["ends_from", "ended_by", "updated_at"])
-    return _request_out(text_request, carried_to=first_day)
+    return _request_out(text_request, carried_to=first_day, shows_leave=_shows_leave(request))
 
 
 @router.delete("/me/requests/{request_id}", response={204: None, 402: ErrorOut, 404: ErrorOut, 409: ErrorOut})
@@ -1282,6 +1349,8 @@ class PersonAvailabilityOut(GridEmployeeOut):
 
     # Days the manager cannot change: past ones, and ones arranged by the manager of another location.
     locked: list[date]
+    # Of `locked`: days of a leave this manager does not decide about (docs/plan.md 86).
+    leave: list[date] = Field(default_factory=list)
     # Days with a schedule already arranged in this manager's locations: changing them does not change that schedule.
     arranged: list[date]
 
@@ -1473,7 +1542,10 @@ def _person_out(
     start, end = start or period.start, end or period.end
     [row] = _grid_rows(ctx, period, [profile], start, end)
     closed, arranged = closed_and_arranged(ctx, profile, start, end)
-    return PersonAvailabilityOut(**row.dict(), locked=sorted(closed), arranged=sorted(arranged))
+    on_leave = {day for day in leave.days_not_mine(ctx, profile) if start <= day <= end} - closed
+    return PersonAvailabilityOut(
+        **row.dict(), locked=sorted(closed | on_leave), leave=sorted(on_leave), arranged=sorted(arranged)
+    )
 
 
 @router.get(
@@ -1535,7 +1607,12 @@ def change_person_days(
             closed = closed_and_arranged(ctx, profile, min(changed), max(changed))[0] & set(changed)
             if closed:
                 raise HttpError(409, PAST if min(closed) < today else ARRANGED_ELSEWHERE)
+            if leave.days_not_mine(ctx, profile) & set(changed):  # always "nie mogę", so a change opens them
+                raise HttpError(409, leave.NOT_YOURS)
             _write_days(ctx, profile, changed, AvailabilityDay.Source.MANAGER)
+            leave.release(
+                profile, {day for day, (state, _) in changed.items() if state != AvailabilityState.CANNOT}, ctx.user
+            )
         completed = period is not None and _set_complete(ctx, period, profile, complete)
         if (changed or completed) and profile.membership.user_id != ctx.user.pk:
             about = {"start": period.start.isoformat(), "end": period.end.isoformat()} if period is not None else {}
@@ -1617,6 +1694,12 @@ def _manager_request_out(row: TextRequest, period: SchedulePeriod | None = None)
         ended=carried and row.ends_from is not None and row.ends_from <= period.start,
         ended_by=row.ended_by_whom,
     )
+
+
+NOT_READ_ANY_MORE = (
+    "Ta osoba jest wyłączona z grafiku albo nie pracuje już w tym lokalu, więc asystent nie czyta jej wiadomości. "
+    "Przeczytaj tę prośbę samodzielnie."
+)
 
 
 def _can_reread(row: TextRequest) -> bool:
@@ -1722,6 +1805,8 @@ def reread_request(request, request_id: UUID):
         row = ctx.qs(TextRequest).select_for_update().get(pk=row.pk)
         if not _can_reread(row):
             raise HttpError(409, "Tej prośby nie da się teraz dać asystentowi. Odśwież stronę.")
+        if not may_be_read(row):
+            raise HttpError(409, NOT_READ_ANY_MORE)
         was_off = row.unread_reason == TextRequest.UnreadReason.OFF
         row.status = TextRequest.Status.NEW
         row.interpretation = None

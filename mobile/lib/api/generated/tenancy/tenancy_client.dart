@@ -8,6 +8,7 @@ import 'models/company_in.dart' as models show CompanyIn;
 import 'models/company_out.dart' as models show CompanyOut;
 import 'models/data_agreement_in.dart' as models show DataAgreementIn;
 import 'models/data_agreement_out.dart' as models show DataAgreementOut;
+import 'models/deleted_out.dart' as models show DeletedOut;
 import 'models/group_in.dart' as models show GroupIn;
 import 'models/group_out.dart' as models show GroupOut;
 import 'models/invitation_in.dart' as models show InvitationIn;
@@ -16,10 +17,12 @@ import 'models/invited_people_out.dart' as models show InvitedPeopleOut;
 import 'models/location_in.dart' as models show LocationIn;
 import 'models/location_out.dart' as models show LocationOut;
 import 'models/location_update_in.dart' as models show LocationUpdateIn;
+import 'models/manager_out.dart' as models show ManagerOut;
 import 'models/manager_overview_out.dart' as models show ManagerOverviewOut;
 import 'models/my_invitation_out.dart' as models show MyInvitationOut;
 import 'models/people_in.dart' as models show PeopleIn;
 import 'models/people_list_out.dart' as models show PeopleListOut;
+import 'models/promote_in.dart' as models show PromoteIn;
 
 class TenancyClient {
   TenancyClient(this._transport);
@@ -415,6 +418,9 @@ class TenancyClient {
   }
 
   /// Cancel Invitation
+  ///
+  /// Take back an unanswered invitation: an employee's any manager of the location, a manager's only the owner, an
+  /// owner's only the Grafikomat team, like sending them.
   Future<models.InvitationOut> cancelInvitation({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -444,6 +450,124 @@ class TenancyClient {
       cancelToken: cancelToken,
     );
     return models.InvitationOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Location Managers
+  ///
+  /// Who runs the location besides the owner, by surname (owner only).
+  Future<List<models.ManagerOut>> locationManagers({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String locationId,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(locationId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/locations/" + Uri.encodeComponent(locationId) + "/managers",
+      options: _options,
+      cancelToken: cancelToken,
+    );
+    return (response.data as List<Object?>)
+        .map((item) => models.ManagerOut.fromJson(item as Map<String, Object?>))
+        .toList();
+  }
+
+  /// Make Manager
+  ///
+  /// An employee of the location also runs it from now on, without another invitation (owner only).
+  Future<models.ManagerOut> makeManager({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String locationId,
+    required models.PromoteIn body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(locationId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 201),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/locations/" + Uri.encodeComponent(locationId) + "/managers",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.ManagerOut.fromJson(response.data as Map<String, Object?>);
+  }
+
+  /// Remove Manager
+  ///
+  /// The person stops running the location (owner only); with `leave` they stop working shifts there too. Whoever
+  /// has nothing left in the company loses access to it.
+  Future<models.DeletedOut> removeManager({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String locationId,
+    required String managerId,
+    bool? leave,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(locationId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(managerId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "DELETE",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/locations/" + Uri.encodeComponent(locationId) + "/managers/" + Uri.encodeComponent(managerId),
+      options: _options,
+      queryParameters: <String, Object?>{if (leave != null) "leave": leave},
+      cancelToken: cancelToken,
+    );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Manager Overview
@@ -585,8 +709,9 @@ class TenancyClient {
   /// Delete Location
   ///
   /// Delete a location added by mistake (owner only): one without employees and without any schedule period.
-  /// A location that has worked is archived instead, so its schedules and hours stay.
-  Future<void> deleteLocation({
+  /// A location that has worked is archived instead, so its schedules and hours stay. For a day it can be restored
+  /// (docs/plan.md, section 96).
+  Future<models.DeletedOut> deleteLocation({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -607,13 +732,14 @@ class TenancyClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/locations/" + Uri.encodeComponent(locationId),
       options: _options,
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Update Location
@@ -661,8 +787,9 @@ class TenancyClient {
   /// Delete Group
   ///
   /// Delete a location group (owner only). Its locations stay, without a group, and keep working as before:
-  /// each one gets the group's rules and weights it was using as its own.
-  Future<void> deleteGroup({
+  /// each one gets the group's rules and weights it was using as its own. For a day it can be restored
+  /// (docs/plan.md, section 96).
+  Future<models.DeletedOut> deleteGroup({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -683,12 +810,13 @@ class TenancyClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/groups/" + Uri.encodeComponent(groupId),
       options: _options,
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 }

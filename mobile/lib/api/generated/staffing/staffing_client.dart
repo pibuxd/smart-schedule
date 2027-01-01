@@ -4,6 +4,7 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import '../tenancy/models/deleted_out.dart' as models show DeletedOut;
 import 'models/closure_in.dart' as models show ClosureIn;
 import 'models/closure_out.dart' as models show ClosureOut;
 import 'models/day_staffing_in.dart' as models show DayStaffingIn;
@@ -11,6 +12,7 @@ import 'models/employee_in.dart' as models show EmployeeIn;
 import 'models/employee_out.dart' as models show EmployeeOut;
 import 'models/job_hours_out.dart' as models show JobHoursOut;
 import 'models/location_setup_out.dart' as models show LocationSetupOut;
+import 'models/needed_hours_out.dart' as models show NeededHoursOut;
 import 'models/position_in.dart' as models show PositionIn;
 import 'models/position_out.dart' as models show PositionOut;
 import 'models/shift_type_in.dart' as models show ShiftTypeIn;
@@ -21,6 +23,43 @@ class StaffingClient {
   StaffingClient(this._transport);
 
   final Dio _transport;
+
+  /// Needed Hours
+  ///
+  /// Hours of work the location's staffing asks for on these days, also before there is a schedule.
+  Future<models.NeededHoursOut> neededHours({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String locationId,
+    required String dateFrom,
+    required String dateTo,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(locationId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "GET",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      headers: {...?options?.headers, 'Accept': "application/json"},
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/locations/" + Uri.encodeComponent(locationId) + "/needed-hours",
+      options: _options,
+      queryParameters: <String, Object?>{"date_from": dateFrom, "date_to": dateTo},
+      cancelToken: cancelToken,
+    );
+    return models.NeededHoursOut.fromJson(response.data as Map<String, Object?>);
+  }
 
   /// Location Setup
   ///
@@ -98,8 +137,9 @@ class StaffingClient {
   /// Delete Position
   ///
   /// Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden
-  /// (old schedules still show its name), so the manager can always get rid of it.
-  Future<void> deletePosition({
+  /// (old schedules still show its name), so the manager can always get rid of it. For a day it can be restored
+  /// (docs/plan.md, section 96).
+  Future<models.DeletedOut> deletePosition({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -120,13 +160,14 @@ class StaffingClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/positions/" + Uri.encodeComponent(positionId),
       options: _options,
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Update Position
@@ -209,8 +250,9 @@ class StaffingClient {
 
   /// Delete Shift Type
   ///
-  /// Removes its staffing too. Saved schedules keep their shifts (with the hours copied).
-  Future<void> deleteShiftType({
+  /// Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be
+  /// restored (docs/plan.md, section 96).
+  Future<models.DeletedOut> deleteShiftType({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -231,13 +273,14 @@ class StaffingClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/shift-types/" + Uri.encodeComponent(shiftTypeId),
       options: _options,
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Update Shift Type
@@ -283,8 +326,8 @@ class StaffingClient {
 
   /// Save Staffing
   ///
-  /// The whole weekly table at once: how many people of each position every shift needs on each weekday.
-  /// Cells with 0 (or left out) mean nobody.
+  /// The whole weekly table at once: how many people of each position every shift needs on each weekday, and the spare
+  /// sets of shifts. Cells with 0 (or left out) mean nobody.
   Future<models.LocationSetupOut> saveStaffing({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -411,7 +454,7 @@ class StaffingClient {
   }
 
   /// Delete Closure
-  Future<void> deleteClosure({
+  Future<models.DeletedOut> deleteClosure({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -432,13 +475,14 @@ class StaffingClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/closures/" + Uri.encodeComponent(closureId),
       options: _options,
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Job Hours By Month
@@ -545,10 +589,11 @@ class StaffingClient {
   /// Remove Employee
   ///
   /// Remove the person from a location (`location_id`, by default their main one). From their only location
-  /// it is for good: shifts in saved schedules and their hours stay; a plain employee loses access to the company
-  /// and can come back only through a new invitation. From one of several locations only that location goes; the
-  /// person keeps working in the others (docs/plan.md, section 27).
-  Future<void> removeEmployee({
+  /// it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
+  /// access to the company and can come back only through a new invitation. From one of several locations only that
+  /// location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
+  /// removed only by the owner (section 84). For a day the removal can be undone (section 96).
+  Future<models.DeletedOut> removeEmployee({
     Map<String, Object?> extra = const {
       "openapi.security": [
         {"SessionAuth": []},
@@ -570,14 +615,15 @@ class StaffingClient {
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
       headers: {...?options?.headers, 'Accept': "application/json"},
-      validateStatus: (status) => status != null && (status == 204),
+      validateStatus: (status) => status != null && (status == 200),
     );
-    await _transport.request<dynamic>(
+    final response = await _transport.request<dynamic>(
       "/api/employees/" + Uri.encodeComponent(employeeId),
       options: _options,
       queryParameters: <String, Object?>{if (locationId != null) "location_id": locationId},
       cancelToken: cancelToken,
     );
+    return models.DeletedOut.fromJson(response.data as Map<String, Object?>);
   }
 
   /// Update Employee

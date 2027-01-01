@@ -4,11 +4,13 @@
  * Grafikomat API
  * OpenAPI spec version: 0.1.0
  */
-import type { WorkedOut } from './workedOut';
+import type { ChangedFromOut } from './changedFromOut';
 
 export interface ShiftHoursOut {
   assignment_id: string;
+  start_time: string;
+  end_time: string;
+  changed_from: ChangedFromOut | null;
   planned_start_time: string;
   planned_end_time: string;
-  worked: WorkedOut | null;
 }

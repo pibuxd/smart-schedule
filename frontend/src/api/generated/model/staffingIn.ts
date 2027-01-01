@@ -4,9 +4,11 @@
  * Grafikomat API
  * OpenAPI spec version: 0.1.0
  */
+import type { SpareStaffingCellIn } from './spareStaffingCellIn';
 import type { StaffingCellIn } from './staffingCellIn';
 
 export interface StaffingIn {
   /** @maxItems 2000 */
   cells: StaffingCellIn[];
+  spare?: SpareStaffingCellIn[] | null;
 }

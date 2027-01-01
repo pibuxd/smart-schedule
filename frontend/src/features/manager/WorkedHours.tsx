@@ -1,19 +1,21 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronLeft, ChevronRight, X } from 'lucide-react'
-import { useState } from 'react'
+import { Check, ChevronLeft, ChevronRight, ShieldAlert, X } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
 
 import { useHandoverShifts } from '../../api/generated/marketplace/marketplace'
 import type {
+  ChangedFromOut,
+  CheckHoursOut,
   HoursChangeOut,
   ManagerHoursChangesOut,
   ManagerOverviewOut,
   ManagerShiftOut,
   WaitingHoursOut,
-  WorkedOut,
 } from '../../api/generated/model'
 import { useManagerOverview } from '../../api/generated/tenancy/tenancy'
 import {
   useApproveHoursChange,
+  useCheckPublishedHours,
   useManagerHoursChanges,
   useRejectHoursChange,
   useSetShiftHours,
@@ -27,7 +29,7 @@ import { ErrorState, GoneRefusal, InlineError, Loading } from '../../components/
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { monthName, shiftMonth, shortTime, toIsoDate } from '../../lib/dates'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
-import { differenceSentence, differenceText, isTime, minutesBetween } from '../schedule/hours'
+import { differenceSentence, differenceText, isTime, minutesBetween, planSentence } from '../schedule/hours'
 import { useManager } from './ManagerContext'
 import { HOURS_REFRESH_MS } from './waiting-hours'
 import { shortDay } from './words'
@@ -85,8 +87,8 @@ export function HoursReports() {
               <li key={change.id} className="grid gap-0.5 rounded-md border border-line bg-surface p-3 text-sm">
                 <span>
                   <b>{change.employee_name}</b>, {shortDay(change.date)}: {range(change.start_time, change.end_time)}{' '}
-                  zamiast {range(change.planned_start_time, change.planned_end_time)} (
-                  {differenceText(change.difference_minutes)})
+                  zamiast {range(change.planned_start_time, change.planned_end_time)}
+                  {!change.in_advance && ` (${differenceText(change.difference_minutes)})`}
                 </span>
                 <span className={change.status === 'approved' ? 'text-prefer' : 'text-ink-muted'}>
                   {decisionWords(change)}
@@ -119,10 +121,24 @@ function PendingReport({
   decision: RowOptions
 }) {
   const approve = useApproveHoursChange({ mutation: decision })
+  // On the hook, so that the approval also goes out when the card is gone meanwhile.
+  const check = useCheckPublishedHours({
+    mutation: { onSuccess: (answer) => (answer.data as CheckHoursOut).problems.length === 0 && save(false) },
+  })
   const reject = useRejectHoursChange({ mutation: decision })
   const queryClient = useQueryClient()
   const done = { onSuccess: () => void queryClient.invalidateQueries() }
-  const busy = readOnly || approve.isPending || reject.isPending
+  const busy = readOnly || check.isPending || approve.isPending || reject.isPending
+  const problems = check.isSuccess ? (check.data.data as CheckHoursOut).problems : []
+  const save = (force: boolean) => approve.mutate({ changeId: change.id, data: { force } }, done)
+  // The hours go straight into the schedule, so what they break is said first.
+  const ask = () =>
+    change.assignment_id
+      ? check.mutate({
+          assignmentId: change.assignment_id,
+          data: { start_time: change.start_time, end_time: change.end_time },
+        })
+      : save(false)
   return (
     <li className="grid gap-2 rounded-md border-2 border-ink bg-surface p-3">
       <div className="grid gap-0.5">
@@ -138,78 +154,128 @@ function PendingReport({
         <b>{differenceText(change.difference_minutes)}</b>
       </p>
       {change.reason && <p className="m-0 text-sm">Powód: {change.reason}</p>}
+      {problems.length > 0 && (
+        <BrokenRules title="Zatwierdzić mimo to?" problems={problems}>
+          <Button size="normal" disabled={busy} onClick={() => save(true)}>
+            <ShieldAlert aria-hidden="true" size={20} />
+            Zatwierdź mimo to
+          </Button>
+          <Button variant="secondary" size="normal" disabled={busy} onClick={() => check.reset()}>
+            Anuluj
+          </Button>
+        </BrokenRules>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button size="normal" disabled={busy} onClick={() => approve.mutate({ changeId: change.id }, done)}>
-          <Check aria-hidden="true" size={18} />
-          Zatwierdź<span className="sr-only">: {change.employee_name}</span>
-        </Button>
+        {problems.length === 0 && (
+          <Button size="normal" disabled={busy} onClick={ask}>
+            <Check aria-hidden="true" size={18} />
+            Zatwierdź<span className="sr-only">: {change.employee_name}</span>
+          </Button>
+        )}
         <Button variant="secondary" size="normal" disabled={busy} onClick={() => reject.mutate({ changeId: change.id }, done)}>
           <X aria-hidden="true" size={18} />
           Odrzuć<span className="sr-only">: {change.employee_name}</span>
         </Button>
       </div>
-      {(approve.isError || reject.isError) && (
-        <InlineError>{errorMessage(approve.error ?? reject.error, NETWORK_PROBLEM)}</InlineError>
+      {(check.isError || approve.isError || reject.isError) && (
+        <InlineError>{errorMessage(check.error ?? approve.error ?? reject.error, NETWORK_PROBLEM)}</InlineError>
       )}
     </li>
   )
 }
 
+/** What hours break, and the manager's last word (as "Zapisać mimo to?" in "Grafik"). */
+function BrokenRules({ title, problems, children }: { title: string; problems: string[]; children: ReactNode }) {
+  const titleId = useId()
+  return (
+    <div role="alertdialog" aria-labelledby={titleId} className="grid gap-2 rounded-md border-2 border-ink bg-surface p-3">
+      <span id={titleId} className="font-semibold">
+        {title}
+      </span>
+      {problems.map((problem) => (
+        <InlineError key={problem}>{problem}</InlineError>
+      ))}
+      <div className="flex flex-wrap gap-2">{children}</div>
+    </div>
+  )
+}
+
 // ----------------------------------------------------------------------------------------------- the manager's own change
 
-/** One person on one published shift: what the schedule says, what counts, a waiting report. */
+/** One person on one published shift: its hours, what they were before a change, a waiting report. */
 export type HoursTarget = {
   assignmentId: string
   // The person shown: saving fails (409) when the shift went to someone else meanwhile.
   employeeId: string
   name: string
   date: string
-  plannedStart: string
-  plannedEnd: string
-  worked?: WorkedOut | null
+  start: string
+  end: string
+  // Before it starts, other hours are a new plan; afterwards the difference counts as overtime or a shorter shift.
+  started: boolean
+  changedFrom?: ChangedFromOut | null
   report?: WaitingHoursOut | null
 }
 
 /**
- * "Zmień godziny": the hours a person really works (worked) on a published shift, saved at once (also after the
- * fact). The schedule's own hours bring the plan back. A waiting report of the shift is answered by this.
+ * "Zmień godziny": other hours of a published shift, saved in the schedule at once (also after the fact). What they
+ * break is asked about first. A waiting report of the shift is answered by this.
  */
 export function WorkedHoursForm({ target, onDone }: { target: HoursTarget; onDone: () => void }) {
   const { readOnly } = useManager()
-  const counted = target.worked ?? { start_time: target.plannedStart, end_time: target.plannedEnd }
-  const [start, setStart] = useState(counted.start_time)
-  const [end, setEnd] = useState(counted.end_time)
+  const before = target.changedFrom
+  const [start, setStart] = useState(target.start)
+  const [end, setEnd] = useState(target.end)
   const [reason, setReason] = useState('')
-  const save = useSetShiftHours()
+  const [obstacles, setObstacles] = useState<{ start: string; end: string; problems: string[] } | null>(null)
   const queryClient = useQueryClient()
+  const save = useSetShiftHours({ mutation: { onSuccess: () => void queryClient.invalidateQueries() } })
+  // On the hook, so that hours that break nothing are also saved when the sheet was closed meanwhile.
+  const check = useCheckPublishedHours({
+    mutation: {
+      onSuccess: (answer, { data }) => {
+        const { problems } = answer.data as CheckHoursOut
+        if (problems.length === 0) submit(data.start_time, data.end_time, false)
+        else setObstacles({ start: data.start_time, end: data.end_time, problems })
+      },
+    },
+  })
   const valid = isTime(start) && isTime(end)
-  const difference = valid ? minutesBetween(start, end) - minutesBetween(target.plannedStart, target.plannedEnd) : 0
-  const same = valid && start === counted.start_time && end === counted.end_time && !target.report
-  const submit = (from: string, to: string) =>
+  const planned = target.started && before ? minutesBetween(before.start_time, before.end_time) : minutesBetween(target.start, target.end)
+  const difference = valid ? minutesBetween(start, end) - planned : 0
+  const same = valid && start === target.start && end === target.end && !target.report
+  const busy = check.isPending || save.isPending
+  const edit = (set: (value: string) => void) => (value: string) => {
+    set(value)
+    setObstacles(null)
+    check.reset()
+    save.reset()
+  }
+  const submit = (from: string, to: string, force: boolean) =>
     save.mutate(
       {
         assignmentId: target.assignmentId,
-        data: { employee_id: target.employeeId, start_time: from, end_time: to, reason: reason.trim() },
+        data: { employee_id: target.employeeId, start_time: from, end_time: to, reason: reason.trim(), force },
       },
-      {
-        onSuccess: () => {
-          void queryClient.invalidateQueries()
-          onDone()
-        },
-      },
+      { onSuccess: onDone, onError: () => setObstacles(null) },
     )
+  const ask = (from: string, to: string) => {
+    save.reset()
+    check.mutate({ assignmentId: target.assignmentId, data: { start_time: from, end_time: to } })
+  }
+  const error = check.error ?? save.error
 
   return (
     <form
       className="grid gap-4"
       onSubmit={(event) => {
         event.preventDefault()
-        if (valid && !same) submit(start, end)
+        if (valid && !same && !busy) ask(start, end)
       }}
     >
       <p className="m-0">
-        W grafiku {range(target.plannedStart, target.plannedEnd)}.
-        {target.worked && ` Liczą się ${range(target.worked.start_time, target.worked.end_time)}.`}
+        Teraz w grafiku {range(target.start, target.end)}.
+        {before && ` Wcześniej było ${range(before.start_time, before.end_time)}.`}
       </p>
       {target.report && (
         <p className="m-0 rounded-md bg-paper p-3">
@@ -219,8 +285,8 @@ export function WorkedHoursForm({ target, onDone }: { target: HoursTarget; onDon
         </p>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <TextField label="Od" type="time" required value={start} onChange={(event) => setStart(event.target.value)} />
-        <TextField label="Do" type="time" required value={end} onChange={(event) => setEnd(event.target.value)} />
+        <TextField label="Od" type="time" required value={start} readOnly={busy} onChange={(event) => edit(setStart)(event.target.value)} />
+        <TextField label="Do" type="time" required value={end} readOnly={busy} onChange={(event) => edit(setEnd)(event.target.value)} />
       </div>
       <TextField
         label="Powód (nie musisz pisać)"
@@ -232,26 +298,42 @@ export function WorkedHoursForm({ target, onDone }: { target: HoursTarget; onDon
         {!valid
           ? 'Wpisz godziny od i do.'
           : same
-            ? 'To te same godziny, które liczą się teraz.'
-            : differenceSentence(difference)}
+            ? 'To te same godziny, które są w grafiku.'
+            : target.started
+              ? differenceSentence(difference)
+              : planSentence(difference)}
       </p>
-      {save.isError && <InlineError>{errorMessage(save.error, NETWORK_PROBLEM)}</InlineError>}
-      <div className="flex flex-wrap gap-2">
-        <Button type="submit" size="normal" disabled={readOnly || save.isPending || !valid || same}>
-          {save.isPending ? 'Zapisuję…' : 'Zapisz godziny'}
-        </Button>
-        {target.worked && (
-          <Button
-            variant="secondary"
-            size="normal"
-            disabled={readOnly || save.isPending}
-            onClick={() => submit(target.plannedStart, target.plannedEnd)}
-          >
-            Przywróć godziny z grafiku
+      {error && <InlineError>{errorMessage(error, NETWORK_PROBLEM)}</InlineError>}
+      {obstacles ? (
+        <BrokenRules title="Zapisać mimo to?" problems={obstacles.problems}>
+          <Button size="normal" disabled={readOnly || busy} onClick={() => submit(obstacles.start, obstacles.end, true)}>
+            <ShieldAlert aria-hidden="true" size={20} />
+            Zapisz mimo to
           </Button>
-        )}
-      </div>
-      <p className="m-0 text-sm text-ink-muted">Zapisane godziny liczą się od razu. {target.name} dostanie powiadomienie.</p>
+          <Button variant="secondary" size="normal" disabled={busy} onClick={() => setObstacles(null)}>
+            Anuluj
+          </Button>
+        </BrokenRules>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <Button type="submit" size="normal" disabled={readOnly || busy || !valid || same}>
+            {busy ? 'Zapisuję…' : 'Zapisz godziny'}
+          </Button>
+          {before && (
+            <Button
+              variant="secondary"
+              size="normal"
+              disabled={readOnly || busy}
+              onClick={() => ask(before.start_time, before.end_time)}
+            >
+              Przywróć {range(before.start_time, before.end_time)}
+            </Button>
+          )}
+        </div>
+      )}
+      <p className="m-0 text-sm text-ink-muted">
+        Godziny zmienią się od razu w opublikowanym grafiku. {target.name} dostanie powiadomienie.
+      </p>
     </form>
   )
 }
@@ -275,9 +357,10 @@ function managerShiftTarget(row: ManagerShiftOut): HoursTarget {
     employeeId: row.employee_id!,
     name: row.employee_name,
     date: row.shift.date,
-    plannedStart: row.shift.start_time,
-    plannedEnd: row.shift.end_time,
-    worked: row.worked,
+    start: row.shift.start_time,
+    end: row.shift.end_time,
+    started: row.started,
+    changedFrom: row.changed_from,
     report: row.hours_report,
   }
 }
@@ -293,7 +376,7 @@ export function ChangeHours() {
     <Section
       collapsible
       title="Zmień godziny sam"
-      description="Ktoś został dłużej albo wyszedł wcześniej i nic nie zgłosił? Wpisz prawdziwe godziny pracy. Także po fakcie."
+      description="Zmieniasz godziny w opublikowanym grafiku, od razu i także po fakcie. Widzi je cały zespół i z nich liczą się godziny i wypłata."
     >
       {overview.isPending ? (
         <Loading>Wczytuję lokale…</Loading>
@@ -371,10 +454,9 @@ function MonthShifts({ locationId, month, today }: { locationId: string; month: 
               <div className="grid gap-0.5">
                 <b>{s.employee_name}</b>
                 <span className="text-sm text-ink-muted">
-                  {s.worked
-                    ? `${range(s.worked.start_time, s.worked.end_time)} (w grafiku ${range(s.shift.start_time, s.shift.end_time)})`
-                    : range(s.shift.start_time, s.shift.end_time)}
-                  , {s.shift.position_name}
+                  {range(s.shift.start_time, s.shift.end_time)}
+                  {s.changed_from && ` (wcześniej ${range(s.changed_from.start_time, s.changed_from.end_time)})`},{' '}
+                  {s.shift.position_name}
                 </span>
                 {s.hours_report && (
                   <span className="text-sm font-semibold text-prefer-not">

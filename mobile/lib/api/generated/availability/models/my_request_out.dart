@@ -4,6 +4,7 @@ import 'asked_out.dart';
 import 'calendar_marks_out.dart';
 import 'cannot_mark_out.dart';
 import 'hours_proposal_out.dart';
+import 'leave_ask_out.dart';
 import 'my_request_out_ended_by.dart';
 import 'my_request_out_status.dart';
 import 'request_part_out.dart';
@@ -26,6 +27,7 @@ class MyRequestOut {
     this.giveAway,
     this.takeShifts,
     this.calendarMarks,
+    this.leaveAsk,
     this.question,
     this.waiting = false,
     this.canAnswer = false,
@@ -88,6 +90,11 @@ class MyRequestOut {
                 ? null
                 : CalendarMarksOut.fromJson(json["calendar_marks"] as Map<String, Object?>)
           : null,
+      leaveAsk: json.containsKey("leave_ask")
+          ? json["leave_ask"] == null
+                ? null
+                : LeaveAskOut.fromJson(json["leave_ask"] as Map<String, Object?>)
+          : null,
       question: json.containsKey("question") ? json["question"] as String? : null,
       waiting: json.containsKey("waiting") ? json["waiting"] as bool : false,
       canAnswer: json.containsKey("can_answer") ? json["can_answer"] as bool : false,
@@ -138,6 +145,8 @@ class MyRequestOut {
 
   final CalendarMarksOut? calendarMarks;
 
+  final LeaveAskOut? leaveAsk;
+
   final String? question;
 
   final bool waiting;
@@ -175,6 +184,7 @@ class MyRequestOut {
     "give_away",
     "take_shifts",
     "calendar_marks",
+    "leave_ask",
     "question",
     "waiting",
     "can_answer",
@@ -207,6 +217,7 @@ class MyRequestOut {
     if (this.giveAway != null) "give_away": this.giveAway?.map((item) => item.toJson()).toList(),
     if (this.takeShifts != null) "take_shifts": this.takeShifts?.map((item) => item.toJson()).toList(),
     if (this.calendarMarks != null) "calendar_marks": this.calendarMarks?.toJson(),
+    if (this.leaveAsk != null) "leave_ask": this.leaveAsk?.toJson(),
     if (this.question != null) "question": this.question,
     "waiting": this.waiting,
     "can_answer": this.canAnswer,

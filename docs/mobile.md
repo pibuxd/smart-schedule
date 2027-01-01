@@ -34,6 +34,9 @@ dart run swagger_parser                         # po zmianie API: klient z ../fr
   z komputerem w tej samej sieci przez `http://`.
 - Żądania aplikacji mają nagłówek `X-Grafikomat-Client` i klucz sesji w `X-Grafikomat-Session`
   (`apps/core/native.py`). Telefon nie wysyła originu, więc `NATIVE_APP_ORIGINS` dotyczy tylko podglądu w przeglądarce.
+  W `X-Grafikomat-Shows` aplikacja wymienia, co umie pokazać, a czego starsza wersja nie miała (dziś `confirm`: osobny
+  przycisk ważnej zmiany w rozmowie z asystentem, i `leave`: karta „Poproś o urlop” pod odpowiedzią asystenta); serwer
+  układa wtedy odpowiedź dla tego, co telefon ma (`plan.md` 90 i 103).
 - Podgląd ekranów bez telefonu: `flutter build web --profile --dart-define=API_ORIGIN=http://localhost:8000`, katalog
   `build/web` serwowany lokalnie, a serwer Django z `NATIVE_APP_ORIGINS=http://localhost:<port>`. Tego podglądu nie
   publikujemy.
@@ -304,7 +307,7 @@ wyłączony**: aplikacja jest w sklepach dla wszystkich.
 - „Wyloguj” → kolejne powiadomienia nie przychodzą na ten telefon. „Wyloguj” w trybie samolotowym → komunikat
   „Sesja trwa dalej” i nadal zalogowany po restarcie.
 - iPhone: dotknięcie powiadomienia przy całkiem zamkniętej aplikacji otwiera właściwą zmianę, i tylko raz.
-- „Otwórz „Godziny” na stronie” otwiera przeglądarkę telefonu; pobrany tam plik CSV i grafik z „Pobierz do Excela”
+- „Otwórz „Godziny” na stronie” otwiera przeglądarkę telefonu; pobrany tam plik CSV i grafik z „Pobierz do Excela” i „Pobierz CSV”
   otwierają się w Excelu z poprawnymi polskimi literami.
 - Wycięcie ekranu (notch), pasek stanu i dolny pasek nawigacji nie zasłaniają przycisków.
 - iPad: obrót ekranu, podzielony ekran z inną aplikacją (Split View, Slide Over) i klawiatura zewnętrzna; treść w

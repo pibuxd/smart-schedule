@@ -8,6 +8,7 @@ from django.utils import timezone
 
 from apps.billing.codes import PREFIX_LENGTH, format_code, generate_code, hash_code
 from apps.billing.models import AccessCode, AccessGrant, CodeAttempt, CodeRedemption, Subscription
+from apps.core.admin_base import NewestFirstAdmin, column, person, person_search
 from apps.tenancy.admin_base import CompanyOwnedAdmin
 
 
@@ -46,15 +47,20 @@ class AccessCodeForm(forms.ModelForm):
 
 
 @admin.register(AccessCode)
-class AccessCodeAdmin(admin.ModelAdmin):
+class AccessCodeAdmin(NewestFirstAdmin):
     """Codes are created only through "Dodaj" → the generate page, which shows the plain codes once."""
 
-    list_display = ("prefix", "days", "uses", "max_uses", "valid_until", "note", "created_by", "created_at")
+    list_display = ("created_at", "prefix", "note", "days", "used", "valid_until", person("created_by", "kto dodał"))
     list_filter = ("days",)
+    list_select_related = ("created_by",)
     search_fields = ("prefix", "note")
     form = AccessCodeForm
     # The length of access stays as generated; the note, the limit of uses and the deadline can be corrected.
     readonly_fields = ("prefix", "days", "uses", "created_by", "created_at")
+
+    @admin.display(description="użycia", ordering="uses")
+    def used(self, code: AccessCode) -> str:
+        return f"{code.uses} z {code.max_uses}"
 
     def get_urls(self):
         generate = path("generate/", self.admin_site.admin_view(self.generate_view), name="billing_accesscode_generate")
@@ -98,29 +104,43 @@ class AccessCodeAdmin(admin.ModelAdmin):
 
 @admin.register(CodeRedemption)
 class CodeRedemptionAdmin(CompanyOwnedAdmin):
-    list_display = ("code", "company", "user", "days_added", "redeemed_at")
-    list_select_related = ("company", "code", "user")
-    raw_id_fields = ("user",)
+    list_display = ("redeemed_at", "company", person("user", "kto"), column("code__prefix", "kod"), "days_added")
+    list_select_related = ("code", "user")
+    search_fields = ("company__name", "code__prefix", *person_search("user"))
+    raw_id_fields = ("code", "user")
 
 
 @admin.register(CodeAttempt)
-class CodeAttemptAdmin(admin.ModelAdmin):
-    list_display = ("user", "ip", "at", "success")
+class CodeAttemptAdmin(NewestFirstAdmin):
+    list_display = ("at", person("user", "kto"), "success", "ip")
     list_filter = ("success",)
+    list_select_related = ("user",)
+    search_fields = person_search("user")
     raw_id_fields = ("user",)
 
 
 @admin.register(Subscription)
 class SubscriptionAdmin(CompanyOwnedAdmin):
-    list_display = ("company", "ends_at", "source", "status_label")
+    list_ordering = ("-updated_at",)
+    list_display = ("company", "updated_at", "ends_at", column("status_label", "stan", sort="ends_at"), "source")
+    list_filter = ("source", "company")
+    search_fields = ("company__name",)
 
 
 @admin.register(AccessGrant)
 class AccessGrantAdmin(CompanyOwnedAdmin):
     """What the Grafikomat team set in its panel ("Dostęp do"); kept as history, so not edited here."""
 
-    list_display = ("company", "ends_at", "previous_ends_at", "granted_by", "note", "created_at")
-    list_select_related = ("company", "granted_by")
+    list_display = (
+        "created_at",
+        "company",
+        "ends_at",
+        "previous_ends_at",
+        person("granted_by", "kto ustawił"),
+        "note",
+    )
+    list_select_related = ("granted_by",)
+    search_fields = ("company__name", "note")
 
     def has_add_permission(self, request):
         return False

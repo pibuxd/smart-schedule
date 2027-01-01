@@ -8,7 +8,6 @@ from typing import Literal
 from uuid import UUID
 from zoneinfo import ZoneInfo
 
-from django.db import transaction
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
@@ -18,19 +17,27 @@ from ninja.responses import Status
 
 from apps.core import xlsx
 from apps.core.names import polish_order
-from apps.core.schemas import ErrorOut
-from apps.scheduling import asking
+from apps.core.schemas import DeletedOut, ErrorOut
+from apps.scheduling import asking, periods
 from apps.scheduling.editing import manual_changes_in
 from apps.scheduling.generation import ACTIVE, cancel_generation, request_generation
-from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.models import (
+    MOVED,
+    Assignment,
+    AssignmentEvent,
+    GenerationRun,
+    SchedulePeriod,
+    ScheduleVersion,
+    Shift,
+)
 from apps.scheduling.periods import add_period, move_deadline
 from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile, Position, ShiftType, works_in_q
 from apps.staffing.shortage import ExperiencedShortOut, experienced_shortages
+from apps.staffing.targets import hours_missing, job_hours
 from apps.tenancy.context import context_for
 from apps.tenancy.models import Location
-from apps.worktime.models import HoursChange
-from apps.worktime.schemas import WaitingHoursOut, WorkedOut, report_out, worked_out
+from apps.worktime.schemas import ChangedFromOut, WaitingHoursOut, changed_from, report_out
 
 router = Router(tags=["scheduling"])
 
@@ -85,11 +92,23 @@ class AskAvailabilityOut(Schema):
     notified: int
 
 
+class FlexIn(Schema):
+    """How far the hours of shifts may move, in minutes (`engine.flex.Flex`)."""
+
+    minutes: int = Field(ge=30, le=240, multiple_of=30)
+    shortest: int = Field(ge=60, le=720, multiple_of=30)
+    longest: int = Field(ge=120, le=960, multiple_of=30)
+    # A handover moves on every position at once; otherwise each position moves by itself.
+    together: bool = False
+
+
 class GenerateIn(Schema):
     # One period, or periods of several locations ("arrange all"): each location gets its own run.
     period_ids: list[UUID] = Field(min_length=1, max_length=50)
     # "Ułóż inaczej": the new schedule has to differ clearly from the period's latest versions.
     different: bool = False
+    # "Ułóż z widełkami": where the usual hours leave a place empty, hours may move within these limits.
+    flex: FlexIn | None = None
 
 
 class ScoresOut(Schema):
@@ -120,6 +139,8 @@ class GenerationRunOut(Schema):
     status: RunStatus
     # Asked to differ clearly from the latest versions ("Ułóż inaczej").
     different: bool
+    # Hours were allowed to move ("Ułóż z widełkami").
+    flex: bool = False
     solver_status: SolverStatus
     period_ids: list[UUID]
     created_at: datetime
@@ -141,6 +162,14 @@ def _periods_out(periods: Sequence[SchedulePeriod]) -> list[PeriodOut]:
     if not periods:
         return []
     company_id, location_id = periods[0].company_id, periods[0].location_id
+    # Runs before versions: an arranging that ends between the two reads then shows as still going on (the screen
+    # asks again when it ends), never as over with the schedule from before it, which nothing would correct.
+    active = dict(
+        GenerationRun.objects.for_company(company_id)
+        .filter(status__in=ACTIVE, periods__in=periods)
+        .order_by("created_at")
+        .values_list("periods", "pk")
+    )
     versions: dict[UUID, list] = defaultdict(list)
     for pk, period_id, status in (
         ScheduleVersion.objects.for_company(company_id)
@@ -150,12 +179,6 @@ def _periods_out(periods: Sequence[SchedulePeriod]) -> list[PeriodOut]:
     ):
         versions[period_id].append((pk, status))
     manual = manual_changes_in([rows[0][0] for rows in versions.values()])
-    active = dict(
-        GenerationRun.objects.for_company(company_id)
-        .filter(status__in=ACTIVE, periods__in=periods)
-        .order_by("created_at")
-        .values_list("periods", "pk")
-    )
     missing = _missing_availability(company_id, location_id, periods)
     short = experienced_shortages(company_id, location_id, [(p.start, p.end) for p in periods])
     result = []
@@ -215,6 +238,7 @@ def _run_out(run: GenerationRun) -> GenerationRunOut:
         id=run.id,
         status=run.status,
         different=run.different,
+        flex=run.flex is not None,
         solver_status=run.solver_status,
         period_ids=sorted(run.periods.values_list("id", flat=True), key=str),
         created_at=run.created_at,
@@ -259,30 +283,17 @@ def update_period(request, period_id: UUID, payload: PeriodUpdateIn):
 
 
 @router.delete(
-    "/periods/{uuid:period_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/periods/{uuid:period_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def delete_period(request, period_id: UUID):
     """Delete a period added by mistake (e.g. wrong dates), with its drafts. A period with a published schedule stays:
-    employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it."""
+    employees see it and hours are counted from it. After "Usuń grafik" it can go, unless somebody worked by it.
+    For 24 hours it can be restored (`POST /deletions/{id}/restore`)."""
     ctx, period = context_for(request, SchedulePeriod, period_id)
     ctx.require_manager_of(period.location)
     ctx.require_writable()
-    with transaction.atomic():
-        period = ctx.qs(SchedulePeriod).select_for_update().get(pk=period.pk)
-        versions = ctx.qs(ScheduleVersion).filter(period=period)
-        published = versions.filter(status=ScheduleVersion.Status.PUBLISHED).first()
-        if published is not None and period.status == SchedulePeriod.Status.PUBLISHED:
-            raise HttpError(409, "Ten okres ma opublikowany grafik. Najpierw usuń go koszem w „Grafik”.")
-        if published is not None:
-            raise HttpError(409, "W tym okresie ktoś już pracował i liczą się z tego godziny, więc zostaje.")
-        if period.generation_runs.filter(status__in=ACTIVE).exists():
-            raise HttpError(409, "Grafik na ten okres właśnie się układa. Poczekaj albo przerwij układanie.")
-        versions.delete()
-        # What a deleted schedule left behind: nobody worked by it.
-        ctx.qs(AssignmentEvent).filter(period=period).delete()
-        ctx.qs(HoursChange).filter(period=period).delete()
-        period.delete()
-    return Status(204, None)
+    return DeletedOut(deletion_id=periods.delete_period(period, ctx.user).pk)
 
 
 @router.post(
@@ -317,7 +328,12 @@ def generate_schedule(request, payload: GenerateIn):
     ids = list(dict.fromkeys(payload.period_ids))
     ctx, first = context_for(request, SchedulePeriod, ids[0])
     periods = [first] + [ctx.get(SchedulePeriod, pk=pk) for pk in ids[1:]]
-    runs = request_generation(ctx, periods, different=payload.different)
+    flex = payload.flex.dict() if payload.flex else None
+    if flex and payload.different:
+        raise HttpError(400, "Wybierz jedno: „Ułóż inaczej” albo „Ułóż z widełkami”.")
+    if flex and flex["shortest"] > flex["longest"]:
+        raise HttpError(400, "Najkrótsza zmiana nie może być dłuższa niż najdłuższa.")
+    runs = request_generation(ctx, periods, different=payload.different, flex=flex)
     return Status(202, [_run_out(run) for run in runs])
 
 
@@ -390,8 +406,8 @@ class MyShiftOut(Schema):
     offer_status: Literal["open", "claimed"] | None = None
     # The location hands given-away shifts over without the manager ("Weź zmianę" moves it at once).
     handover_at_once: bool = False
-    # Hours that count instead of the schedule's (approved overtime or a shorter shift); None: as planned.
-    worked: WorkedOut | None = None
+    # The schedule's hours before they were changed (approved overtime or a shorter shift); None: as planned.
+    changed_from: ChangedFromOut | None = None
     # My report of other hours, waiting for the manager.
     report: WaitingHoursOut | None = None
     # I may report other hours of this shift ("Zgłoś inne godziny"): published, at most 14 days back.
@@ -453,7 +469,7 @@ def _hours(shift: Shift) -> float:
 @router.get("/me/schedule", response={200: MyScheduleOut, 404: ErrorOut})
 def my_schedule(request, company_id: UUID):
     """My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month
-    (approved other hours count instead of the schedule's) with the pay. Works in read-only mode."""
+    with the pay. Works in read-only mode."""
     from apps.pay.services import Pay, PayRules
     from apps.worktime.services import PAST_DAYS, pending_reports, worked_hours
 
@@ -470,10 +486,8 @@ def my_schedule(request, company_id: UUID):
     )
     worked = worked_hours(near)
     near_rules = PayRules(near)
-    upcoming = [a for a in near if worked[a.pk].end_at > now]
-    recent = [
-        a for a in reversed(near) if worked[a.pk].end_at <= now and a.shift.date >= today - timedelta(days=PAST_DAYS)
-    ]
+    upcoming = [a for a in near if a.shift.end_at > now]
+    recent = [a for a in reversed(near) if a.shift.end_at <= now and a.shift.date >= today - timedelta(days=PAST_DAYS)]
     waiting = pending_reports(near)
 
     others: dict = defaultdict(list)
@@ -541,7 +555,7 @@ def my_schedule(request, company_id: UUID):
             offer_id=offers.get(assignment.pk, (None, None))[0],
             offer_status=offers.get(assignment.pk, (None, None))[1],
             handover_at_once=shift.location.handover_without_approval,
-            worked=worked_out(worked[assignment.pk], shift),
+            changed_from=changed_from(worked[assignment.pk], shift),
             report=report_out(waiting.get(assignment.pk), shift),
             can_report=shift.date >= today - timedelta(days=PAST_DAYS),
             hourly_rate=float(rate) if rate is not None else None,
@@ -654,12 +668,14 @@ class VersionShiftOut(Schema):
     overridden: list[str]
     # The person's assignment on this shift (for "Zmień godziny" in a published schedule).
     assignment_id: UUID | None = None
-    # Hours that count for the person instead of the schedule's; None: as planned.
-    worked: WorkedOut | None = None
+    # The hours before a change that counts as overtime or a shorter shift; None: as planned.
+    changed_from: ChangedFromOut | None = None
     # The person reported other hours that wait for the manager ("Godziny").
     hours_report: WaitingHoursOut | None = None
     # The manager wrote the hours by hand; without a shift type it is a shift outside the location's settings.
     own_hours: bool = False
+    # The generator moved the hours ("Ułóż z widełkami"); `own_hours` is then true too.
+    moved_hours: bool = False
 
 
 class VersionEmployeeOut(Schema):
@@ -674,6 +690,15 @@ class VersionEmployeeOut(Schema):
     active: bool
     # Hours in published schedules of the person's other locations on the days of this period.
     hours_elsewhere: float = 0
+    # `hours` + `hours_elsewhere`: everything the person has on the days of this period.
+    hours_total: float = 0
+    # Size of the person's job in percent (their target follows it) and the hours of such a job on the days of this
+    # period by the Labour Code, not lowered by the person's own maximum. None: no job set.
+    job_fte: int | None = None
+    job_hours: float | None = None
+    # How many hours `hours_total` is short of `job_hours`, or of `target_hours` when no job is set.
+    # 0 also for a person switched off and for a deleted schedule, which keeps only the shifts that started.
+    hours_missing: float = 0
     # The person's main location is another one (they work here as an extra location).
     home_location_name: str | None = None
 
@@ -738,6 +763,8 @@ class VersionOut(Schema):
     # Employee requests checked and found not (fully) kept, counted before the list above is cut.
     unmet_request_count: int
     notes: list[str]
+    # Arranged with "Ułóż z widełkami": the screen then does not suggest trying it (docs/plan.md section 97).
+    with_flex: bool
     history: list[VersionSummaryOut]
     # An older draft the manager can go back to ("Wróć do tej wersji").
     restorable: bool
@@ -790,7 +817,6 @@ class ShiftExplanationOut(Schema):
 
 
 def _slot_history(ctx, shift: Shift) -> list[SlotEventOut]:
-    from apps.scheduling.models import AssignmentEvent
 
     def name(profile) -> str:
         return profile.membership.user.full_name if profile else ""
@@ -932,6 +958,7 @@ def _shift_rows(loaded, today: date) -> dict[str, VersionShiftOut]:
             if slot_id in problem.forced:
                 overridden_by_slot[slot_id].append(violation.message)
     rows = {}
+    moved = set((loaded.version.scores or {}).get(MOVED, ()))
     shifts = list(
         Shift.objects.for_company(loaded.version.company_id)
         .filter(version=loaded.version)
@@ -971,9 +998,10 @@ def _shift_rows(loaded, today: date) -> dict[str, VersionShiftOut]:
             forced=assignment.forced and employee_id is not None,
             overridden=overridden_by_slot.get(shift.slot_key, []),
             assignment_id=assignment.pk,
-            worked=worked_out(worked.get(assignment.pk), shift),
+            changed_from=changed_from(worked.get(assignment.pk), shift),
             hours_report=report_out(waiting.get(assignment.pk), shift),
             own_hours=shift.own_hours,
+            moved_hours=shift.own_hours and shift.slot_key in moved,
         )
     return rows
 
@@ -1083,24 +1111,46 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     location_id = loaded.location_id
     homes = {e.home_location for e in problem.employees}
     location_names = {str(pk): name for pk, name in ctx.qs(Location).filter(pk__in=homes).values_list("pk", "name")}
-    employees = [
-        VersionEmployeeOut(
-            id=e.id,
-            name=e.name,
-            position_ids=sorted(e.positions),
-            hours=round(hours.get(e.id, 0.0), 2),
-            shifts=shift_count[e.id],
-            target_hours=period_hours(problem.target_hours(e)),
-            max_hours=period_hours(problem.max_hours(e)),
-            active=e.available,
-            hours_elsewhere=round(
-                sum(problem.minutes_elsewhere(e.id, problem.period_start, problem.period_end).values()) / 60, 2
-            ),
-            home_location_name=None if e.home_location == location_id else location_names.get(e.home_location),
-        )
+    people = [
+        e
         for e in sorted(problem.employees, key=lambda e: polish_order(e.name))
         if e.works_in(location_id) or shift_count[e.id]
     ]
+    jobs = {
+        str(pk): fte
+        for pk, fte in ctx.qs(EmployeeProfile)
+        .filter(pk__in=[e.id for e in people], target_fte__isnull=False)
+        .values_list("pk", "target_fte")
+    }
+    deleted = version.status == ScheduleVersion.Status.PUBLISHED and period.status != SchedulePeriod.Status.PUBLISHED
+    employees = []
+    for e in people:
+        here = round(hours.get(e.id, 0.0), 2)
+        elsewhere = round(
+            sum(problem.minutes_elsewhere(e.id, problem.period_start, problem.period_end).values()) / 60, 2
+        )
+        total = round(here + elsewhere, 2)
+        fte = jobs.get(e.id)
+        job = None if fte is None else job_hours(fte, period.start, period.end)
+        target = period_hours(problem.target_hours(e))
+        employees.append(
+            VersionEmployeeOut(
+                id=e.id,
+                name=e.name,
+                position_ids=sorted(e.positions),
+                hours=here,
+                shifts=shift_count[e.id],
+                target_hours=target,
+                max_hours=period_hours(problem.max_hours(e)),
+                active=e.available,
+                hours_elsewhere=elsewhere,
+                hours_total=total,
+                job_fte=fte,
+                job_hours=job,
+                hours_missing=hours_missing(total, job=job, target=target) if e.available and not deleted else 0,
+                home_location_name=None if e.home_location == location_id else location_names.get(e.home_location),
+            )
+        )
     notes = list((version.scores or {}).get("notes", []))
     position_ids = {str(s.position) for s in problem.slots}
     unmet, unmet_count = _unmet_requests(loaded)
@@ -1135,6 +1185,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         unmet_requests=unmet,
         unmet_request_count=unmet_count,
         notes=notes,
+        with_flex=version.from_run is not None and version.from_run.flex is not None,
         history=_history(version),
         restorable=version.status == ScheduleVersion.Status.SUPERSEDED and not restore_refusal(version),
         deletes=what_goes(version),
@@ -1164,6 +1215,19 @@ def schedule_xlsx(request, version_id: UUID):
     data = _version_out(ctx, load_version(version), now.date())
     response = HttpResponse(schedule_workbook(data, now), content_type=xlsx.CONTENT_TYPE)
     response["Content-Disposition"] = content_disposition_header(True, file_name(data))
+    return response
+
+
+@router.get("/versions/{version_id}/schedule.csv", response={200: str, 403: ErrorOut, 404: ErrorOut})
+def schedule_csv(request, version_id: UUID):
+    """The same version as a CSV file: one shift in a row, with its day, hours, position and person. Drafts too."""
+    from apps.scheduling import export
+    from apps.scheduling.editing import load_version
+
+    ctx, version = _version_context(request, version_id)
+    data = _version_out(ctx, load_version(version), timezone.localdate())
+    response = HttpResponse(export.schedule_csv(data), content_type="text/csv; charset=utf-8")
+    response["Content-Disposition"] = content_disposition_header(True, export.file_name(data, "csv"))
     return response
 
 
@@ -1506,19 +1570,20 @@ def restore_version(request, version_id: UUID):
 
 
 @router.delete(
-    "/versions/{version_id}", response={204: None, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut}
+    "/versions/{version_id}",
+    response={200: DeletedOut, 402: ErrorOut, 403: ErrorOut, 404: ErrorOut, 409: ErrorOut},
 )
 def delete_schedule_version(request, version_id: UUID, published: bool = False):
     """The bin in "Grafik": remove the version on screen. After the newest draft the version before it is current again;
     an older one just goes. The published schedule goes only with `published=true` (the manager saw it as published):
     people no longer see it and are told, but shifts that have started stay, because hours are counted from them.
-    With no draft and no published schedule left the period goes back to collecting."""
+    With no draft and no published schedule left the period goes back to collecting. For 24 hours the version can be
+    restored (`POST /deletions/{id}/restore`)."""
     from apps.scheduling.editing import delete_version
 
     ctx, version = _version_context(request, version_id)
     ctx.require_writable()
-    delete_version(version, ctx.user, published=published)
-    return Status(204, None)
+    return DeletedOut(deletion_id=delete_version(version, ctx.user, published=published).pk)
 
 
 @router.post(

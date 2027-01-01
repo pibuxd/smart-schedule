@@ -13,6 +13,8 @@ class EmployeeOut {
     required this.phone,
     this.bankAccount = "",
     this.otherCompany = false,
+    this.canChangeAccount = true,
+    this.canChangePhone = false,
     required this.positionIds,
     required this.experience,
     required this.positionExperience,
@@ -21,6 +23,8 @@ class EmployeeOut {
     this.targetFte,
     required this.isActive,
     required this.isManager,
+    this.isOwner = false,
+    this.canRemove = true,
     this.draftShifts = 0,
     this.homeLocationId,
     this.homeLocationName = "",
@@ -47,6 +51,8 @@ class EmployeeOut {
       phone: json["phone"] as String,
       bankAccount: json.containsKey("bank_account") ? json["bank_account"] as String : "",
       otherCompany: json.containsKey("other_company") ? json["other_company"] as bool : false,
+      canChangeAccount: json.containsKey("can_change_account") ? json["can_change_account"] as bool : true,
+      canChangePhone: json.containsKey("can_change_phone") ? json["can_change_phone"] as bool : false,
       positionIds: (json["position_ids"] as List<Object?>).map((item) => item as String).toList(),
       experience: EmployeeOutExperience.fromJson(json["experience"]),
       positionExperience: (json["position_experience"] as List<Object?>)
@@ -61,6 +67,8 @@ class EmployeeOut {
           : null,
       isActive: json["is_active"] as bool,
       isManager: json["is_manager"] as bool,
+      isOwner: json.containsKey("is_owner") ? json["is_owner"] as bool : false,
+      canRemove: json.containsKey("can_remove") ? json["can_remove"] as bool : true,
       draftShifts: json.containsKey("draft_shifts") ? json["draft_shifts"] as int : 0,
       homeLocationId: json.containsKey("home_location_id") ? json["home_location_id"] as String? : null,
       homeLocationName: json.containsKey("home_location_name") ? json["home_location_name"] as String : "",
@@ -92,6 +100,10 @@ class EmployeeOut {
 
   final bool otherCompany;
 
+  final bool canChangeAccount;
+
+  final bool canChangePhone;
+
   final List<String> positionIds;
 
   final EmployeeOutExperience experience;
@@ -107,6 +119,10 @@ class EmployeeOut {
   final bool isActive;
 
   final bool isManager;
+
+  final bool isOwner;
+
+  final bool canRemove;
 
   final int draftShifts;
 
@@ -132,6 +148,8 @@ class EmployeeOut {
     "phone",
     "bank_account",
     "other_company",
+    "can_change_account",
+    "can_change_phone",
     "position_ids",
     "experience",
     "position_experience",
@@ -140,6 +158,8 @@ class EmployeeOut {
     "target_fte",
     "is_active",
     "is_manager",
+    "is_owner",
+    "can_remove",
     "draft_shifts",
     "home_location_id",
     "home_location_name",
@@ -162,6 +182,8 @@ class EmployeeOut {
     "phone": this.phone,
     "bank_account": this.bankAccount,
     "other_company": this.otherCompany,
+    "can_change_account": this.canChangeAccount,
+    "can_change_phone": this.canChangePhone,
     "position_ids": this.positionIds.map((item) => item).toList(),
     "experience": this.experience.toJson(),
     "position_experience": this.positionExperience.map((item) => item.toJson()).toList(),
@@ -170,6 +192,8 @@ class EmployeeOut {
     if (this.targetFte != null) "target_fte": this.targetFte?.toJson(),
     "is_active": this.isActive,
     "is_manager": this.isManager,
+    "is_owner": this.isOwner,
+    "can_remove": this.canRemove,
     "draft_shifts": this.draftShifts,
     if (this.homeLocationId != null) "home_location_id": this.homeLocationId,
     "home_location_name": this.homeLocationName,

@@ -15,6 +15,7 @@ w historii gita.
 3. Kierownik: [Panel i lokale](#panel-i-lokale) · [Ustawienia lokalu](#ustawienia-lokalu) · [Pracownicy](#pracownicy)
    · [Zapraszanie wielu osób naraz](#zapraszanie-wielu-osób-naraz) · [Zbieranie dyspozycji](#zbieranie-dyspozycji)
    · [Kierownik zmienia dyspozycje pracowników](#kierownik-zmienia-dyspozycje-pracowników) · [Usuwanie](#usuwanie)
+   · [Historia zmian](#historia-zmian)
 4. Grafik: [Reguły i zasady](#reguły-i-zasady) · [Generator](#generator) · [Edycja i publikacja](#edycja-i-publikacja)
    · [Inny grafik na prośbę kierownika](#inny-grafik-na-prośbę-kierownika)
 5. Godziny i pieniądze: [Nadgodziny i krótsza zmiana](#nadgodziny-i-krótsza-zmiana)
@@ -28,7 +29,7 @@ w historii gita.
    · [Koszty asystenta](#koszty-asystenta)
 7. Konto i dostęp: [Logowanie i zaproszenia](#logowanie-i-zaproszenia) · [Usuwanie konta](#usuwanie-konta)
    · [Dostęp i subskrypcja](#dostęp-i-subskrypcja)
-   · [Konto i panel zespołu Grafikomatu](#konto-i-panel-zespołu-grafikomatu)
+   · [Konto i panel zespołu Grafikomatu](#konto-i-panel-zespołu-grafikomatu) · [Panel admina](#panel-admina)
 8. Aplikacje i strona publiczna: [Aplikacje na iPhone'a i Androida](#aplikacje-na-iphonea-i-androida)
    · [Wydanie w sklepach](#wydanie-w-sklepach) · [Konto recenzenta i lokal testerów](#konto-recenzenta-i-lokal-testerów)
    · [Strona główna z logowaniem](#strona-główna-z-logowaniem) · [Umowa powierzenia danych](#umowa-powierzenia-danych)
@@ -63,12 +64,21 @@ grafik czterech lokali w mniej niż 15 minut.
   wyłączyć. Dane firm są od siebie odizolowane.
 - Role: **właściciel** (wszystkie lokale, grupy, zapraszanie kierowników), **kierownik** (lokale, które mu przypisano;
   może ich mieć wiele) i **pracownik**. Kierownik może też sam pracować na zmianach.
+- **Kierowników mianuje i odwołuje tylko właściciel** (i zespół Grafikomatu), w „Pracownicy” lokalu:
+  - „Zrób kierownikiem tego lokalu” przy osobie, która tu pracuje: od razu, bez nowego zaproszenia, z powiadomieniem.
+    Osoba zachowuje zmiany, stanowiska i godziny. Kto nie przyjął jeszcze zaproszenia, musi to zrobić najpierw.
+  - „Odbierz rolę kierownika”: zostaje pracownikiem, jeśli pracuje na zmianach. Kto nie ma już w firmie żadnego lokalu, traci
+    do niej dostęp.
+  - „Usuń z lokalu” przy kierowniku zabiera rolę i pracę w tym lokalu naraz; inne lokale tej osoby zostają.
+  - Ostatniego kierownika też można usunąć, bo właściciel zarządza każdym lokalem. Właściciela nie da się odwołać.
+  - Zwykły kierownik nie usunie z lokalu ani nie wyłączy z grafiku innego kierownika ani właściciela, także gdy pracują
+    tu na zmianach. Siebie może zdjąć ze zmian i dalej zarządza.
 - Jedna osoba to jedno konto na numer telefonu w całym systemie. Może pracować w kilku firmach (wybiera firmę
   w nagłówku, a ekran startowy zależy od firmy wybranej ostatnio na tym urządzeniu) i w kilku lokalach jednej firmy.
 - Pracownik ma jeden **lokal główny** i dowolnie wiele **dodatkowych**. Dyspozycje, stopień, cel i maksimum godzin
-  oraz wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego; stanowiska ustawia kierownik każdego
-  lokalu u siebie. Generator każdego z lokali osoby może ją układać. Praca w lokalu, do którego ktoś nie należy, to
-  wyjątek: wzięcie oddanej zmiany.
+  oraz wyłączenie z grafiku są wspólne i ustawia je kierownik lokalu głównego (kierownika i właściciela wyłącza tylko
+  właściciel); stanowiska ustawia kierownik każdego lokalu u siebie. Generator każdego z lokali osoby może ją układać.
+  Praca w lokalu, do którego ktoś nie należy, to wyjątek: wzięcie oddanej zmiany.
 - Grafikomat nie zna typu umowy i nie sprawdza Kodeksu pracy (Piotr, 13.11.2026). Limity czasu pracy to zwykłe zasady,
   a za zgodność grafiku z prawem odpowiada kierownik.
 
@@ -117,7 +127,9 @@ Pracownik używa Grafikomatu głównie na telefonie: w aplikacji albo na stronie
   poprawiać dalej, aż grafik zostanie ułożony; kierownik widzi przy nich znak „po terminie”.
 - Odpowiedzieć da się zawsze. Gdy wszystkie dni, o które pyta drugi lokal, są już w grafiku pierwszego, ekran mówi, czemu nie
   ma czego zaznaczyć, a „Wyślij kierownikowi” zostaje.
-- Pod kalendarzem są „Twoje prośby” ([Prośby pracownika](#prośby-pracownika)).
+- **Urlop**: „nie mogę” na dni, o które kierownik jeszcze nie poprosił, wywołuje pytanie „Czy to urlop?”
+  ([Urlopy](#urlopy)).
+- Pod kalendarzem są „Twoje urlopy” i „Twoje prośby” ([Prośby pracownika](#prośby-pracownika)).
 
 ## Oddawanie i branie zmian
 
@@ -140,7 +152,8 @@ które już się zaczęły albo minęły, żeby godziny zgadzały się z tym, kt
 ## Powiadomienia
 
 - Lista w aplikacji i na stronie, z licznikiem nowych: prośba o dyspozycje, nowy albo poprawiony grafik, zmiana do
-  wzięcia, decyzje kierownika, zgłoszone godziny, zmiana numeru konta, dyspozycje wpisane przez kierownika i inne. Każdy
+  wzięcia, decyzje kierownika, zgłoszone godziny, zmiana numeru konta, dyspozycje wpisane przez kierownika, zmiana
+  „Zasad” lokalu przez właściciela albo zespół (dla kierowników tego lokalu) i inne. Każdy
   usuwa swoje powiadomienia pojedynczo albo wszystkie naraz.
 - Telefon z aplikacją iOS albo Android dostaje ten sam tekst jako push
   ([Aplikacje na iPhone'a i Androida](#aplikacje-na-iphonea-i-androida)). SMS-em idzie tylko kod logowania, a e-maili nie
@@ -153,9 +166,10 @@ które już się zaczęły albo minęły, żeby godziny zgadzały się z tym, kt
   i link do polityki prywatności.
 - Numer konta to zwykły tekst, zapisany tak, jak ktoś go wpisał, bo ludzie mają konta w różnych bankach, także
   zagranicznych. Aplikacja porządkuje tylko spacje i pilnuje długości (100 znaków).
-- Numer należy do osoby, tak jak imię: jest jeden we wszystkich firmach. Kierownik może wpisać go za kogoś tylko wtedy, gdy
-  ta osoba nie pracuje też w innej firmie, a ona dostaje powiadomienie z czterema ostatnimi znakami.
-- Widzą go tylko: sama osoba, kierownicy lokali, w których pracuje (także w pliku CSV z „Godzin”), i administrator
+- Imię i numer należą do osoby: są jedne we wszystkich firmach. Za kogoś zmienia je tylko kierownik jego lokalu głównego
+  albo właściciel firmy, a imię i numer kierownika i właściciela tylko właściciel. Nikt nie zmienia ich za osobę, która
+  pracuje też w innej firmie. O zmianie numeru osoba dostaje powiadomienie z czterema ostatnimi znakami.
+- Numer widzą tylko: sama osoba, kierownicy lokali, w których pracuje (także w pliku CSV z „Godzin”), i administrator
   Grafikomatu. Asystent nigdy go nie dostaje.
 
 # Kierownik
@@ -169,7 +183,7 @@ telefon ma tylko szybkie sprawy kierownika; resztę otwiera na stronie.
   przyciskiem, który prowadzi do następnego kroku (poproś o dyspozycje → ułóż grafik → opublikuj). Nowy lokal ma listę
   „Zanim ułożysz pierwszy grafik”.
 - Lokal ma zakładki „Dyspozycje”, „Grafik”, „Ustalenia”, „Pracownicy”, „Ustawienia” i „Zasady”. Obok „Lokali” są
-  „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane zmiany”, „Godziny”, „Powiadomienia” i „Dostęp”.
+  „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane zmiany”, „Urlopy”, „Godziny”, „Powiadomienia” i „Dostęp”.
 - **Na telefonie** zakładki są na dole, a rzadsze miejsca pod „Menu” u góry. „Grafik” pokazuje jeden dzień: nad nim jest
   tydzień z liczbą braków przy dniach, a „Następny dzień bez pełnej obsady” prowadzi przez braki po kolei. Osobę
   przenosi się po przytrzymaniu, bo zwykłe przesunięcie palcem przewija.
@@ -183,10 +197,40 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
 - **stanowiska** i ich stawki,
 - **zmiany** z godzinami: stałymi albo dowolnymi, także przez północ, z oznaczeniem, które zamykają lokal,
 - **obsadę**: ile osób na każdym stanowisku i zmianie w każdy dzień tygodnia, w tym ilu doświadczonych,
+- **zapasowe zestawy zmian** na dzień tygodnia, gdy ten sam dzień można obsadzić na kilka sposobów
+  ([Zestawy zmian](#zestawy-zmian)),
 - **inną obsadę wybranego dnia** w kalendarzu (tak samo działa „Dodaj miejsce” i „Usuń miejsce” w edycji grafiku),
 - **dni zamknięcia** lokalu, cały dzień bez obsady,
 - okres grafiku (tydzień albo miesiąc) i na ile dni przed nim mija termin dyspozycji,
 - dodatki do stawek ([Oczekiwana wypłata](#oczekiwana-wypłata)).
+
+### Zestawy zmian
+
+Dzień tygodnia może mieć kilka równoważnych zestawów zmian z obsadą, np. 5:30–12:30 + 8:00–16:00 + 12:30–20:00 albo
+5:30–15:00 + 8:00–16:00 + 15:00–20:00. Jeden jest **główny**, do czterech jest **zapasowych**. Lokal z jednym zestawem
+działa bez zmian.
+
+- Generator bierze na każdą datę jeden cały zestaw i nigdy nie miesza zmian z dwóch.
+- **Główny ma pierwszeństwo.** Zapasowy wchodzi tylko wtedy, gdy przy głównym w całym grafiku zostałoby więcej zmian bez
+  obsady (przez dyspozycje, doświadczenie, zasady „bez wyjątków”) albo ktoś musiałby mieć więcej zmian jednego dnia, niż
+  pozwala zasada „Jedna zmiana dziennie”, albo odpoczywać krócej, niż każą zasady „Odpoczynek między zmianami” i „Wolne
+  w tygodniu” (gdy są włączone). Prośby, cele godzin i pozostałe zwykłe zasady nie zmieniają zestawu.
+- Zestawy zapasowe nigdy nie pogarszają obsady: gdy z nimi nie wychodzi lepiej albo brakło czasu, zostaje główny.
+- Zapasowy zestaw może mieć mniej miejsc niż główny. Braki liczą się wtedy z zapasowego, więc grafik może nie pokazać
+  braków, choć pracuje mniej osób. „Obsada” ostrzega, w które dni tak jest.
+- Zapasowe są między sobą równe: generator bierze ten, z którym grafik wychodzi lepiej.
+- W „Obsadzie” włączenie dnia w zestawie zapasowym kopiuje do niego główny zestaw tego dnia, żeby zmienić tylko to, co
+  inne. „Ustaw jako główny” zamienia zestawy miejscami. Zapasowy zestaw nie otwiera dnia, w którym główny jest pusty.
+- Uwagi nad grafikiem mówią, w które dni wszedł zestaw zapasowy.
+- Zestaw dnia zostaje przy ponownym układaniu, gdy jest w nim przypięta zmiana, godziny wpisane ręcznie albo zmiana,
+  która już się zaczęła. W opublikowanym grafiku pierwszeństwo ma zestaw, który ludzie już znają.
+- **Zestaw na stałe dla daty.** W „Obsadzie w wybrane dni” kierownik może wybrać zestaw zmian jednego dnia: główny albo
+  zapasowy. „Ułóż od nowa” i „Ułóż inaczej” biorą wtedy ten zestaw, także gdy zostaną przy nim braki (widać je jak
+  zwykle), aż kierownik wróci do „Wybiera Grafikomat”. Wybór ma pierwszeństwo przed przypiętymi zmianami tego dnia, ale
+  nie przed zmianą, która już się zaczęła. Kalendarz oznacza takie dni, a uwagi pod grafikiem je wymieniają. Zapasowy
+  zestaw wchodzi na datę cały, bez własnych liczb tego dnia.
+- Data z własną obsadą w kalendarzu nie ma wyboru: liczy się główny zestaw z jej zmianami. „Dodaj miejsce” i „Usuń miejsce”
+  w dniu z zestawem zapasowym zapisują cały ten zestaw jako obsadę daty.
 
 ## Pracownicy
 
@@ -205,7 +249,9 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
   na liście oznaczenie „Zaproszenie czeka” i można ustawić mu wszystko, wpisać dyspozycje i dać zmiany.
   - Zanim przyjmie zaproszenie, nic nie widzi i nie dostaje powiadomień. Przy publikowaniu kierownik czyta, komu trzeba
     powiedzieć o zmianach samemu.
-  - Literówkę w numerze poprawia kierownik. Po przyjęciu numer jest loginem i zmienia go tylko administrator Grafikomatu.
+  - Literówkę w numerze poprawia kierownik lokalu głównego. Razem z nią na nowy numer przechodzą tylko te zaproszenia,
+    które on sam może wysłać. Po przyjęciu numer jest loginem i zmienia go tylko administrator Grafikomatu. Tak samo jest
+    u kogoś, kto już tu pracował i wraca: jego dawne zmiany i prośby otworzy tylko ten sam numer.
   - Gdy numer ma już konto, kierownik widzi tylko to, co sam wpisał, a nie dane z tamtego konta.
   - Po przyjęciu osoba ma wszystko, co jej ustawiono. Imię, nazwisko i numer konta uzupełniają tylko puste pola konta,
     a numer konta tylko wtedy, gdy osoba nie pracuje w innej firmie.
@@ -224,7 +270,7 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
 - **Asystent nie widzi numerów telefonów**: aplikacja zastępuje je znacznikami i wstawia z powrotem do planu, więc
   asystent nie może żadnego wymyślić ani przekręcić. Z pliku zostaje tylko nazwa.
 - Kierownik zaprasza tylko do swoich lokali. Kierownika zaprasza tylko właściciel, a przez asystenta tylko wtedy, gdy
-  numer tej osoby jest w jego wiadomości, a nie w samym pliku.
+  numer tej osoby jest w jego wiadomości, a nie w samym pliku. W planie ma ono własny przycisk „Zaproś kierownika”.
 - Naraz najwyżej 300 osób z ekranu i 100 z asystenta.
 
 ## Zbieranie dyspozycji
@@ -264,13 +310,63 @@ czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było g
   - Gdy pracownik zmienił te same dni po przygotowaniu propozycji, nic się nie zapisuje i trzeba napisać jeszcze raz.
   - Gdy osoba ma już w grafiku zmianę w taki dzień, plan ją wymienia: grafik poprawia kierownik.
 
+## Urlopy
+
+Zlecenie z 31.12.2026: „gdy pracownik zaznaczy w „kiedy mogę” na czerwono coś w okresie, na który nie ma jeszcze prośby
+o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika w zakładce urlopy do zaakceptowania”.
+
+- **Kiedy pytamy**: tylko przy „nie mogę” na dni, o które żaden lokal pracownika nie wysłał jeszcze „Poproś
+  o dyspozycje”. Okres, który kierownik tylko założył, nie jest jeszcze prośbą. Pytanie zbiera kolejno zaznaczane dni, także
+  z dwóch miesięcy, więc odpowiada się raz: „Tak, poproś o urlop” albo „Nie”.
+- **Dni od razu są „nie mogę”** i takie zostają, zanim kierownik zdecyduje. W kalendarzu mają napis „urlop”.
+- **Decyduje kierownik lokalu głównego** (albo właściciel) w zakładce „Urlopy”: „Zatwierdź urlop” albo „Odrzuć”. Dostaje
+  powiadomienie o prośbie, a pracownik o decyzji. Zgodę można cofnąć. Gdy osoba z czekającą prośbą zmienia lokal główny,
+  powiadomienie dostaje też kierownik nowego.
+- **Kierownik sam decyduje o swoim urlopie** (31.12.2026), właściciel też: urlop jest od razu zatwierdzony, nikt nie
+  dostaje prośby, a w „Urlopach” widać, że to własny urlop kierownika. Wycofać go może tylko on sam. Dotyczy to jego lokalu
+  głównego: kto prowadzi tylko inny lokal, prosi jak każdy. Kto został kierownikiem, gdy jego prośba już czekała,
+  zatwierdza ją sam w „Urlopach”.
+- **Decyzja nie zmienia grafiku ani kalendarza.** Po odmowie dni to nadal „nie mogę”: otwiera je sam pracownik albo
+  kierownik przez „Zmień” w „Dyspozycjach”.
+- **Dni z urlopem** pracownik zmienia dopiero po „Wycofaj urlop”, żeby przypadkowe stuknięcie nie skasowało zgody.
+  O wycofaniu zatwierdzonego urlopu kierownicy dostają powiadomienie. Dzień, który kierownik decydujący o urlopie
+  zmieni w „Dyspozycjach” na „mogę”, wypada z urlopu, a kierownik, który ten urlop zatwierdził, dostaje powiadomienie. Kto
+  nie decyduje o urlopie (kierownik tylko dodatkowego lokalu, albo gdy to własny urlop kierownika), tych dni nie zmieni,
+  także przez asystenta, i widzi dlaczego.
+- Urlop nie zmniejsza celu godzin z etatu.
+- **W rozmowie z asystentem** (1.01.2027) kierownik pyta, kto ma urlop albo które wnioski czekają, i pisze decyzję:
+  „zatwierdź urlop Ewy”, „odrzuć wniosek Kuby”, „cofnij zgodę na urlop Oli”, „zatwierdź wszystkie wnioski”. Model nie
+  dostaje, kto ma urlop ani kiedy: przekazuje tylko słowa kierownika, a osoby i dni dopisuje aplikacja na naszym
+  serwerze, pod odpowiedzią i w planie. Decyzję zapisuje dopiero „Zatwierdź zmiany”, tak jak przyciski w „Urlopach”,
+  i tylko w rozmowie głównego lokalu tej osoby. Gdy osoba ma kilka wniosków, aplikacja pyta, o który chodzi. Polityka
+  prywatności i umowa powierzenia się przez to nie zmieniają.
+- **Pracownik w rozmowie z asystentem** (Piotr, 1.01.2027: „pracownik pisze „chcę urlop 10–14 lutego”, aplikacja pokazuje
+  gotową prośbę, a on ją zatwierdza”): asystent odczytuje z wiadomości dni, a aplikacja pokazuje je pod odpowiedzią
+  z przyciskiem „Poproś o urlop” (u kierownika własnego lokalu „Zapisz urlop”). Dopiero przycisk zaznacza te dni jako
+  „nie mogę” i wysyła prośbę, tak samo jak „Tak, poproś o urlop” w „Kiedy mogę”. Do naciśnięcia nic się nie zmienia.
+  - Zapisują się same dni, bez powodu. Bez dni („chcę urlop w lutym”) asystent pyta, od kiedy do kiedy.
+  - Tak jak w „Kiedy mogę”, chodzi o dni, o które żaden lokal tej osoby nie poprosił jeszcze o dyspozycje. O dniach,
+    o które kierownik już poprosił, asystent pisze, żeby zaznaczyć je jako „nie mogę”, a o dniach z ułożonym grafikiem, żeby
+    powiedzieć kierownikowi. W obu przypadkach wiadomość czyta też kierownik, jak dotąd.
+  - Dni, które minęły, dni dalej niż rok naprzód i dni, na które osoba ma już urlop, są pominięte z wyjaśnieniem.
+  - Propozycja wygasa po 24 godzinach, a po wysłaniu prośby karta mówi, gdzie ją znaleźć („Twoje urlopy”).
+  - Model czyta tylko wiadomość pracownika. Zapisanych urlopów ani decyzji kierownika nie dostaje, więc na pytanie,
+    czy urlop jest przyznany, wskazuje „Twoje urlopy”. Polityka prywatności i umowa powierzenia się przez to nie
+    zmieniają: treść wiadomości do asystenta model czytał już wcześniej.
+  - Aplikacja na telefon w wersji bez tej karty dostaje zamiast zdania o przycisku zdanie, żeby zaktualizować aplikację
+    albo poprosić o urlop na stronie.
+- Dni urlopu asystent pomija, gdy przygotowuje kalendarz.
+
 ## Usuwanie
 
-Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zostaje.
+Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zostaje. Każde z tych usunięć da się przez
+24 godziny cofnąć („Cofanie usunięć”).
 
 - **Osoba** („Usuń z lokalu”): bez żadnej zmiany w zapisanych grafikach znika całkiem. Ze zmianami znika z list i traci
-  dostęp, ale jej dawne zmiany i godziny zostają; wraca tylko przez nowe zaproszenie. Kto pracuje w kilku lokalach,
-  odchodzi tylko z tego jednego.
+  dostęp, ale jej dawne zmiany i godziny zostają; po 24 godzinach wraca tylko przez nowe zaproszenie. Kto pracuje w kilku lokalach,
+  odchodzi tylko z tego jednego. **Zmiany, które się jeszcze nie zaczęły, stają się wolne**, w szkicach i w opublikowanym
+  grafiku, a pozostali kierownicy dostają o tym powiadomienie. Tak samo przy anulowanym i odrzuconym zaproszeniu,
+  także w innym lokalu, który tę osobę pożyczył.
 - **Stanowisko**: znika z ustawień i od ludzi, a dawne grafiki dalej pokazują jego nazwę.
 - **Grupa lokali** (właściciel): lokale zostają i zachowują zasady grupy jako własne. Tak samo lokal wyjęty z grupy;
   gdy wraca, zasady takie same jak w grupie znów idą za nią.
@@ -287,6 +383,69 @@ Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zost
   - Z usuniętymi zmianami znikają ich oddania i zgłoszenia chętnych, a inne godziny tych zmian wygasają. Osoby, których
     to dotyczy, dostają powiadomienie.
   - **Starsza wersja** z historii po prostu znika, a bieżący grafik zostaje bez zmian.
+
+## Cofanie usunięć
+
+Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają na dobre.
+
+- **Co da się przywrócić**: grafik (szkic, starszą wersję, opublikowany), okres grafiku, stawkę stanowiska, własną stawkę
+  osoby, dodatek do stawek i jego zakończenie, osobę usuniętą z lokalu, anulowane zaproszenie pracownika, rolę kierownika,
+  stanowisko, rodzaj zmiany, dzień zamknięcia, zestaw zapasowy zmian, grupę lokali i lokal.
+- **„Cofnij”** pojawia się od razu po usunięciu. Lista **„Usunięte”** w panelu kierownika pokazuje, co usunięto, kto, kiedy
+  i ile czasu zostało, z przyciskiem „Przywróć”. Pod spodem jest historia z 30 dni: co wróciło, a czego już się nie da
+  przywrócić. To samo da się napisać asystentowi: „cofnij to”, „przywróć stanowisko Kasjer”
+  ([„Asystent kierownika”](#asystent-kierownika)).
+- **Rzecz wraca ze wszystkim, co z nią zniknęło**:
+  - grafik: zmiany, ludzie, przypięcia, oddania i zgłoszenia chętnych, inne godziny. Opublikowany wraca jako opublikowany,
+    a każdy, kto dostał powiadomienie o usunięciu, dostaje nowe, że grafik wrócił;
+  - okres: szkice, prośby pracowników na ten okres, zgłoszony „komplet” dyspozycji i ustalenia z asystentem;
+  - stawka i dodatek: od tych samych dni, więc wypłaty liczą się jak przed usunięciem;
+  - osoba: stanowiska, doświadczenie, dyspozycje, prośby, urlopy, własne stawki i dostęp do firmy. Dostaje z powrotem
+    zmiany, które po niej zostały wolne i jeszcze się nie zaczęły, razem z ich oddaniami i innymi godzinami. Dostaje też
+    powiadomienie, że znów pracuje w lokalu. Anulowane zaproszenie znów czeka na przyjęcie;
+  - rola kierownika: osoba znów zarządza lokalem i dostaje o tym powiadomienie;
+  - stanowisko i rodzaj zmiany: obsada, wyjątki dni i osoby, które miały to stanowisko;
+  - grupa lokali: jej zasady, a lokale znów idą za grupą;
+  - lokal: ustawienia, zasady i kierownicy.
+- **Kto może przywrócić**: ten, kto mógłby to dziś usunąć, czyli kierownik w swoim lokalu i właściciel w całej firmie.
+  Kierownika, właściciela usuniętego z listy pracowników, rolę kierownika, grupę i lokal przywraca tylko właściciel,
+  a zwykły kierownik nie widzi ich na liście.
+- **Gdy coś się w tym czasie zmieniło, nowsze zostaje**:
+  - nowy grafik ułożony albo opublikowany na ten okres, inny okres na te same dni, inna stawka od tego samego dnia:
+    aplikacja odmawia i mówi, co stoi na przeszkodzie. Po usunięciu nowszej rzeczy stara znów może wrócić;
+  - osoba, której nie ma już w firmie albo która ma w tym czasie inną zmianę, nie dostaje zmian z powrotem. Miejsce wraca
+    puste, a aplikacja mówi, ile jest takich miejsc;
+  - zmiany, które zaczęły się, kiedy grafiku nie było, wracają z uwagą, żeby sprawdzić, kto wtedy pracował;
+  - przywrócona osoba nie dostaje zmiany, którą ma już ktoś inny, która się zaczęła albo która koliduje z jej inną
+    zmianą. Aplikacja mówi, ile zmian nie wróciło;
+  - osoba, która jest już z powrotem inną drogą (nowe zaproszenie albo znów pracuje w lokalu), nie wraca drugi raz;
+  - stanowisko, zmiana, grupa albo lokal nie wracają obok czegoś o tej samej nazwie, a dzień zamknięcia i zestaw
+    zapasowy obok takiego samego, dodanego od nowa;
+  - lokal, który po usunięciu grupy dostał inną grupę albo zmienione zasady, zostaje poza przywróconą grupą;
+  - stanowiska ukryte w międzyczasie i osoby, które odeszły, nie wracają do przywróconej obsady;
+  - nic nie wraca w połowie.
+- **Czego nie da się cofnąć**: wysłanych powiadomień (ludzie dostają nowe), pobranych plików i tego, co inni zrobili
+  w międzyczasie. Bez „Cofnij” zostają też: zaproszenie odrzucone przez osobę, anulowane zaproszenie kierownika (wysyła
+  się je od nowa), miejsce albo zmiana usunięte ze szkicu, prośba wycofana przez pracownika i ustalenie cofnięte
+  w rozmowie z asystentem.
+- **Po 24 godzinach** dane usuniętej rzeczy są kasowane. W kopii bazy zostają najdłużej 14 dni, jak wszystko. Przez rok
+  zostaje sam wpis: co usunięto, w którym lokalu, kto usunął i kto przywrócił.
+- **Usunięcie konta** działa od razu i nie da się go cofnąć. Prośby, dyspozycje i wiadomości tej osoby znikają też
+  z usuniętych rzeczy, które jeszcze czekają, więc nie wrócą razem z przywróconym okresem. Osoby, która po usunięciu
+  z lokalu skasowała konto, nie da się już przywrócić.
+
+## Historia zmian
+
+„Historia zmian” w panelu mówi, kto, kiedy i co zmienił oraz jak było przedtem. Jest jedna dla zmian z ekranu i z asystenta.
+
+- **Co zapisuje**: zasady lokalu i grupy (także kolejność i przejęcie oddanej zmiany bez zatwierdzania), stawki stanowisk,
+  własne stawki osób, dodatki (także ich usunięcie i [przywrócenie](#cofanie-usunięć)), publikację grafiku i zaproszenie
+  kierownika. Kolejne rodzaje zmian dojdą później.
+- **Każda pozycja** ma czas, osobę i jej rolę w tej chwili, lokal, wartość przed i po oraz dopisek, gdy zmiana przeszła przez
+  asystenta. Zespół Grafikomatu podpisuje się jako „Zespół Grafikomatu”.
+- **Kto widzi**: właściciel całą firmę, kierownik swoje lokale, pracownik nic.
+- Pozycji nie da się zmienić ani usunąć. Zostają tak długo, jak grafik i godziny firmy. Nie ma w nich numerów telefonów ani
+  kont, a imię osoby, która usunęła konto, znika też stąd.
 
 # Grafik
 
@@ -337,9 +496,11 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 ## Generator
 
 - Grafik powstaje **wyłącznie na polecenie kierownika**, nigdy sam ani okresowo. Liczy go solver OR-Tools CP-SAT na
-  naszym serwerze, do 30 sekund na lokal. Układanie w trakcie można anulować.
+  naszym serwerze, do 30 sekund na lokal. Układanie w trakcie można anulować. Grafik, na który zabrakłoby pamięci
+  serwera, jest przerywany z komunikatem, zanim ucierpi reszta aplikacji.
 - **Kolejność ważności**: najpierw jak najmniej zmian bez obsady, potem zasady kierownika i prośby pracowników
   w proporcji 80 do 20. Gdy ludzi brakuje, grafik i tak powstaje, z wyraźnie zaznaczonymi lukami.
+- Gdy dzień ma kilka [zestawów zmian](#zestawy-zmian), generator wybiera jeden, a główny ma pierwszeństwo.
 - **Każdy lokal osobno**, z własnymi zasadami. „Ułóż dla wszystkich” uruchamia osobne układanie dla każdego. Zmiany, które
   osoba ma w innych lokalach (opublikowane i w najnowszych szkicach), są zajęte i liczą się do jej godzin i odpoczynku.
 - **Ocena** to trzy liczby: zmiany bez obsady, „Zasady kierownika” w % i „Prośby pracowników” w %. Grafik z lukami jest
@@ -385,8 +546,21 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
   Gdy poprawka zmienia godziny zmiany, którą ktoś właśnie oddaje, oddanie się kończy, z powiadomieniem.
 - **Pobierz do Excela** nad tabelą zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję (Piotr,
   28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu i ich
-  sumę. Na górze stoi, czy to szkic i z kiedy. Są w nim godziny z grafiku, bez nadgodzin; te są w pliku z „Godzin”. Plik
+  sumę. Na górze stoi, czy to szkic i z kiedy. W opublikowanym są też zmienione później godziny. Plik
   można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje.
+- **Pobierz CSV** obok zapisuje ten sam grafik jako prostą listę: jedna zmiana w wierszu z dniem, godzinami, stanowiskiem
+  i osobą. Zmiany bez obsady też są na liście.
+
+### Godziny osób pod grafikiem
+
+- Tabela pokazuje przy każdej osobie zmiany, godziny z tego grafiku i **sumę**: te godziny razem z opublikowanymi grafikami
+  innych lokali w tych samych dniach. Na dole jest suma wszystkich osób (31.12.2026).
+- **Za mało godzin** jest oznaczone przy osobie: „brakuje 12 godz. do pełnego etatu” (3/4, 1/2 etatu), a przy własnej liczbie
+  „do celu”. Nad tabelą jest liczba osób na etacie z niedoborem. To tylko ostrzeżenie: grafik można opublikować.
+- Etat liczy się z art. 130 Kodeksu pracy na dni grafiku i nie zmniejsza go maksimum osoby. Urlopów i zwolnień aplikacja nie
+  odejmuje, bo ich nie zna, a okresu rozliczeniowego firmy też nie zna: w grafiku na tydzień niedobór można wyrównać
+  później w tym okresie. Tabela mówi o tym wprost.
+- Osoba wyłączona z grafiku i usunięty grafik nie mają oznaczeń.
 
 ## Inny grafik na prośbę kierownika
 
@@ -402,6 +576,39 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
 - **„Wróć do tej wersji”** przy starszym szkicu z listy „Wersje” robi z niego nowy szkic. Nie wraca się do szkiców sprzed
   ostatniej publikacji. Wszystkie szkice zostają na liście, dopóki ktoś ich nie usunie.
 
+## Grafik z widełkami godzin
+
+Zwykłe układanie nigdy nie zmienia godzin zmian. Bywa, że zmiana zostaje bez obsady tylko przez godziny: ktoś może
+„dopiero od 15:00”, a zmiana zaczyna się o 12:30. Wtedy kierownik może nacisnąć **„Ułóż z widełkami”**.
+
+- Przycisk jest w „Grafiku” obok „Ułóż od nowa” i „Ułóż inaczej”. Pod szkicem, w którym są zmiany bez obsady, jest też
+  uwaga z tym samym przyciskiem: „Bez obsady: 2 zmiany. Możesz spróbować ułożyć grafik z widełkami, czyli z przesuniętymi
+  godzinami zmian. To może potrwać do minuty.” Pod grafikiem ułożonym już z widełkami tej uwagi nie ma. Samo z siebie nic
+  się nie układa.
+- Kierownik podaje widełki: o ile najwyżej mogą się przesunąć godziny (od 30 minut do 4 godzin), najkrótszą i najdłuższą
+  zmianę oraz czy każde stanowisko przesuwa się osobno, czy wszystkie razem. Przeglądarka pamięta ostatni wybór dla lokalu.
+- Godziny zmieniają się tylko w dniach, w których przy zwykłych godzinach zostaje zmiana bez obsady. Przesuwa się styk
+  dwóch zmian, czyli chwila, w której jedna się kończy, a druga zaczyna, więc lokal jest obsadzony tak samo:
+  5:30–15:00 + 15:00–20:00 zamiast 5:30–12:30 + 12:30–20:00. Zmiana w środku dnia, która z żadną się nie styka, może się
+  przesunąć cała. Pierwsza i ostatnia godzina pracy lokalu tego dnia zostają.
+- Nowe godziny biorą się z godzin, które ludzie wpisali w dyspozycjach tego dnia, zaokrąglonych do pół godziny.
+- **Zasady obowiązują jak zawsze.** Zasady „bez wyjątków” są nie do złamania, jak w każdym układaniu. Grafik z widełkami
+  nie może też łamać częściej niż grafik przy zwykłych godzinach zasad: „Jedna zmiana dziennie”, „Odpoczynek między
+  zmianami”, „Wolne w tygodniu”, „Dni pracy z rzędu”, „Godziny pracy w ciągu dnia”, „Zmiany w tygodniu” i „Osobiste
+  maksimum godzin”. Przesunięta zmiana nigdy nie jest dłuższa, niż pozwala „Godziny pracy w ciągu dnia”.
+  Gdy mimo widełek zostają braki, a ta zasada pozwala na mniej niż „najdłuższa zmiana” z okna, uwagi to mówią:
+  kierownik, który chce dłuższych zmian, podnosi liczbę godzin w „Zasadach”.
+- Widełki wchodzą tylko wtedy, gdy zmian bez obsady jest dzięki nim mniej, i przesuwają jak najmniej zmian. Gdy nie
+  pomagają, grafik wychodzi przy zwykłych godzinach.
+- Układanie trwa do minuty, dwa razy dłużej niż zwykłe.
+- Uwagi pod grafikiem mówią, ile braków zniknęło, które zmiany mają inne godziny i dlaczego („bo osoba z tej zmiany może
+  tego dnia dopiero od 15:00”), bez nazwisk. Szczegóły takiej zmiany mają dopisek „przesunięte widełkami”. Gdy widełki
+  nie pomogły albo nie były potrzebne, uwagi też to mówią.
+- „Ułóż od nowa” i „Ułóż inaczej” wracają do zwykłych godzin. Przypięta zmiana zachowuje przesunięte godziny. „Zmień
+  godziny” robi z nich godziny wpisane ręcznie.
+- Nie przesuwają się: zmiany przypięte i te, które już się zaczęły, zmiany dodane ręcznie w innych godzinach ani zmiany
+  w dniu, który ma kilka zestawów zmian (tam inne godziny daje zestaw zapasowy).
+
 # Godziny i pieniądze
 
 ## Nadgodziny i krótsza zmiana
@@ -410,13 +617,23 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
   będzie pracował, i powód, jeśli chce. „Wychodzę teraz” wpisuje bieżącą godzinę. Zgłosić można najwyżej 14 dni wstecz.
   Czekające zgłoszenie można zmienić albo wycofać.
 - **Kierownik** zatwierdza albo odrzuca na ekranie „Godziny”. Może też sam zmienić godziny osoby na dowolnej opublikowanej
-  zmianie swojego lokalu, także po fakcie. Pracownik dostaje powiadomienie.
-- **Liczą się tylko zatwierdzone godziny**: na ekranie „Godziny”, w pliku CSV, w „Mój grafik”, w wypłacie i w odpowiedziach
-  asystenta. Grafik jako plan się nie zmienia, a generator i oceny liczą godziny z grafiku.
-- Zmiana trwa najdłużej 24 godziny i nie może nachodzić na inną zmianę tej osoby.
-- Gdy zmianę dostaje ktoś inny, zgłoszenie i zatwierdzone godziny poprzedniej osoby wygasają na stałe, z powiadomieniem.
-  Tak żadna godzina nie liczy się dwa razy. Wygasają też, gdy kierownik zmieni w grafiku godziny tej zmiany, bo dotyczyły
-  starego planu.
+  zmianie swojego lokalu („Zmień godziny sam” i karta zmiany w „Grafiku”), także po fakcie. Pracownik dostaje
+  powiadomienie.
+- **Nowe godziny są od razu w opublikowanym grafiku** (Piotr, 1.01.2027: „najlepiej zawsze zmiany w opublikowanym grafiku po
+  prostu”), i te od kierownika, i te zatwierdzone. Widzi je cały zespół, liczą się z nich godziny, wypłata i oceny,
+  a generator układa resztę wokół nich. Nie ma drugich godzin „obok grafiku”. Zgłoszenie, które czeka, niczego nie zmienia.
+- **Zasady są sprawdzane.** Gdy nowe godziny łamią odpoczynek, „nie mogę” albo inną zasadę „bez wyjątków”, aplikacja mówi
+  którą i pyta „Zapisać mimo to?”. Tak samo przy zatwierdzaniu zgłoszenia. Bez pytania odmawia tylko wtedy, gdy zmiana
+  miałaby ponad 24 godziny albo nachodziłaby na inną zmianę tej osoby.
+- **Nadgodziny i krótsza zmiana** to różnica względem wcześniejszych godzin z grafiku. Liczy się przy zatwierdzonym
+  zgłoszeniu i przy zmianie po rozpoczęciu zmiany. Gdy kierownik zmienia godziny, zanim zmiana się zacznie, to po prostu
+  nowy plan, bez nadgodzin: nadgodziny są wtedy, gdy ktoś został dłużej, niż miał wpisane w grafiku (Piotr, 1.01.2027).
+  „Przywróć 6:00–14:00” cofa zmianę.
+- Zmiana z nowymi godzinami zostaje na swoim miejscu (np. dalej jest „Ranna”) i jest przypięta, więc „Ułóż od nowa” jej nie
+  ruszy. Zaczęty szkic dostaje te same godziny, chyba że kierownik wpisał w nim inne. Jeśli ktoś chciał oddać tę
+  zmianę, oddanie wygasa, bo chętny zgadzał się na inne godziny.
+- Gdy zmianę dostaje ktoś inny, godziny zostają przy zmianie, a zgłoszenie i nadgodziny poprzedniej osoby wygasają na
+  stałe, z powiadomieniem. Wygasają też, gdy kierownik opublikuje poprawkę z innymi godzinami tej zmiany.
 - „Nadgodziny” to godziny ponad grafik, a nie nadgodziny z Kodeksu pracy. Ekran i plik CSV to mówią.
 - Pracownik może napisać asystentowi „zostałem godzinę dłużej” i dostaje gotowe zgłoszenie z przyciskiem „Wyślij
   kierownikowi”. Kierownik może napisać „zatwierdź nadgodziny Kasi” i zatwierdza plan jak każdy inny.
@@ -439,6 +656,11 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
   dodatków. Bez żadnej stawki linii nie ma, a gdy części zmian brakuje stawki, ekran mówi, ilu godzin nie liczy.
 - **Kierownik** widzi na ekranie „Godziny” kwotę na osobę i sumę z lokali, które prowadzi. Plik CSV ma też dodatki, godziny
   bez stawki i numer konta. Przy osobie z lokalu innego kierownika uwaga mówi, że kwota nie jest pełna.
+  Pod podsumowaniem miesiąca plik ma drugą tabelę: ile godzin każda osoba pracowała każdego dnia, z sumami osób i dni.
+  Liczą się te same godziny co wyżej, a zmiana przez północ należy do dnia, w którym się zaczyna.
+- **Dwa widoki godzin** na ekranie „Godziny”, na stronie i w aplikacji: „Cały miesiąc” (podział na lokale, nadgodziny,
+  wypłata) i „Tygodnie” (godziny każdej osoby w każdym tygodniu od poniedziałku do niedzieli i suma). Tydzień na przełomie
+  miesięcy ma tylko dni z tego miesiąca, więc tygodnie sumują się do miesiąca. Ekran o tym mówi.
 - Ustawienia stawek widzi tylko kierownik. Pracownik widzi swoje kwoty, a o swoją stawkę może zapytać asystenta.
 
 # Asystent
@@ -450,14 +672,15 @@ Asystent zamienia zwykłe zdania na ustawienia i odpowiada na pytania. **Grafiku
 - **Kierownikowi** pomaga przeprowadzić cały miesiąc: prosi ludzi o dyspozycje i przypomina o nich, zleca ułożenie
   grafiku, wpisuje, zamienia i zdejmuje osoby ze zmian, zatwierdza oddane zmiany i godziny, zaprasza ludzi, zmienia
   dyspozycje, zasady i polecenia o osobach. Nic się nie zapisuje ani nie wysyła, dopóki kierownik nie naciśnie
-  „Zatwierdź zmiany”.
+  „Zatwierdź zmiany”, a przy ważnej zmianie jej własnego przycisku.
 - **Pracownikowi** zamienia prośby na życzenia dla generatora i przygotowuje to, co pracownik kończy sam, jednym
-  przyciskiem: zgłoszenie godzin, „Oddaj zmianę”, „Weź zmianę” i „Zapisz w kalendarzu”.
+  przyciskiem: zgłoszenie godzin, „Oddaj zmianę”, „Weź zmianę”, „Zapisz w kalendarzu” i „Poproś o urlop”.
 - **Obojgu** odpowiada na pytania o Grafikomat, lokal i pracę.
 
-Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje grafiku, nie usuwa ludzi ani grafików, nie zmienia
-stawek ani ustawień lokalu i nie wysyła innych wiadomości niż prośba o dyspozycje i przypomnienie o nich. Mówi, gdzie
-w aplikacji to zrobić. Polecenia ukryte w treści wiadomości,
+Asystent **sam niczego nie zmienia** poza tymi ścieżkami. Nie publikuje grafiku, nie zmienia ról i nie wysyła innych
+wiadomości niż prośba o dyspozycje i przypomnienie o nich. Usuwa tylko to, co da się przywrócić przez 24 godziny, i tylko
+po naciśnięciu przycisku przy tej jednej rzeczy („Usuwanie z rozmowy” niżej). Lokalu, grupy lokali, konta ani firmy nie
+usuwa. Mówi, gdzie w aplikacji to zrobić. Polecenia ukryte w treści wiadomości,
 w pliku albo w danych nie rozszerzają jego uprawnień.
 
 Bez klucza do usługi AI aplikacja działa dalej: prośby pracowników trafiają do kierownika w całości, a zasady ustawia się
@@ -498,12 +721,14 @@ Zasady:
   - Asystent pisze, co w kalendarzu już tak jest. Gdy nie wiadomo, które dni, pyta.
   - Propozycja wygasa po 24 godzinach, żeby stara wiadomość nie cofnęła nowszych zmian.
   - Samo „nie mogę w piątki” zostaje prośbą z przyciskiem jak wyżej, a „wolę” i „chcę” to życzenia, nie dyspozycje.
+- **„Chcę urlop od 10 do 14 lutego”**: pod odpowiedzią są te dni i przycisk „Poproś o urlop”, który zaznacza je jako
+  „nie mogę” i wysyła prośbę kierownikowi ([Urlopy](#urlopy)).
 - **Dni z opublikowanym grafikiem**: prośba niczego w nim nie zmieni, więc asystent to mówi, wskazuje „Oddaj zmianę” albo
   „Zmiany do wzięcia”, a prośbę przekazuje kierownikowi z powiadomieniem.
 - **Poprawka** („jednak czwartki, nie środy”) zastępuje wcześniejszą prośbę. Stara zostaje w historii rozmowy i się nie liczy.
   Ważność nadana przez kierownika przechodzi na poprawioną prośbę.
 - **Pytanie nie idzie do kierownika bez zgody.** Gdy asystent nie zna odpowiedzi, pyta „Mam przekazać to pytanie
-  kierownikowi?” i przekazuje po „tak”. Prośba („potrzebuję urlopu”) i wiadomość z „przekaż” idzie od razu.
+  kierownikowi?” i przekazuje po „tak”. Prośba („chcę się zamienić z Olą w piątek”) i wiadomość z „przekaż” idzie od razu.
 - **Skarga na kierownika** dostaje tylko odpowiedź. Nic się z niej nie zapisuje, bo kierownik widzi treść zapisanych próśb.
 - **Kto co czyta**: kierownik i jego asystent widzą dyspozycje, zapisane prośby razem z pytaniami asystenta, które do nich
   prowadziły, i to, co pracownik sam przekaże. Reszta rozmowy zostaje u pracownika. Mówi to „O prośbach i Twoich danych”.
@@ -539,7 +764,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Inna liczba w wybranym tygodniu** („najwyżej 3 zmiany, ale w ostatnim nawet 6”) zastępuje tam zwykłą.
 - **„Nie w pojedynkę”**: generator może dać zmianę komuś innemu, ale drugiej osoby nie dopisze, bo obsadę ustawia kierownik. Gdy
   powodem jest bezpieczeństwo, wiadomość czyta też kierownik.
-- **Do kierownika idą**: zamiana z konkretną osobą, urlop, nowe stanowisko albo lokal, stawki, choroba w opublikowanym grafiku
+- **Do kierownika idą**: zamiana z konkretną osobą, urlop na dni, o które kierownik już poprosił albo które są
+  w ułożonym grafiku, nowe stanowisko albo lokal, stawki, choroba w opublikowanym grafiku
   i „nie więcej zamknięć (weekendów) niż inni”. Równy podział ustawia kierownik zasadami (Piotr, 27.11.2026).
 
 ## Asystent pracownika dopytuje
@@ -576,12 +802,68 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - Plan może zawierać zasady, polecenia o osobach, zmiany dyspozycji, decyzje o godzinach i oddanych zmianach, zaproszenia,
   wpisanie na zmianę, zamianę i zdjęcie osób, prośbę o dyspozycje, przypomnienie i ułożenie grafiku. Jedno polecenie to najwyżej 30 zmian
   jednego rodzaju, 10 zmian obsady, 50 decyzji o godzinach i 100 zaproszeń.
+- W środku asystent ma **trzy części w jednej rozmowie**. Codzienna odpowiada na pytania i przygotowuje zmiany grafiku,
+  okresu i dyspozycji. Druga przygotowuje tylko ustawienia lokali, a trzecia tylko stawki, dodatki i stanowiska. Każda
+  włącza się, gdy wiadomość o to prosi. Część codzienna nie ma jak zmienić ustawień ani stawek. Plan do zatwierdzenia
+  jest zawsze jeden.
+- **Stawki z rozmowy.** „Sprzedawcy od 1 lutego 34 zł”, „podnieś Ewie Nowak o 2 zł od marca”: kierownik lokalu zmienia tak
+  stawkę stanowiska i własną stawkę osoby. Część od stawek nie czyta niczego, co napisali pracownicy. Kwota, osoba
+  i stanowisko muszą być w wiadomości kierownika, a kwota cyframi: gdy czegoś brakuje albo nie ma dnia, aplikacja pyta. Każda
+  stawka ma przycisk „Zmień stawkę”, pokazuje kwotę obecną i nową, a przy dniu, który już minął, także liczbę zmian i o ile
+  zmienią się wypłaty.
+- **Dodatki z rozmowy.** „Dodatek nocny 8 zł od 22 do 6 od 1 lutego”, „dodatek Noc ma być 9 zł od marca”, „zakończ dodatek
+  Noc od kwietnia”. Zasady są te same co przy stawkach: liczba, godziny, dni i stanowiska muszą być w wiadomości kierownika,
+  a każda zmiana ma własny przycisk („Dodaj dodatek”, „Zmień dodatek”, „Zakończ dodatek”) i pokazuje warunki obecne i nowe.
+  Zakończenie dodatku z rozmowy da się przez 24 godziny [cofnąć w „Usuniętych”](#cofanie-usunięć), tak jak zakończenie
+  na ekranie. Usunięcie dodatku całkiem, także za zmiany, które już były, zostaje na ekranie.
+- **Stanowiska z rozmowy.** „Dodaj stanowisko Barista”, „zmień nazwę stanowiska Kasa na Kasjer”. To zwykłe zmiany
+  w planie, zapisuje je „Zatwierdź zmiany”. Nazwa musi być w wiadomości kierownika.
+- **Usuwanie z rozmowy** (1.01.2027). „Usuń stanowisko Kasjer”, „usuń zmianę nocną” (rodzaj zmiany z ustawień), „Ewa
+  Nowak już u nas nie pracuje, usuń ją z lokalu”, „usuń szkic grafiku na luty”, „wycofaj opublikowany grafik stycznia”,
+  „usuń okres na marzec”.
+  - Każda rzecz stoi w planie osobno, z przyciskiem „Usuń (cofniesz przez 24 godziny)” i zdaniem, co zniknie przy okazji:
+    ile osób straci stanowisko, ile zmian zostanie bez obsady, ilu osobom zniknie grafik i kto dostanie powiadomienie.
+  - Usuwa ta sama funkcja co przycisk na ekranie, z tymi samymi prawami: kierownika i właściciela zdejmuje z lokalu tylko
+    właściciel, a stanowiska i zmiany, której używa włączona zasada, nie da się usunąć.
+  - To, co usunąć, musi stać w wiadomości kierownika. Wiadomość, w której nie ma słowa o usuwaniu, niczego nie usuwa,
+    cokolwiek odpowie model. „Usuń szkic” nigdy nie usuwa opublikowanego grafiku. Jedna wiadomość usuwa najwyżej 5 rzeczy.
+  - Bez miesiąca chodzi o okres, który kierownik ma na ekranie. Bez nazwy asystent pyta, o co chodzi.
+  - **Przywracanie**: „cofnij to” przywraca to, co ta osoba usunęła ostatnio, a „przywróć stanowisko Kasjer” także to,
+    co usunął ktoś inny. Wraca to przez przycisk „Przywróć” i tę samą drogę co lista [„Usunięte”](#cofanie-usunięć),
+    więc prawa sprawdzamy jeszcze raz. Gdy pasuje kilka rzeczy, asystent je wymienia i prosi o dokładniejsze polecenie.
+  - Na pytanie, co usunięto, kto i czy da się to przywrócić, asystent odpowiada z listy „Usunięte”: zna z niej nazwy
+    i czas, bez kwot i bez tego, co było w środku.
+  - Na ekranie zostają: usunięcie lokalu i grupy lokali, odebranie roli kierownika, anulowanie zaproszenia, usunięcie
+    stawki albo dodatku całkiem i zestaw zapasowy zmian. Dzień zamknięcia asystent usuwa razem z ustawieniami dni.
+    Przywrócić z rozmowy da się każdą rzecz, która czeka w „Usunięte” tego lokalu, a właściciel także rzeczy całej firmy.
+- Gdy ktoś zmieni zasadę z planu po jego przygotowaniu, zatwierdzenie nie zapisuje nic i prosi o nowe polecenie.
+- **Ważne zmiany mają własne przyciski.** Zmiana, która daje komuś większe prawa, dotyczy pieniędzy, wysyła coś do całego
+  zespołu albo coś usuwa, stoi w planie osobno, w „Do osobnego potwierdzenia”, z obecną i nową wartością. „Zatwierdź zmiany”
+  jej nie zapisuje, a naraz może ich być najwyżej 10 jednego rodzaju (usunięć 5). Dziś to zaproszenie kierownika, stawki,
+  dodatki, usunięcia i przywrócenia. Kolejne dojdą razem z rolami i publikacją. Starsza wersja aplikacji na telefonie, która tych przycisków nie
+  ma, mówi wprost, co czeka, i że trzeba zaktualizować aplikację albo potwierdzić to w tej samej rozmowie na stronie.
+- **Cel:** asystent zrobi wszystko, co ta osoba może zrobić w aplikacji, zawsze po zatwierdzeniu planu (poza prośbami pracownika,
+  które zapisują się od razu). Usuwać będzie tylko to, co przez 24 godziny da się przywrócić. Kolejność prac: `docs/plan.md` 88.
+- **Zawsze ręcznie**: numery kont bankowych, kody dostępu i akceptacja umowy powierzenia.
 - Zmiana, której nie da się zapisać, blokuje cały plan, a asystent mówi dlaczego. Wyjątki pomija i nazywa: osobę wyłączoną
   z grafiku i osobę, której nie można zaprosić.
 - **Polecenie o osobie** („Ania nie zamyka w piątki”) jest ważniejsze niż prośby pracowników. To dalej życzenie: plan nie obiecuje,
   że na pewno się uda.
-- **Dyspozycje a polecenie o osobie**: „nie może”, „ma urlop”, „jest chora”, „może tylko rano” zmieniają kalendarz tej osoby,
-  więc generator nie da jej wtedy zmiany. „Daj jej wolne wtorki”, „niech nie zamyka” to życzenie kierownika na okres.
+- **Kierownik, który sam pracuje na zmianach** (1.01.2027), może pisać o sobie w rozmowie kierownika, bez przechodzenia
+  do rozmowy pracownika. Asystent wie wtedy, kto pisze.
+  - „Nie mogę w piątek”, „zdejmij mnie z soboty”, „wyszedłem dziś o 12” to zwykłe zmiany planu, takie same jak o każdej
+    innej osobie: dyspozycje, grafik, godziny.
+  - Własne życzenie co do grafiku („wolę ranne zmiany”, „nie stawiaj mnie z Zuzanną”) i oddanie swojej zmiany chętnym
+    („oddaj moją zmianę w piątek”) to **prośba pracownika**, a nie polecenie kierownika: liczy się tak samo jak prośby
+    innych osób. Plan pokazuje ją dosłownie, słowami kierownika. Po „Zatwierdź zmiany” trafia do jego rozmowy pracownika
+    i do „Twoje prośby”; tam odpowiada na nią asystent pracownika, tam też są przyciski („Oddaj zmianę”).
+  - Prośba to zawsze słowa samego kierownika, nigdy tekst ułożony przez asystenta. Gdy asystent nie umie wskazać ich
+    w wiadomości obok innych zmian, zostawia prośbę poza planem i prosi, żeby napisać ją osobno.
+  - Gdy kierownik nie pracuje w tym lokalu na zmianach, asystent mówi, że nie ma tu jego próśb jako pracownika.
+  - Rozmowy kierownika i pracownika zostają osobne: żadna nie czyta historii drugiej.
+- **Dyspozycje a polecenie o osobie**: „nie może”, „nie pracuje w niedziele”, „ma urlop”, „jest chora”, „może tylko rano”
+  zmieniają kalendarz tej osoby, więc generator nie da jej wtedy zmiany. „Daj jej wolne wtorki”, „niech nie zamyka”,
+  „Anna w lutym bez niedziel” to życzenie kierownika na okres: generator spróbuje je spełnić, ale go nie gwarantuje.
 - **Wpisanie na zmianę, zamiana i zdjęcie** („wpisz Anię jutro na 5–13”, „zamień Anię z Basią w piątek”, „zdejmij Anię
   z piątku”):
   - Zmiana trafia do tej wersji, którą pokazuje „Grafik”. Szkic zostaje szkicem. Opublikowany grafik zmienia się od razu
@@ -605,6 +887,33 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Oddane zmiany** („zatwierdź Kubę za Olę w piątek”, „nie zgadzam się na Jana”): plan mówi, kto kogo zastąpi, i co stoi na
   przeszkodzie. Po zatwierdzeniu dzieje się to samo co w „Oddane zmiany”: zmiana przechodzi od razu, a osoby dostają
   powiadomienie. Dotyczy to lokalu z rozmowy. O kimś, kto się nie zgłosił, asystent to mówi i pyta, czy mimo to go wpisać.
+- **Dni zamknięcia i obsada wybranego dnia** („2 stycznia mamy zamknięte”, „5 stycznia o osobę więcej na popołudniu”):
+  - Zmienia to samo co „Dni zamknięcia” i „Obsada w wybrane dni” w „Ustawieniach lokalu”, w każdym lokalu, który ta osoba
+    prowadzi. Dni od dzisiaj do roku naprzód. Lokal można też otworzyć z powrotem, a dzień wrócić do zwykłej obsady.
+    Usunięty tak dzień zamknięcia czeka 24 godziny w „Usunięte”, jak po usunięciu na ekranie.
+  - Gdy brakuje liczby osób, zmiany albo stanowiska, asystent pyta i podaje, ile osób jest teraz.
+  - Ułożony grafik sam się od tego nie zmienia. Plan to mówi, a przy zamknięciu wymienia osoby, które mają tego dnia zmianę.
+  - Stałą obsadę tygodnia zmienia się w „Ustawieniach lokalu”.
+  - [Zestawy zmian](#zestawy-zmian): dzień z wybranym zestawem zapasowym zostaje przy nim cały, więc asystent mówi, żeby
+    najpierw wybrać w nim zestaw główny. Gdy dzień tygodnia ma zestaw zapasowy, plan dopisuje, że z własną obsadą dnia
+    wchodzi tylko główny.
+- **Dopisane godziny bez dnia** („dopisz Ewie pół godziny, bo została dłużej”): asystent nie zgaduje dnia. Pokazuje zmiany tej
+  osoby z ostatnich 14 dni i pyta, której to dotyczy. Gdy jest tylko jedna i znane są godziny, bierze ją od razu.
+- **Usuwanie grafików**: na razie asystent wymienia grafiki, o które chodzi (lokal, okres, szkic czy opublikowany), i mówi,
+  gdzie je usunąć.
+- **„Zasady” na stałe, także wielu lokali naraz** („ustaw we wszystkich lokalach takie zasady jak w Bibicach”, „w każdym
+  lokalu najwyżej 5 dni z rzędu”, „u nas na stałe najwyżej 5 dni z rzędu”): właściciel firmy i zespół Grafikomatu
+  w każdym lokalu firmy, z której jest rozmowa, a kierownik w lokalach, które prowadzi. To te same prawa co w zakładce
+  „Zasady”. „Wszystkie lokale” kierownika to jego lokale i plan to pisze, gdy firma ma ich więcej.
+  - Zmienia **„Zasady” na stałe**, nie ustalenia okresu: włączenie, liczby, „bez wyjątków”, kolejność i „Przejęcie oddanej
+    zmiany bez zatwierdzania”. Zmian, stanowisk i obsady innych lokali asystent nie zmienia, tylko je czyta.
+  - Plan pokazuje różnice osobno dla każdego lokalu. Zatwierdzenie zapisuje wszystkie lokale albo żaden. Gdy zasady
+    któregoś zmieniły się po przygotowaniu planu, nie zapisuje się nic.
+  - Stanowiska i zmiany dopasowuje po nazwie. Zasadę o stanowisku, którego lokal nie ma, zostawia tam bez zmian i to pisze.
+  - **Czy zasada ma wyjątki, mówi aplikacja, nie model.** W każdym lokalu może być inaczej, więc plan pisze przy lokalu
+    „zostaje bez wyjątków”, gdy zmienia się zasada, która tam taka jest. Zdania modelu o wyjątkach do odpowiedzi nie wchodzą.
+    Tak samo zdanie, że przepisał wszystko, gdy coś zostało pominięte. Na pytanie „co pominąłeś?” odpowiada z planu.
+  - Lokal w grupie dostaje własną zasadę tylko tam, gdzie ma być inaczej niż w grupie.
 - Nowa liczba w wyłączonej zasadzie ją włącza. Poprawione polecenie zostaje na swoim miejscu. To samo polecenie nie zapisuje
   się dwa razy.
 - Kierownik może dodać plik CSV, XLSX albo PDF z listą osób. Numery telefonów z pliku i z wiadomości nie trafiają do modelu.
@@ -612,7 +921,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 ## Ustalenia asystenta na okres grafiku
 
 - To, co kierownik zatwierdził w rozmowie, obowiązuje **w jednym okresie** i jest w zakładce „Ustalenia”. „Zasady” lokalu się
-  od tego nie zmieniają.
+  od tego nie zmieniają. Wyjątkiem jest polecenie „na stałe” albo o kilku lokalach: ono zmienia same „Zasady”.
 - Okres pamięta tylko zasady zmienione w rozmowie. Resztę bierze na bieżąco z „Zasad”.
 - Ustalenia zatwierdzone, zanim kierownik poprosił o dyspozycje, czekają i trafiają do okresu, o który poprosi.
 - Kierownik może w „Ustaleniach” zmienić kolejność, usunąć polecenie i przywrócić zasadzie ustawienie lokalu. „Zmień” otwiera
@@ -626,9 +935,21 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - Odpowiada na pytania o grafik, godziny, dyspozycje, prośby, oddane zmiany, powody braków i o to, gdzie co jest w aplikacji.
   Zna też święta w Polsce i podstawy prawa pracy, ale nie ocenia, czy konkretny grafik jest zgodny z prawem.
 - **Czyta te same dane co ekrany, z prawami osoby, która pisze.** Pracownik dowie się tylko tego, co widzi u siebie, i dodatkowo
-  zna swoją stawkę i wypłatę za każdą zmianę. Kierownik pyta o swoje lokale. Numery telefonów i kont nie trafiają do modelu.
+  zna swoją stawkę i wypłatę za każdą zmianę. Ustawienia, okresy i grafiki innego lokalu niż ten z rozmowy
+  asystent czyta właścicielowi i zespołowi Grafikomatu w całej firmie, a kierownikowi w lokalach, które prowadzi
+  („kto pracuje jutro w Bibicach?”). Numery telefonów i kont nie trafiają do modelu.
 - **Sumy liczy aplikacja, nie model**: godziny i wypłaty z dowolnego zakresu dni, według lokalu, stanowiska, dnia i osoby. Kwota
   albo suma, której nie ma w danych, zatrzymuje odpowiedź: model poprawia ją raz, a potem kierownik dostaje raport aplikacji.
+- **Model dostaje tylko to, czego potrzebuje pytanie.** Stawki i wypłaty trafiają do niego dopiero, gdy pytanie dotyczy
+  pieniędzy: zwykłe pytanie o grafik albo godziny ich nie niesie. Prośby pracowników asystent kierownika zna tak, jak
+  zrozumiała je aplikacja (kto, kiedy, co), bez dosłownego tekstu; pełny tekst kierownik czyta w „Dyspozycjach”. Z wcześniejszych
+  planów tej rozmowy pamięta kilka pierwszych zmian i liczbę pozostałych, a ostatni plan w całości. Wyłączone zasady zna
+  z nazwy, a ich opis doczytuje, gdy jest potrzebny.
+- **Ile godzin pracy potrzeba** w miesiącu albo w innych dniach, mówi także wtedy, gdy nie ma jeszcze grafiku. Aplikacja liczy
+  to z obsady, bez dni zamknięcia, razem i na stanowisko, tak samo jak przy układaniu grafiku. Gdy dzień tygodnia ma
+  zapasowy [zestaw zmian](#zestawy-zmian), liczy główny (albo ten wybrany dla daty) i mówi, że ułożony grafik może mieć
+  inne godziny.
+- **Kto co zmienił** („kto zmienił stawkę sprzedawcy?”): czyta „Historię zmian” lokalu z rozmowy, tyle ile widzi pytający.
 - **Długie listy** da się zawęzić datą, osobą, stanowiskiem i zmianą. Gdy lista i tak jest za długa, asystent wie, ile
   pozycji pominięto.
 - O funkcji, której nie zna, mówi, że jej nie zna. Na sprawy niezwiązane z pracą odpowiada krótką, stałą odmową.
@@ -638,10 +959,23 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 
 - „Asystent” jest **na każdym ekranie po zalogowaniu**: na telefonie to ostatnia zakładka na dole, na komputerze przycisk
   w prawym dolnym rogu. Rozmowa wysuwa się z prawej, a strona pod nią działa dalej.
-- Rozmowa kierownika dotyczy jednego lokalu: tego na ekranie, a poza lokalem ostatnio używanego. Przy kilku lokalach nad
-  rozmową jest jego nazwa. „Ten grafik” to okres z ekranu „Grafik” albo „Dyspozycje”.
+- Rozmowa kierownika dotyczy jednego lokalu: tego na ekranie, a poza lokalem ostatnio używanego. „Ten grafik” to okres
+  z ekranu „Grafik” albo „Dyspozycje”.
+- **Kto ma kilka lokali, ma nad rozmową listę „Lokal”** i przełącza rozmowę jednym wyborem, także wtedy, gdy na ekranie
+  jest inny lokal. Zawsze widać, o którym lokalu się pisze. Niewysłana wiadomość każdego lokalu zostaje w jego rozmowie.
+- **Jeden plan zmienia jeden lokal.** Gdy polecenie każe coś zmienić w innym lokalu tej osoby, asystent niczego nie
+  proponuje. Aplikacja mówi, którego lokalu to dotyczy, i pokazuje przycisk „Przejdź do rozmowy: Bibice”, który otwiera
+  tamtą rozmowę z tą wiadomością w polu do wysłania. Dzięki temu nie da się przez pomyłkę zatwierdzić zmiany w złym
+  lokalu. Wyjątkiem są ustawienia, które plan wymienia przy nazwie lokalu: „Zasady”, dni zamknięcia i obsada dnia.
+  Samo zdanie asystenta wystarcza też w starszej aplikacji na telefonie, która tego przycisku nie ma.
 - Rozmowa pracownika ma pod tytułem miesiąc albo okres, którego dotyczy.
-- Asystent pamięta 10 ostatnich wiadomości z tej rozmowy. Starsze zostają do przeczytania.
+- Rozmowa należy do **jednej osoby w jednej firmie**. Nikt inny w firmie jej nie czyta, także właściciel ani drugi kierownik
+  tego lokalu; z rozmowy pracownika kierownik widzi tylko zapisane prośby („Kto co czyta” w [Prośbach pracownika](#prośby-pracownika)).
+  Kto pracuje w dwóch firmach, ma dwie rozmowy, a asystent jednej nie sięgnie do danych drugiej.
+- Asystent pamięta 10 ostatnich wiadomości z tej rozmowy, a między rozmowami nic: na stałe jest tylko to, co zapisane i widoczne
+  na ekranie. Starsze wiadomości zostają do przeczytania.
+- **Rozmowa znika po 180 dniach** (Piotr, 31.12.2026). Zapisane prośby zostają, bo należą do historii grafiku, razem
+  z pytaniami asystenta, które ich dotyczyły. Zostają też ustalenia, zasady, grafik i „Historia zmian”.
 - Gdy pracuje, widać „Myślę…”. Gdy trwa to długo, rozmowa daje „Sprawdź odpowiedź”.
 - U kierownika Enter wysyła, a Shift+Enter dodaje wiersz. U pracownika wysyła tylko przycisk. Zamknięcie rozmowy nie kasuje
   niewysłanej wiadomości.
@@ -689,6 +1023,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   ani e-mailem.
 - **Zaproszenie** kierownik wysyła na numer telefonu, bez SMS-a. Osoba widzi je po zalogowaniu i przyjmuje albo odrzuca.
   Pracownika zaprasza kierownik lokalu, kierownika tylko właściciel firmy, a właściciela tylko zespół Grafikomatu.
+  Zaproszenie anuluje ten, kto może je wysłać.
   - Do każdego lokalu jest osobne zaproszenie. Gdy czeka ich kilka, ekran zaczyna się od liczby i listy lokali, a „Przyjmij
     wszystkie” załatwia je naraz. Na każde można też odpowiedzieć osobno.
   - Kto już gdzieś pracuje albo zarządza, widzi czekające zaproszenia na górze swoich ekranów, także w panelu kierownika.
@@ -710,6 +1045,7 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **Właściciel** firmy, w której ktoś jeszcze pracuje, przekazuje ją przy usuwaniu jednemu z kierowników. Bez kierownika konta
   nie usunie.
 - Ten sam numer może potem założyć nowe konto i zaczyna od zera. Konto administratora usuwa się tylko w panelu admina.
+- Usunięcie konta nie czeka 24 godzin jak inne usunięcia i czyści też to, co czeka na liście „Usunięte” („Cofanie usunięć”).
 
 ## Dostęp i subskrypcja
 
@@ -730,15 +1066,29 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   pomóc we wdrożeniu.
 - **Ludzie firmy go nie widzą** na listach, w grafiku ani w liczbie osób. Gdy coś zmieni, firma widzi „Zespół Grafikomatu”,
   a w bazie zostaje, która to osoba. Odznaczenie konta od razu zabiera dostęp.
-- **Panel zespołu** pokazuje wszystkie firmy z następnym krokiem wdrożenia, liczbą gotowych lokali, właścicielem i dostępem, z
-  wyszukiwaniem i filtrami. „Wdrożenie” firmy prowadzi krok po kroku: lokale, właściciel, dostęp. Lokal jest gotowy, gdy ma
-  stanowiska, zmiany, obsadę i choć jedną osobę.
+- **Panel zespołu** pokazuje wszystkie firmy, od założonej ostatnio, z datą założenia, następnym krokiem wdrożenia, liczbą
+  gotowych lokali, właścicielem i dostępem, z wyszukiwaniem i filtrami. „Wdrożenie” firmy prowadzi krok po kroku: lokale,
+  właściciel, dostęp. Lokal jest gotowy, gdy ma stanowiska, zmiany, obsadę i choć jedną osobę.
 - Zespół zakłada firmę „Załóż firmę” (każda ma okres próbny) i zaprasza właściciela.
 - **Dostęp bez kodu**: zespół wpisuje ostatni dzień i notatkę, najwyżej 3 lata naprzód. Panel pokazuje historię zmian.
 - **Środki na kontach**: na górnym pasku panelu są dwie małe liczby, ile zostało na koncie Szybkiego SMS-a (kody
   logowania, w złotych) i OpenRouter (asystent, w dolarach). Są czytane z tych usług przy każdym wejściu. Gdy którejś nie
   da się odczytać, zamiast niej jest kreska, a powód widać po najechaniu myszką. Widzi je tylko zespół.
 - Panel jest tylko na stronie i nie ma asystenta.
+
+## Panel admina
+
+- Panel pod `/api/admin/` jest dla superadmina: podgląd wszystkiego, co jest w bazie, i rzadkie poprawki. Firmy go nie widzą.
+- **Najnowsze jest na górze każdej listy** (Piotr, 31.12.2026), żeby dało się na bieżąco śledzić, co się dzieje. Data, według
+  której lista jest ułożona, stoi w pierwszej kolumnie, a w ustawieniach pierwsza jest nazwa. Ustawienia bez daty zaczynają się
+  od firm założonych ostatnio.
+- **„Co nowego”** na stronie startowej to jedna lista ostatnich zdarzeń ze wszystkich firm: nowe firmy i konta, zaproszenia,
+  umowy, dostęp, grafiki, dyspozycje, wiadomości do asystenta, urlopy, usunięte rzeczy, inne godziny i oddane zmiany. Mówi,
+  co się stało, gdzie i kiedy, i prowadzi do szczegółów. Kilka takich samych zdarzeń z rzędu to jeden wiersz z liczbą.
+- „Co nowego” nie pokazuje treści wiadomości, numerów telefonu ani kodów. Konto z ograniczonymi prawami widzi tylko zdarzenia
+  z list, które może otworzyć.
+- Menu jest ułożone według tego, do czego lista służy: Na bieżąco, Firmy i ludzie, Grafiki i dyspozycje, Dostęp i kody,
+  Ustawienia lokali, Techniczne.
 
 # Aplikacje i strona publiczna
 
@@ -830,6 +1180,9 @@ i w aplikacji:
 
 - **Każdy przycisk to wypukłe pudełko** z ciemniejszą krawędzią u dołu. Są trzy rodzaje: główny (najwyżej jeden na ekranie),
   zwykły i cichy. Nie ma przycisków z samych słów. Zakładki to nie przyciski: mają ikonę i słowo.
+- **Przyciski pomocnicze są mniejsze**: przykładowe polecenia dla asystenta, „Jak działa asystent”, „O prośbach i Twoich
+  danych”, historia, zakończone wpisy i rzadko potrzebne pola. Są niskie, mają cienką ramkę i czarny napis, stoją obok
+  siebie i nie zajmują całej szerokości, ale palcem trafia się w nie tak samo łatwo.
 - **Podkreślenie znaczy link** w treści zdania. **Niebieski znaczy „da się stuknąć”.**
 - **Ramki kontrolek** mają kontrast co najmniej 3:1 z tłem. Jasna linia jest tylko dla kart i podziałów.
 - **Zwijane sekcje** wyglądają jak przyciski i mają strzałkę po prawej.
@@ -853,6 +1206,7 @@ godziny i stanowiska są prawdopodobne, ludzie wymyśleni.
 
 - Nie sprawdza zgodności z Kodeksem pracy ani umów i nie prowadzi ewidencji czasu pracy.
 - Nie liczy podatków, składek ani dodatku za święto, a kosztu pracy nie bierze pod uwagę przy układaniu.
-- Nie ma wniosków urlopowych, zadań na zmianie ani płatności online.
+- Nie liczy wymiaru urlopu ani jego rodzajów: „Urlopy” to dni i zgoda kierownika. Nie ma zadań na zmianie ani płatności
+  online.
 - Nie proponuje kilku wariantów grafiku obok siebie. Zamiast tego jest „Ułóż inaczej” i lista wersji.
 - Nie układa grafiku sam z siebie.

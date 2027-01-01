@@ -27,11 +27,14 @@ import type {
   ClosureIn,
   ClosureOut,
   DayStaffingIn,
+  DeletedOut,
   EmployeeIn,
   EmployeeOut,
   ErrorOut,
   JobHoursOut,
   LocationSetupOut,
+  NeededHoursOut,
+  NeededHoursParams,
   PositionIn,
   PositionOut,
   RemoveEmployeeParams,
@@ -61,6 +64,163 @@ const withQueryKey = <T extends object, K>(query: T, queryKey: K): T & { queryKe
   }
   return result;
 };
+
+export type neededHoursResponse200 = {
+  data: NeededHoursOut
+  status: 200
+}
+
+export type neededHoursResponse400 = {
+  data: ErrorOut
+  status: 400
+}
+
+export type neededHoursResponse403 = {
+  data: ErrorOut
+  status: 403
+}
+
+export type neededHoursResponse404 = {
+  data: ErrorOut
+  status: 404
+}
+
+export type neededHoursResponseSuccess = (neededHoursResponse200) & {
+  headers: Headers;
+};
+export type neededHoursResponseError = (neededHoursResponse400 | neededHoursResponse403 | neededHoursResponse404) & {
+  headers: Headers;
+};
+
+export type neededHoursResponse = (neededHoursResponseSuccess | neededHoursResponseError)
+
+export const getNeededHoursUrl = (locationId: string,
+    params: NeededHoursParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/locations/${locationId}/needed-hours?${stringifiedParams}` : `/api/locations/${locationId}/needed-hours`
+}
+
+/**
+ * Hours of work the location's staffing asks for on these days, also before there is a schedule.
+ * @summary Needed Hours
+ */
+export const neededHours = async (locationId: string,
+    params: NeededHoursParams, options?: Parameters<typeof apiFetch>[1]): Promise<neededHoursResponse> => {
+
+  return apiFetch<neededHoursResponse>(getNeededHoursUrl(locationId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getNeededHoursQueryKey = (locationId: string,
+    params?: NeededHoursParams,) => {
+    return [
+    `/api/locations/${locationId}/needed-hours`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getNeededHoursQueryOptions = <TData = Awaited<ReturnType<typeof neededHours>>, TError = ErrorOut>(locationId: string,
+    params: NeededHoursParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getNeededHoursQueryKey(locationId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof neededHours>>> = ({ signal }) => neededHours(locationId,params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: locationId !== null && locationId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type NeededHoursQueryResult = NonNullable<Awaited<ReturnType<typeof neededHours>>>
+export type NeededHoursQueryError = ErrorOut
+
+
+/**
+ * Hours of work the location's staffing asks for on these days, also before there is a schedule.
+ * @summary Needed Hours
+ */
+export function useNeededHours<TData = Awaited<ReturnType<typeof neededHours>>, TError = ErrorOut>(
+ locationId: string,
+    params: NeededHoursParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof neededHours>>,
+          TError,
+          Awaited<ReturnType<typeof neededHours>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hours of work the location's staffing asks for on these days, also before there is a schedule.
+ * @summary Needed Hours
+ */
+export function useNeededHours<TData = Awaited<ReturnType<typeof neededHours>>, TError = ErrorOut>(
+ locationId: string,
+    params: NeededHoursParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof neededHours>>,
+          TError,
+          Awaited<ReturnType<typeof neededHours>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hours of work the location's staffing asks for on these days, also before there is a schedule.
+ * @summary Needed Hours
+ */
+export function useNeededHours<TData = Awaited<ReturnType<typeof neededHours>>, TError = ErrorOut>(
+ locationId: string,
+    params: NeededHoursParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * Hours of work the location's staffing asks for on these days, also before there is a schedule.
+ * @summary Needed Hours
+ */
+export function useNeededHours<TData = Awaited<ReturnType<typeof neededHours>>, TError = ErrorOut>(
+ locationId: string,
+    params: NeededHoursParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof neededHours>>, TError, TData>>, request?: SecondParameter<typeof apiFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getNeededHoursQueryOptions(locationId,params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
 
 export type locationSetupResponse200 = {
   data: LocationSetupOut
@@ -449,9 +609,9 @@ export const useUpdatePosition = <TError = ErrorOut,
       > => {
       return useMutation(getUpdatePositionMutationOptions(options), queryClient);
     }
-    export type deletePositionResponse204 = {
-  data: void
-  status: 204
+    export type deletePositionResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deletePositionResponse402 = {
@@ -474,7 +634,7 @@ export type deletePositionResponse409 = {
   status: 409
 }
 
-export type deletePositionResponseSuccess = (deletePositionResponse204) & {
+export type deletePositionResponseSuccess = (deletePositionResponse200) & {
   headers: Headers;
 };
 export type deletePositionResponseError = (deletePositionResponse402 | deletePositionResponse403 | deletePositionResponse404 | deletePositionResponse409) & {
@@ -493,7 +653,8 @@ export const getDeletePositionUrl = (positionId: string,) => {
 
 /**
  * Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden
- * (old schedules still show its name), so the manager can always get rid of it.
+ * (old schedules still show its name), so the manager can always get rid of it. For a day it can be restored
+ * (docs/plan.md, section 96).
  * @summary Delete Position
  */
 export const deletePosition = async (positionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deletePositionResponse> => {
@@ -547,7 +708,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Also removes its staffing and takes it from people. A position that a saved schedule uses is kept hidden
- * (old schedules still show its name), so the manager can always get rid of it.
+ * (old schedules still show its name), so the manager can always get rid of it. For a day it can be restored
+ * (docs/plan.md, section 96).
  * @summary Delete Position
  */
 export const useDeletePosition = <TError = ErrorOut,
@@ -814,9 +976,9 @@ export const useUpdateShiftType = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateShiftTypeMutationOptions(options), queryClient);
     }
-    export type deleteShiftTypeResponse204 = {
-  data: void
-  status: 204
+    export type deleteShiftTypeResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deleteShiftTypeResponse402 = {
@@ -839,7 +1001,7 @@ export type deleteShiftTypeResponse409 = {
   status: 409
 }
 
-export type deleteShiftTypeResponseSuccess = (deleteShiftTypeResponse204) & {
+export type deleteShiftTypeResponseSuccess = (deleteShiftTypeResponse200) & {
   headers: Headers;
 };
 export type deleteShiftTypeResponseError = (deleteShiftTypeResponse402 | deleteShiftTypeResponse403 | deleteShiftTypeResponse404 | deleteShiftTypeResponse409) & {
@@ -857,7 +1019,8 @@ export const getDeleteShiftTypeUrl = (shiftTypeId: string,) => {
 }
 
 /**
- * Removes its staffing too. Saved schedules keep their shifts (with the hours copied).
+ * Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be
+ * restored (docs/plan.md, section 96).
  * @summary Delete Shift Type
  */
 export const deleteShiftType = async (shiftTypeId: string, options?: Parameters<typeof apiFetch>[1]): Promise<deleteShiftTypeResponse> => {
@@ -910,7 +1073,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteShiftTypeMutationVariables = {shiftTypeId: string}
 
     /**
- * Removes its staffing too. Saved schedules keep their shifts (with the hours copied).
+ * Removes its staffing too. Saved schedules keep their shifts (with the hours copied). For a day it can be
+ * restored (docs/plan.md, section 96).
  * @summary Delete Shift Type
  */
 export const useDeleteShiftType = <TError = ErrorOut,
@@ -966,8 +1130,8 @@ export const getSaveStaffingUrl = (locationId: string,) => {
 }
 
 /**
- * The whole weekly table at once: how many people of each position every shift needs on each weekday.
- * Cells with 0 (or left out) mean nobody.
+ * The whole weekly table at once: how many people of each position every shift needs on each weekday, and the spare
+ * sets of shifts. Cells with 0 (or left out) mean nobody.
  * @summary Save Staffing
  */
 export const saveStaffing = async (locationId: string,
@@ -1035,8 +1199,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SaveStaffingMutationVariables = {locationId: string;data: StaffingIn}
 
     /**
- * The whole weekly table at once: how many people of each position every shift needs on each weekday.
- * Cells with 0 (or left out) mean nobody.
+ * The whole weekly table at once: how many people of each position every shift needs on each weekday, and the spare
+ * sets of shifts. Cells with 0 (or left out) mean nobody.
  * @summary Save Staffing
  */
 export const useSaveStaffing = <TError = ErrorOut,
@@ -1306,9 +1470,9 @@ export const useCreateClosure = <TError = ErrorOut,
       > => {
       return useMutation(getCreateClosureMutationOptions(options), queryClient);
     }
-    export type deleteClosureResponse204 = {
-  data: void
-  status: 204
+    export type deleteClosureResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type deleteClosureResponse402 = {
@@ -1326,7 +1490,7 @@ export type deleteClosureResponse404 = {
   status: 404
 }
 
-export type deleteClosureResponseSuccess = (deleteClosureResponse204) & {
+export type deleteClosureResponseSuccess = (deleteClosureResponse200) & {
   headers: Headers;
 };
 export type deleteClosureResponseError = (deleteClosureResponse402 | deleteClosureResponse403 | deleteClosureResponse404) & {
@@ -1920,9 +2084,9 @@ export const useUpdateEmployee = <TError = ErrorOut,
       > => {
       return useMutation(getUpdateEmployeeMutationOptions(options), queryClient);
     }
-    export type removeEmployeeResponse204 = {
-  data: void
-  status: 204
+    export type removeEmployeeResponse200 = {
+  data: DeletedOut
+  status: 200
 }
 
 export type removeEmployeeResponse402 = {
@@ -1945,7 +2109,7 @@ export type removeEmployeeResponse409 = {
   status: 409
 }
 
-export type removeEmployeeResponseSuccess = (removeEmployeeResponse204) & {
+export type removeEmployeeResponseSuccess = (removeEmployeeResponse200) & {
   headers: Headers;
 };
 export type removeEmployeeResponseError = (removeEmployeeResponse402 | removeEmployeeResponse403 | removeEmployeeResponse404 | removeEmployeeResponse409) & {
@@ -1972,9 +2136,10 @@ export const getRemoveEmployeeUrl = (employeeId: string,
 
 /**
  * Remove the person from a location (`location_id`, by default their main one). From their only location
- * it is for good: shifts in saved schedules and their hours stay; a plain employee loses access to the company
- * and can come back only through a new invitation. From one of several locations only that location goes; the
- * person keeps working in the others (docs/plan.md, section 27).
+ * it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
+ * access to the company and can come back only through a new invitation. From one of several locations only that
+ * location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
+ * removed only by the owner (section 84). For a day the removal can be undone (section 96).
  * @summary Remove Employee
  */
 export const removeEmployee = async (employeeId: string,
@@ -2029,9 +2194,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     /**
  * Remove the person from a location (`location_id`, by default their main one). From their only location
- * it is for good: shifts in saved schedules and their hours stay; a plain employee loses access to the company
- * and can come back only through a new invitation. From one of several locations only that location goes; the
- * person keeps working in the others (docs/plan.md, section 27).
+ * it is for good: past shifts and their hours stay, shifts ahead become empty places; a plain employee loses
+ * access to the company and can come back only through a new invitation. From one of several locations only that
+ * location goes; the person keeps working in the others (docs/plan.md, section 27). Managers and the owner are
+ * removed only by the owner (section 84). For a day the removal can be undone (section 96).
  * @summary Remove Employee
  */
 export const useRemoveEmployee = <TError = ErrorOut,

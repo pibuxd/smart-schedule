@@ -30,11 +30,12 @@ const change = (over = {}) => ({
   ...over,
 })
 
-const report = (rows: unknown[] = [], pay: number | null = null, month = '2026-11') => ({
+const report = (rows: unknown[] = [], pay: number | null = null, month = '2026-11', weeks: unknown[] = [], total = 0) => ({
   month,
   locations: [{ id: 'l1', name: 'Rynek' }],
   rows,
-  total: 0,
+  weeks,
+  total,
   latest_month: null,
   pay,
   supplements_pay: pay == null ? null : 36,
@@ -71,7 +72,7 @@ const handoverShift = (over = {}) => ({
   employee_name: 'Anna Wróbel',
   started: true,
   offer_id: null,
-  worked: null,
+  changed_from: null,
   hours_report: null,
   ...over,
 })
@@ -82,15 +83,19 @@ function api({
   rows = [row()],
   pay = null as number | null,
   month = '2026-11',
+  weeks = [] as unknown[],
+  total = 0,
   shifts = [handoverShift()],
+  problems = [] as string[],
 } = {}) {
   return mockApi((method, path) => {
+    if (method === 'POST' && path === '/api/assignments/as1/hours/check') return [200, { problems }]
     if (path === '/api/manager/hours-changes') return [200, { pending, recent, waiting: pending.length }]
     if (method === 'POST' && path.endsWith('/approve')) return [200, change({ status: 'approved' })]
     if (method === 'POST' && path.endsWith('/reject')) return [200, change({ status: 'rejected' })]
     if (method === 'POST' && path === '/api/assignments/as1/hours')
-      return [200, { assignment_id: 'as1', planned_start_time: '06:00', planned_end_time: '14:00', worked: null }]
-    if (path === '/api/reports/hours') return [200, report(rows, pay, month)]
+      return [200, { assignment_id: 'as1', start_time: '06:00', end_time: '12:00', changed_from: null }]
+    if (path === '/api/reports/hours') return [200, report(rows, pay, month, weeks, total)]
     if (path === '/api/manager/overview') return [200, { locations: [{ id: 'l1', name: 'Rynek' }] }]
     if (path === '/api/locations/l1/handover-shifts') return [200, shifts]
     return [404, { detail: 'Nie ma.' }]
@@ -115,7 +120,32 @@ describe('HoursScreen: other hours', () => {
     expect(item).toHaveTextContent('6:00–15:30 zamiast 6:00–14:00: nadgodziny: +1 h 30 min')
     expect(item).toHaveTextContent('Powód: Inwentaryzacja')
     fireEvent.click(within(item).getByRole('button', { name: 'Zatwierdź: Anna Wróbel' }))
-    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/hours-changes/h1/approve')).toBe(true))
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/hours-changes/h1/approve')?.body).toEqual({ force: false }))
+    expect(calls.find((c) => c.url === '/api/assignments/as1/hours/check')?.body).toEqual({ start_time: '06:00', end_time: '15:30' })
+  })
+
+  it('names what the reported hours break and approves them only after "Zatwierdź mimo to"', async () => {
+    const problem = 'Anna Wróbel ma za mało odpoczynku.'
+    const calls = api({ problems: [problem] })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Zatwierdź: Anna Wróbel' }))
+    const question = await screen.findByRole('alertdialog', { name: 'Zatwierdzić mimo to?' })
+    expect(question).toHaveTextContent(problem)
+    fireEvent.click(within(question).getByRole('button', { name: 'Anuluj' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Zatwierdź: Anna Wróbel' }))
+    expect(calls.some((c) => c.url === '/api/hours-changes/h1/approve')).toBe(false)
+    fireEvent.click(await screen.findByRole('button', { name: 'Zatwierdź mimo to' }))
+    await waitFor(() => expect(calls.find((c) => c.url === '/api/hours-changes/h1/approve')?.body).toEqual({ force: true }))
+  })
+
+  it('tells a changed plan from overtime among the decisions', async () => {
+    const plan = { status: 'approved', by_manager: true, decided_by_name: 'Menedżer', start_time: '11:00', end_time: '18:00' }
+    api({ recent: [change({ ...plan, id: 'h0', in_advance: true, difference_minutes: 0 })] })
+    show()
+    fireEvent.click(await screen.findByText('Ostatnie decyzje'))
+    const row = (await screen.findByText('Zmienione przez kierownika (Menedżer)')).closest('li')!
+    expect(row).toHaveTextContent('11:00–18:00 zamiast 6:00–14:00')
+    expect(row).not.toHaveTextContent(/nadgodziny|krócej|tyle samo/)
   })
 
   it('rejects a report, and shows decisions in a fold', async () => {
@@ -189,6 +219,63 @@ describe('HoursScreen: other hours', () => {
     expect(screen.queryByText(/Wpisz stawki/)).not.toBeInTheDocument()
   })
 
+  it('switches between the whole month and every week apart, also after the month is changed', async () => {
+    const weeks = [
+      { start: '2026-11-01', end: '2026-11-01', hours: 0 },
+      { start: '2026-11-02', end: '2026-11-08', hours: 53.5 },
+      { start: '2026-11-09', end: '2026-11-15', hours: 48 },
+      { start: '2026-11-16', end: '2026-11-22', hours: 0 },
+      { start: '2026-11-23', end: '2026-11-29', hours: 0 },
+      { start: '2026-11-30', end: '2026-11-30', hours: 0 },
+    ]
+    const anna = row({ by_week: [0, 33.5, 48, 0, 0, 0] })
+    const ewa = row({ employee_id: 'e2', name: 'Ewa Nowak', total: 20, by_week: [0, 20, 0, 0, 0, 0], elsewhere: true })
+    api({ pending: [], rows: [anna, ewa], pay: 2559.1, weeks, total: 101.5 })
+    show()
+    const month = await screen.findByRole('button', { name: 'Cały miesiąc' })
+    expect(month).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Wypłata brutto')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Tygodnie' }))
+    const table = screen.getByRole('table', { name: 'Godziny w tygodniach' })
+    expect(within(table).getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Osoba',
+      '1.11',
+      '2–8.11',
+      '9–15.11',
+      '16–22.11',
+      '23–29.11',
+      '30.11',
+      'Razem godzin',
+    ])
+    const cells = (name: string) =>
+      [...within(table).getByText(name).closest('tr')!.querySelectorAll('td')].slice(1).map((td) => td.textContent)
+    expect(cells('Anna Wróbel')).toEqual(['–', '33,5', '48', '–', '–', '–', '81,5'])
+    expect(cells('Razem')).toEqual(['–', '53,5', '48', '–', '–', '–', '101,5'])
+    expect(within(table).getByText(/więc suma jest niepełna/)).toBeInTheDocument()
+    expect(screen.getByText('Tydzień na przełomie miesięcy ma tu tylko dni z tego miesiąca.')).toBeInTheDocument()
+    expect(screen.queryByText('Wypłata brutto')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Poprzedni miesiąc' }))
+    expect(await screen.findByRole('table', { name: 'Godziny w tygodniach' })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cały miesiąc' }))
+    expect(screen.queryByRole('table', { name: 'Godziny w tygodniach' })).not.toBeInTheDocument()
+    expect(screen.getByText('Wypłata brutto')).toBeInTheDocument()
+  })
+
+  it('says nothing about cut weeks in a month of whole weeks', async () => {
+    const weeks = [1, 8, 15, 22].map((day) => ({
+      start: `2027-02-${String(day).padStart(2, '0')}`,
+      end: `2027-02-${String(day + 6).padStart(2, '0')}`,
+      hours: 8,
+    }))
+    api({ pending: [], rows: [row({ total: 32, by_week: [8, 8, 8, 8] })], weeks, month: '2027-02' })
+    show()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tygodnie' }))
+    expect(screen.getByRole('columnheader', { name: '22–28.02' })).toBeInTheDocument()
+    expect(screen.queryByText(/na przełomie miesięcy/)).not.toBeInTheDocument()
+  })
+
   it('says nothing about shifts ahead in a month that has ended', async () => {
     api({ pending: [], rows: [row({ longer: 0, pay: 2559.1 })], pay: 2559.1, month: '2026-10' })
     show()
@@ -227,7 +314,57 @@ describe('HoursScreen: other hours', () => {
         start_time: '06:00',
         end_time: '12:00',
         reason: 'źle się czuła',
+        force: false,
       }),
+    )
+  })
+
+  it('asks before saving hours that break a rule, and forgets the question when they change', async () => {
+    const problem = 'Anna Wróbel ma za mało odpoczynku.'
+    const calls = api({ pending: [], problems: [problem] })
+    show()
+    fireEvent.click(await screen.findByText('Zmień godziny sam'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Zmień godziny: Anna Wróbel' }))
+    const sheet = await screen.findByRole('dialog')
+    fireEvent.change(within(sheet).getByLabelText('Do'), { target: { value: '22:00' } })
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Zapisz godziny' }))
+    expect(await within(sheet).findByRole('alertdialog', { name: 'Zapisać mimo to?' })).toHaveTextContent(problem)
+    fireEvent.change(within(sheet).getByLabelText('Do'), { target: { value: '21:00' } })
+    expect(within(sheet).queryByRole('alertdialog')).not.toBeInTheDocument()
+    expect(calls.some((c) => c.url === '/api/assignments/as1/hours')).toBe(false)
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Zapisz godziny' }))
+    fireEvent.click(await within(sheet).findByRole('button', { name: 'Zapisz mimo to' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.url === '/api/assignments/as1/hours')?.body).toMatchObject({ end_time: '21:00', force: true }),
+    )
+  })
+
+  it('says a shift ahead gets longer or shorter, with no word of overtime', async () => {
+    api({ pending: [], shifts: [handoverShift({ started: false })] })
+    show()
+    fireEvent.click(await screen.findByText('Zmień godziny sam'))
+    fireEvent.click(await screen.findByRole('button', { name: 'Zmień godziny: Anna Wróbel' }))
+    const sheet = await screen.findByRole('dialog')
+    fireEvent.change(within(sheet).getByLabelText('Do'), { target: { value: '16:00' } })
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Zmiana dłuższa o 2 h.')
+  })
+
+  it('counts from the hours before the change and brings them back', async () => {
+    const before = { start_time: '06:00', end_time: '14:00', difference_minutes: 60, by_manager: true }
+    const changed = handoverShift({ changed_from: before })
+    changed.shift = { ...changed.shift, end_time: '15:00', hours: 9 }
+    const calls = api({ pending: [], shifts: [changed] })
+    show()
+    fireEvent.click(await screen.findByText('Zmień godziny sam'))
+    expect(await screen.findByText(/6:00–15:00 \(wcześniej 6:00–14:00\), Sprzedawca/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Zmień godziny: Anna Wróbel' }))
+    const sheet = await screen.findByRole('dialog')
+    expect(sheet).toHaveTextContent('Teraz w grafiku 6:00–15:00. Wcześniej było 6:00–14:00.')
+    fireEvent.change(within(sheet).getByLabelText('Do'), { target: { value: '16:00' } })
+    expect(within(sheet).getByRole('status')).toHaveTextContent('Nadgodziny: +2 h')
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Przywróć 6:00–14:00' }))
+    await waitFor(() =>
+      expect(calls.find((c) => c.url === '/api/assignments/as1/hours')?.body).toMatchObject({ start_time: '06:00', end_time: '14:00' }),
     )
   })
 
