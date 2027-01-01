@@ -51,16 +51,18 @@ const sumOf = (numbers: number[]) => Math.round(numbers.reduce((sum, n) => sum +
 
 /** Each person's hours in this schedule and altogether; who has fewer than their job or target asks for is marked. */
 export function PeopleHours({ data }: { data: VersionOut }) {
+  // Two columns only when they differ: somebody works in other locations too, or has had their hours changed.
+  const apart = data.employees.some((e) => (e.hours_total ?? 0) !== e.hours)
   const underJob = data.employees.filter((e) => e.job_fte && (e.hours_missing ?? 0) > 0).length
   return (
     <Section
       title="Godziny osób w tym grafiku"
       description={
-        'Suma to godziny z tego grafiku i z opublikowanych grafików innych lokali w tych samych dniach, także zmienione ' +
-        'później (np. nadgodziny). Cel i maksimum są na dni tego grafiku. Etat to 8 godzin za każdy dzień ' +
-        'od poniedziałku do piątku, minus 8 za każde święto poza niedzielą (Kodeks pracy, art. 130). Urlop i zwolnienie ' +
-        'lekarskie zmniejszają te godziny, ale aplikacja ich nie odejmuje. Jeśli okres rozliczeniowy jest dłuższy niż ' +
-        'ten grafik, brakujące godziny można zaplanować później w tym okresie.'
+        'Godziny są z tego grafiku. „Suma” dolicza opublikowane grafiki innych lokali w tych samych dniach i późniejsze ' +
+        'zmiany (np. nadgodziny); widać ją, gdy jest co doliczyć. Cel i maksimum są na dni tego grafiku. Etat to ' +
+        '8 godzin za każdy dzień od poniedziałku do piątku, minus 8 za każde święto poza niedzielą (Kodeks pracy, ' +
+        'art. 130). Urlop i zwolnienie lekarskie zmniejszają te godziny, ale aplikacja ich nie odejmuje. Jeśli okres ' +
+        'rozliczeniowy jest dłuższy niż ten grafik, brakujące godziny można zaplanować później w tym okresie.'
       }
     >
       {underJob > 0 && (
@@ -78,7 +80,7 @@ export function PeopleHours({ data }: { data: VersionOut }) {
               <th className="px-3 py-2">Osoba</th>
               <th className="px-3 py-2 text-right">Zmiany</th>
               <th className="px-3 py-2 text-right">Godziny</th>
-              <th className="px-3 py-2 text-right">Suma</th>
+              {apart && <th className="px-3 py-2 text-right">Suma</th>}
               <th className="px-3 py-2 text-right">Cel / maks.</th>
             </tr>
           </thead>
@@ -99,12 +101,14 @@ export function PeopleHours({ data }: { data: VersionOut }) {
                       {!e.active && <span className="block text-sm text-ink-muted">wyłączony z grafiku</span>}
                     </td>
                     <td className="px-3 py-2 text-right">{e.shifts}</td>
-                    <td className="px-3 py-2 text-right">
-                      {hoursOrDash(e.hours)}
-                      {elsewhere > 0 && (
-                        <span className="block text-sm text-ink-muted">+{hoursOrDash(elsewhere)} w innych lokalach</span>
-                      )}
-                    </td>
+                    {apart && (
+                      <td className="px-3 py-2 text-right">
+                        {hoursOrDash(e.hours)}
+                        {elsewhere > 0 && (
+                          <span className="block text-sm text-ink-muted">+{hoursOrDash(elsewhere)} w innych lokalach</span>
+                        )}
+                      </td>
+                    )}
                     <td className={cn('px-3 py-2 text-right font-semibold', over && 'text-cannot')}>
                       {hoursOrDash(total)}
                       {over && <span className="block text-sm">ponad maks.</span>}
@@ -116,7 +120,7 @@ export function PeopleHours({ data }: { data: VersionOut }) {
                   {/* In a row of its own: beside the numbers, a phone broke it into five lines. */}
                   {missing > 0 && (
                     <tr className="border-b border-grid">
-                      <td colSpan={5} className="px-3 pb-2">
+                      <td colSpan={apart ? 5 : 4} className="px-3 pb-2">
                         <Tag tone={e.job_fte ? 'problem' : 'wait'}>
                           <AlertTriangle aria-hidden="true" size={16} className="shrink-0" />
                           <span className="sr-only">{e.name}: </span>
@@ -135,7 +139,9 @@ export function PeopleHours({ data }: { data: VersionOut }) {
                 Razem
               </th>
               <td className="px-3 py-2 text-right">{sumOf(data.employees.map((e) => e.shifts))}</td>
-              <td className="px-3 py-2 text-right">{hoursOrDash(sumOf(data.employees.map((e) => e.hours)))}</td>
+              {apart && (
+                <td className="px-3 py-2 text-right">{hoursOrDash(sumOf(data.employees.map((e) => e.hours)))}</td>
+              )}
               <td className="px-3 py-2 text-right">
                 {hoursOrDash(sumOf(data.employees.map((e) => e.hours_total ?? 0)))}
               </td>

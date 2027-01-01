@@ -119,6 +119,14 @@ describe('ScheduleScreen', () => {
     expect(screen.getByText(/Mniej godzin, niż wynosi etat: 1 osoba/)).toBeInTheDocument()
   })
 
+  it('has one column of hours when nobody has any besides this schedule', async () => {
+    api()
+    show()
+    const table = await screen.findByRole('table', { name: 'Godziny osób w tym grafiku' })
+    expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Osoba', 'Zmiany', 'Godziny', 'Cel / maks.'])
+    expect(within(table).getByText('Razem').closest('tr')).toHaveTextContent(/^Razem216$/)
+  })
+
   it('folds the rules and the unmet requests, with what is inside said in the heading', async () => {
     api()
     show()
