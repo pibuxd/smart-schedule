@@ -12,6 +12,7 @@ from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.http import content_disposition_header
 from ninja import Field, Router, Schema
+from ninja.errors import HttpError
 from ninja.responses import Status
 
 from apps.core import xlsx
@@ -20,7 +21,15 @@ from apps.core.schemas import DeletedOut, ErrorOut
 from apps.scheduling import asking, periods
 from apps.scheduling.editing import manual_changes_in
 from apps.scheduling.generation import ACTIVE, cancel_generation, request_generation
-from apps.scheduling.models import Assignment, AssignmentEvent, GenerationRun, SchedulePeriod, ScheduleVersion, Shift
+from apps.scheduling.models import (
+    MOVED,
+    Assignment,
+    AssignmentEvent,
+    GenerationRun,
+    SchedulePeriod,
+    ScheduleVersion,
+    Shift,
+)
 from apps.scheduling.periods import add_period, move_deadline
 from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile, Position, ShiftType, works_in_q
@@ -83,11 +92,23 @@ class AskAvailabilityOut(Schema):
     notified: int
 
 
+class FlexIn(Schema):
+    """How far the hours of shifts may move, in minutes (`engine.flex.Flex`)."""
+
+    minutes: int = Field(ge=30, le=240, multiple_of=30)
+    shortest: int = Field(ge=60, le=720, multiple_of=30)
+    longest: int = Field(ge=120, le=960, multiple_of=30)
+    # A handover moves on every position at once; otherwise each position moves by itself.
+    together: bool = False
+
+
 class GenerateIn(Schema):
     # One period, or periods of several locations ("arrange all"): each location gets its own run.
     period_ids: list[UUID] = Field(min_length=1, max_length=50)
     # "Ułóż inaczej": the new schedule has to differ clearly from the period's latest versions.
     different: bool = False
+    # "Ułóż z widełkami": where the usual hours leave a place empty, hours may move within these limits.
+    flex: FlexIn | None = None
 
 
 class ScoresOut(Schema):
@@ -118,6 +139,8 @@ class GenerationRunOut(Schema):
     status: RunStatus
     # Asked to differ clearly from the latest versions ("Ułóż inaczej").
     different: bool
+    # Hours were allowed to move ("Ułóż z widełkami").
+    flex: bool = False
     solver_status: SolverStatus
     period_ids: list[UUID]
     created_at: datetime
@@ -139,6 +162,14 @@ def _periods_out(periods: Sequence[SchedulePeriod]) -> list[PeriodOut]:
     if not periods:
         return []
     company_id, location_id = periods[0].company_id, periods[0].location_id
+    # Runs before versions: an arranging that ends between the two reads then shows as still going on (the screen
+    # asks again when it ends), never as over with the schedule from before it, which nothing would correct.
+    active = dict(
+        GenerationRun.objects.for_company(company_id)
+        .filter(status__in=ACTIVE, periods__in=periods)
+        .order_by("created_at")
+        .values_list("periods", "pk")
+    )
     versions: dict[UUID, list] = defaultdict(list)
     for pk, period_id, status in (
         ScheduleVersion.objects.for_company(company_id)
@@ -148,12 +179,6 @@ def _periods_out(periods: Sequence[SchedulePeriod]) -> list[PeriodOut]:
     ):
         versions[period_id].append((pk, status))
     manual = manual_changes_in([rows[0][0] for rows in versions.values()])
-    active = dict(
-        GenerationRun.objects.for_company(company_id)
-        .filter(status__in=ACTIVE, periods__in=periods)
-        .order_by("created_at")
-        .values_list("periods", "pk")
-    )
     missing = _missing_availability(company_id, location_id, periods)
     short = experienced_shortages(company_id, location_id, [(p.start, p.end) for p in periods])
     result = []
@@ -213,6 +238,7 @@ def _run_out(run: GenerationRun) -> GenerationRunOut:
         id=run.id,
         status=run.status,
         different=run.different,
+        flex=run.flex is not None,
         solver_status=run.solver_status,
         period_ids=sorted(run.periods.values_list("id", flat=True), key=str),
         created_at=run.created_at,
@@ -302,7 +328,12 @@ def generate_schedule(request, payload: GenerateIn):
     ids = list(dict.fromkeys(payload.period_ids))
     ctx, first = context_for(request, SchedulePeriod, ids[0])
     periods = [first] + [ctx.get(SchedulePeriod, pk=pk) for pk in ids[1:]]
-    runs = request_generation(ctx, periods, different=payload.different)
+    flex = payload.flex.dict() if payload.flex else None
+    if flex and payload.different:
+        raise HttpError(400, "Wybierz jedno: „Ułóż inaczej” albo „Ułóż z widełkami”.")
+    if flex and flex["shortest"] > flex["longest"]:
+        raise HttpError(400, "Najkrótsza zmiana nie może być dłuższa niż najdłuższa.")
+    runs = request_generation(ctx, periods, different=payload.different, flex=flex)
     return Status(202, [_run_out(run) for run in runs])
 
 
@@ -645,6 +676,8 @@ class VersionShiftOut(Schema):
     hours_report: WaitingHoursOut | None = None
     # The manager wrote the hours by hand; without a shift type it is a shift outside the location's settings.
     own_hours: bool = False
+    # The generator moved the hours ("Ułóż z widełkami"); `own_hours` is then true too.
+    moved_hours: bool = False
 
 
 class VersionEmployeeOut(Schema):
@@ -732,6 +765,8 @@ class VersionOut(Schema):
     # Employee requests checked and found not (fully) kept, counted before the list above is cut.
     unmet_request_count: int
     notes: list[str]
+    # Arranged with "Ułóż z widełkami": the screen then does not suggest trying it (docs/plan.md section 97).
+    with_flex: bool
     history: list[VersionSummaryOut]
     # An older draft the manager can go back to ("Wróć do tej wersji").
     restorable: bool
@@ -925,6 +960,7 @@ def _shift_rows(loaded, today: date) -> dict[str, VersionShiftOut]:
             if slot_id in problem.forced:
                 overridden_by_slot[slot_id].append(violation.message)
     rows = {}
+    moved = set((loaded.version.scores or {}).get(MOVED, ()))
     shifts = list(
         Shift.objects.for_company(loaded.version.company_id)
         .filter(version=loaded.version)
@@ -967,6 +1003,7 @@ def _shift_rows(loaded, today: date) -> dict[str, VersionShiftOut]:
             worked=worked_out(worked.get(assignment.pk), shift),
             hours_report=report_out(waiting.get(assignment.pk), shift),
             own_hours=shift.own_hours,
+            moved_hours=shift.own_hours and shift.slot_key in moved,
         )
     return rows
 
@@ -1150,6 +1187,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         unmet_requests=unmet,
         unmet_request_count=unmet_count,
         notes=notes,
+        with_flex=version.from_run is not None and version.from_run.flex is not None,
         history=_history(version),
         restorable=version.status == ScheduleVersion.Status.SUPERSEDED and not restore_refusal(version),
         deletes=what_goes(version),

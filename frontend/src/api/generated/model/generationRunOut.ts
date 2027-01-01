@@ -12,6 +12,7 @@ export interface GenerationRunOut {
   id: string;
   status: GenerationRunOutStatus;
   different: boolean;
+  flex?: boolean;
   solver_status: GenerationRunOutSolverStatus;
   period_ids: string[];
   created_at: string;

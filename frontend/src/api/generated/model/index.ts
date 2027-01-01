@@ -79,6 +79,7 @@ export * from './employeeOutTargetFte';
 export * from './endSupplementParams';
 export * from './errorOut';
 export * from './experiencedShortOut';
+export * from './flexIn';
 export * from './generatedVersionOut';
 export * from './generateIn';
 export * from './generationRunOut';

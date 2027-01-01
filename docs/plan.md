@@ -16,7 +16,7 @@ angielsku, teksty interfejsu po polsku.
 | Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia |
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
-| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
+| Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
@@ -142,7 +142,7 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | `WeightProfile` | manager_share, level_weights, rank_decay, stability_penalty | tylko w adminie, nigdy na ekranach |
 | **Grafik** | | |
 | `SchedulePeriod` | location, start, end, status (collecting, draft, published), availability_deadline, availability_requested_at | |
-| `GenerationRun` | periods, status, different, solver_status, time_ms, requested_by, error | jedno układanie |
+| `GenerationRun` | periods, status, different, flex, solver_status, time_ms, requested_by, error | jedno układanie |
 | `ScheduleVersion` | period, number, status (draft, published, superseded), scores, is_complete, from_run, restored_from | publikacja nie kasuje starszych wersji |
 | `Shift` | version, date, shift_type, position, start_at, end_at, slot_key, needs_experienced, own_hours | miejsce na jedną osobę; `slot_key` jest stały między wersjami; `own_hours` = godziny wpisane ręcznie, bez `shift_type` = zmiana spoza ustawień lokalu |
 | `Assignment` | shift, employee (puste = brak), pinned, manual, forced, borrowed | |
@@ -186,6 +186,8 @@ kara = manager_share × Σ_z  w_z × naruszenie_z            (zasady i polecenia
 - Faza 1 ma do 40% limitu czasu, a jej wynik jest podpowiedzią dla fazy 2. Gdy nie zdąży udowodnić, że mniej braków się
   nie da, faza 2 szuka dalej także mniejszej liczby braków. Limit to `SOLVER_TIME_LIMIT_S` (30 s).
 - Gdy jakiś dzień ma kilka zestawów zmian, między fazami jest wybór zestawów ([83](#s83)).
+- „Ułóż z widełkami” dokłada po fazie braków szukanie innych godzin w dniach z brakiem, w dodatkowym czasie do
+  drugiego limitu ([97](#s97)). Zwykłe układanie godzin nie rusza.
 - „Ułóż inaczej” dokłada między fazami trzecią, która oddala grafik od wcześniejszych wersji ([36](#s36)).
 - Każdy lokal układa się osobno. Zmiany osób w innych lokalach i sąsiednich okresach wchodzą jako `ExternalShift`.
 
@@ -3719,3 +3721,65 @@ ma polskie nazwy nowych rodzajów (`deletions/admin.py`, test pilnuje kompletu).
 Założenia: przywrócony kierownik nie dostaje z powrotem roli po cichu, tylko z powiadomieniem jak nowy. Polityka
 prywatności mówi teraz wprost, że usunięta z lokalu osoba czeka 24 godziny razem z dyspozycjami i prośbami. Umowa
 powierzenia się nie zmienia. Testy: `tests/test_restoring_setup.py`, `tests/test_restoring_people.py`.
+
+<a id="s97"></a>
+
+## 97. „Ułóż z widełkami”: godziny zmian, które mogą się przesunąć (1.01.2027)
+
+Spec: „Grafik z widełkami godzin”. Testy: `tests/engine/test_flex.py`, `tests/test_flex_hours.py`,
+`ArrangeWithFlex.test.tsx`.
+
+1. **Tylko na żądanie.** `POST /periods/generate` przyjmuje `flex` (`FlexIn`: `minutes` 30–240 co 30, `shortest`,
+   `longest`, `together`), zapisuje je w `GenerationRun.flex` (migracja `scheduling.0014`, kolumna może być pusta)
+   i przekazuje do `solve(flex=Flex(...))`. Razem z `different` daje 400. Bez `flex` silnik nie zmienia żadnej godziny.
+2. **Co może się przesunąć** (`engine/flex.py`, `expand`). Tylko dni, w których grafik przy zwykłych godzinach ma brak.
+   Zmiany dnia (osobno na stanowisko albo razem, `Flex.together`) łączą się w grupy przez styki: chwile, w których jedna
+   zmiana się kończy, a inna zaczyna, poza pierwszym początkiem i ostatnim końcem dnia. Styk przesuwa się o najwyżej
+   `Flex.minutes`, a razem z nim koniec jednej i początek drugiej zmiany. Zmiana bez styku, która nie otwiera ani nie
+   zamyka dnia, przesuwa się cała. Nowe godziny są tylko tam, gdzie zaczynają się albo kończą czyjeś godziny
+   z dyspozycji tego dnia, zaokrąglone do `Flex.step` (30 minut): pełna siatka półgodzin w każdym dniu potrzebowała
+   w pomiarze 1305 MB przy limicie 900 MB. Grupa ma najwyżej 24 warianty, najbliższe zwykłym godzinom. Nie rusza się
+   grupa, w której jest miejsce przesądzone (przypięte, minione), zmiana spoza ustawień (`shift_type == ""`) albo dzień
+   z kilkoma zestawami zmian. Zmiana po przesunięciu ma od `shortest` do `longest` minut i nie więcej, niż pozwala
+   zasada `max_hours_per_day` lokalu.
+3. **Model.** Wariant grupy jest jak zestaw zmian ([83](#s83)): `Slot.choice` to grupa, `staffing_set` numer wariantu
+   (1 = zwykłe godziny), a `Slot.set_key` = (lokal, `choice` albo data) jest kluczem wszystkiego, co w `_Builder` wybiera
+   zestaw. `Problem.with_hours` daje problem z wybranymi godzinami, na którym działa walidator, ocena i zapis.
+4. **Kolejność w `solve`** (`_move_hours`), po fazie braków i wyborze zestawów, tylko gdy zostały braki:
+   - model na zwykłych godzinach liczy, ile naruszeń zasad z `FLEX_KEEP` (te z `DECIDE_SETS` oraz dni z rzędu, godziny
+     w ciągu dnia, zmiany w tygodniu i osobiste maksimum godzin) musi zostać przy tej liczbie braków (15% dodatkowego
+     czasu). Wynik to limit dla każdej zasady w każdym lokalu (`_Builder.kept`, zbierane w `add_penalty`);
+   - model z wariantami szuka, przy tych limitach, najmniej braków, a potem najmniej przesuniętych grup;
+   - wynik wchodzi tylko wtedy, gdy braków jest mniej. Dalsze fazy działają już na wybranych godzinach, z tymi samymi
+     limitami i z `braki ≤ znalezione`, więc zasady i prośby nie mogą odkupić braku ani naruszenia.
+   Dodatkowy czas to najwyżej `SOLVER_TIME_LIMIT_S` minus czas wyboru zestawów, więc całe układanie mieści się
+   w dwóch limitach (minuta).
+5. **Zapis** bez nowej kolumny przy zmianie: przesunięta zmiana to `Shift.own_hours=True` z nowymi `start_at`/`end_at`,
+   a jej `slot_key` jest w `ScheduleVersion.scores["moved"]` (`models.MOVED`). Starszy kod na tej samej bazie widzi więc
+   zwykłe godziny wpisane ręcznie. `problem_builder._with_own_hours` przy kolejnym układaniu nie przenosi godzin
+   z `moved`, chyba że miejsce jest przypięte. `editing.save_scores` zachowuje `moved`, a `change_hours` zdejmuje
+   z niego miejsce (od tej chwili to godziny kierownika). `VersionShiftOut.moved_hours` i `VersionOut.with_flex` mówią
+   ekranowi, co pokazać.
+6. **Uwagi** (`generation._flex_notes`) są bez nazwisk, bo zostają z wersją także po usunięciu konta: ile braków jest
+   teraz, a ile przy zwykłych godzinach, które zmiany mają inne godziny i jakie godziny z dyspozycji były powodem.
+7. **Ekran** (`ArrangeWithFlex.tsx`): `FlexButton` z oknem na widełki (ostatni wybór lokalu w `localStorage`),
+   `FlexNotice` pod szkicem z brakami, którego nie ułożono z widełkami. `RunProgress` mówi wtedy „do minuty”.
+
+Założenia: dzień z kilkoma zestawami zmian nie dostaje widełek, bo inne godziny kierownik już tam podał. Widełek nie da
+się zablokować dla jednej daty inaczej niż przypięciem zmiany. Asystent nie układa z widełkami (jego instrukcje się nie
+zmieniły). „Razem” znaczy, że styk przesuwa się o tyle samo na każdym stanowisku, które go ma.
+
+Pomiar (33 zmyślone lokale, 7–45 osób, 28 dni; każde układanie na jednym rdzeniu, 2 wątki, limit 30 s; 30 lokali miało
+braki, razem 75):
+
+| | braki | lokale z mniejszą liczbą braków | zmiany z innymi godzinami | zmiany ponad 8 godz. | najdłuższe układanie | pamięć |
+| --- | --- | --- | --- | --- | --- | --- |
+| zwykłe układanie | 75 | | | 0 | 30 s | 241 MB |
+| widełki, zasady domyślne („Godziny pracy w ciągu dnia” = 8) | 68 | 5 z 30 | 8 w 7 dniach | 0 | 60 s | 274 MB |
+| widełki, ta zasada podniesiona przez kierownika do 10 | 54 | 11 z 30 | 53 w 20 dniach | 17, najdłuższa 9,5 | 60 s | 271 MB |
+
+W żadnym lokalu braków nie przybyło ani zasada z `FLEX_KEEP` nie była łamana częściej (w lokalach, którym widełki
+pomogły: 75 → 69 i 128 → 111 naruszeń). Próbna wersja bez tego ograniczenia zdejmowała więcej braków (91 → 61), ale
+dokładała za krótkie odpoczynki (289 → 315) i zmiany do 9,5 godz. mimo zasady 8 godzin. Cena trzymania się zasad jest
+więc taka: przy domyślnych zasadach widełki pomagają rzadko, bo styk 12:30 może się przesunąć najdalej na 13:30, zanim
+zmiana przekroczy 8 godzin.

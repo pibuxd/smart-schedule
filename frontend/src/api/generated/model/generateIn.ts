@@ -4,6 +4,7 @@
  * Grafikomat API
  * OpenAPI spec version: 0.1.0
  */
+import type { FlexIn } from './flexIn';
 
 export interface GenerateIn {
   /**
@@ -12,4 +13,5 @@ export interface GenerateIn {
      */
   period_ids: string[];
   different?: boolean;
+  flex?: FlexIn | null;
 }

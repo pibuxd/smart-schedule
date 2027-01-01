@@ -77,6 +77,7 @@ import { dayAndMonth, parseDate, shortTime, weekdayIndex, weekdayShort } from '.
 import { dragWords } from '../../lib/drag-words'
 import { useChatPeriod } from './assistant-drawer'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
+import { FlexButton, FlexNotice } from './ArrangeWithFlex'
 import { useManager } from './ManagerContext'
 import { noteRuns, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
 import { ClashQuestion } from './ClashQuestion'
@@ -200,7 +201,8 @@ function useLostChange({ latest_version_id: latest, latest_version_status: statu
 }
 
 /** What the card at the top shows whichever version is on screen. */
-type Head = { period: PeriodOut; picker: ReactNode; arrange: ReactNode }
+// `flex`: "Ułóż z widełkami" once more, for the note under a draft with shifts without a person.
+type Head = { period: PeriodOut; picker: ReactNode; arrange: ReactNode; flex?: ReactNode }
 
 /**
  * The card at the top of "Grafik", kept short so that the people are in view without scrolling: which schedule this
@@ -295,10 +297,14 @@ function PeriodSchedule({
           onStarted={onStarted}
         />
         {period.latest_version_id && (
-          <ArrangeButton targets={[target]} disabled={readOnly} variant="secondary" different onStarted={onStarted} />
+          <>
+            <ArrangeButton targets={[target]} disabled={readOnly} variant="secondary" different onStarted={onStarted} />
+            <FlexButton target={target} disabled={readOnly} onStarted={onStarted} />
+          </>
         )}
       </>
     ),
+    flex: period.active_run_id ? null : <FlexButton target={target} disabled={readOnly} onStarted={onStarted} />,
   }
 
   return (
@@ -410,6 +416,9 @@ function VersionView({
             <span key={p}>{p}</span>
           ))}
         </div>
+      )}
+      {data.editable && !data.with_flex && data.scores.holes > 0 && head.flex && (
+        <FlexNotice holes={data.scores.holes}>{head.flex}</FlexNotice>
       )}
       {data.editable && <UnpinnedChanges data={data} />}
       {/* Published on this screen: what the grid last said was about the draft. */}
