@@ -1,5 +1,5 @@
 """Leave in the manager's chat: the app finds the requests and writes their days, and the model never gets them
-(docs/plan.md 97)."""
+(docs/plan.md 101)."""
 
 import json
 from datetime import timedelta

@@ -7,7 +7,7 @@ anything to accept, what the screens say (`after`, `outcome`: docs/plan.md 99) a
 
 The parts (`Part`): `everyday` answers questions and prepares changes of the schedule and of a period; `settings`
 prepares settings of the company's locations (rules for good, closed days, the staffing of a date); `people` prepares
-hourly rates, supplements to them and positions, and what is deleted or restored (98), and reads nothing but the
+hourly rates, supplements to them and positions, and what is deleted or restored (102), and reads nothing but the
 manager's own words (docs/plan.md 93). Each
 part's answer schema has only its own fields, so the everyday part cannot express a change of settings or of pay,
 whatever a message says.

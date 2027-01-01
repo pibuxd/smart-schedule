@@ -1,4 +1,4 @@
-"""Deleting and restoring from the chat (docs/plan.md 98).
+"""Deleting and restoring from the chat (docs/plan.md 102).
 
 The assistant deletes only what the list "Usunięte" can bring back for 24 hours, always through the function the
 screen calls (`via="assistant"`), and each deletion is an entry with a button of its own that says what goes with it.

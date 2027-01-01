@@ -253,7 +253,7 @@ public address, never commit server addresses, passwords or keys.
   reads: whatever writes `AvailabilityDay` for a person goes through `leave.services.guard` or `release`. A manager's own
   leave in their main location is approved at once (`needs_no_approval`). A decision never
   changes the calendar or a schedule. The model never gets who has a leave or when. In the manager's chat the app
-  itself lists the leaves and adds a request's days to the plan (`assistant/leaves.py`, docs/plan.md 97): the model
+  itself lists the leaves and adds a request's days to the plan (`assistant/leaves.py`, docs/plan.md 101): the model
   passes on only the manager's words (`CommandPlan.leave_decisions`, `leaves_asked`), and every sentence with leave
   data lives in `plan["leaves"]` and `plan["kept_back"]`, which the screens get through `leaves.shown` and the chat's
   history never reads. A new sentence about somebody's leave goes there, never into `reply`, `lines` or `notes`.
@@ -301,7 +301,7 @@ public address, never commit server addresses, passwords or keys.
   leaves it alone and each entry has its own button (`actions.sensitive_entry`, `services.confirm_command`, docs/plan.md
   90); the web and the app show such entries by themselves. A new place where the model reads what other people wrote gets
   a conversation in `PART=10` of the try-outs.
-  Deleting and restoring from the chat (`PeoplePlan.removals` / `restores` → `assistant/removals.py`, docs/plan.md 98):
+  Deleting and restoring from the chat (`PeoplePlan.removals` / `restores` → `assistant/removals.py`, docs/plan.md 102):
   a position, a kind of shift, a person in the location, a draft, the published schedule and a period, each with the
   button "Usuń (cofniesz przez 24 godziny)", through the screens' own delete functions with `via="assistant"`, and only
   when the manager's own message speaks of deleting and names the thing (`MAX_REMOVALS` a message). What goes with it

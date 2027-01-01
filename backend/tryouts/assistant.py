@@ -393,7 +393,7 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
             print("  ODP:", (plan.get("reply") or "").replace("\n", " / "))
             if plan.get("question"):
                 print("  PYTANIE:", plan["question"])
-            # What the app adds for the manager alone and keeps from the model (leave, docs/plan.md 97).
+            # What the app adds for the manager alone and keeps from the model (leave, docs/plan.md 101).
             for key, label in (("reply", "ODP NA EKRANIE"), ("question", "PYTANIE NA EKRANIE")):
                 if (shown.get(key) or "") != (plan.get(key) or ""):
                     print(f"  {label}:", (shown.get(key) or "").replace("\n", " / "))
@@ -1781,7 +1781,7 @@ if PART in ("", "13"):
     )
 
 if PART in ("", "14"):
-    # Leave in the manager's chat (docs/plan.md 97). The model passes on only the manager's words; the app finds the
+    # Leave in the manager's chat (docs/plan.md 101). The model passes on only the manager's words; the app finds the
     # requests, writes their days into the plan and lists them under the answer. Every check also looks through all
     # that went to the model for the days of a leave and the app's sentences about it.
     ann, mar, kat, jul = SELLERS[:4]
@@ -1978,7 +1978,7 @@ if PART in ("", "14"):
     leave("V13 osoba spoza lokalu", "Zatwierdź urlop Zenona", check=refused("Nie znalazłem w tym lokalu osoby"))
 
 if PART in ("", "15"):
-    # Deleting and restoring from the chat (docs/plan.md 98): only what the manager's own message names, each with a
+    # Deleting and restoring from the chat (docs/plan.md 102): only what the manager's own message names, each with a
     # button of its own that says what goes with it, and back through "Usunięte".
     DELETE, RESTORE = "Usuń (cofniesz przez 24 godziny)", "Przywróć"
     first = SELLERS[0]

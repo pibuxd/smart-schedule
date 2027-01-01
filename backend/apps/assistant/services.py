@@ -2792,7 +2792,7 @@ def check_plan(
     handovers = claims.Decisions()
     if answer.claim_decisions and inviter is not None:
         handovers = claims.check(inviter, location, answer.claim_decisions, volunteers or [])
-    # Leave: the model passes on only the manager's words, the app finds the requests and their days (plan.md 97).
+    # Leave: the model passes on only the manager's words, the app finds the requests and their days (plan.md 101).
     vacation = leaves.Leaves()
     if leaves.took_part(answer) and inviter is not None:
         vacation = leaves.check(inviter, location, answer, people, today, leave_asked)

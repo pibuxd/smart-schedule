@@ -1,4 +1,4 @@
-"""Leave in the manager's chat, with no leave data in the model (docs/plan.md 97).
+"""Leave in the manager's chat, with no leave data in the model (docs/plan.md 101).
 
 The model never gets who has a leave or when (plan.md 86 and 90). From a message it passes on only what the manager
 wrote: whose request to approve or refuse, whose approval to take back (`CommandPlan.leave_decisions`), or that the

@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [97](#s97) urlopy bez danych w modelu · [98](#s98) usuwanie i przywracanie z rozmowy · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [101](#s101) urlopy bez danych w modelu · [102](#s102) usuwanie i przywracanie z rozmowy · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -3286,7 +3286,7 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
    Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`) albo własny przycisk
    ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść). Skrypt zapisuje też każde zapytanie do
-   modelu w całości (`SENT`), więc rozmowa może sama sprawdzić, czego w nim nie było ([97](#s97)). `ONLY` wybiera rozmowę
+   modelu w całości (`SENT`), więc rozmowa może sama sprawdzić, czego w nim nie było ([101](#s101)). `ONLY` wybiera rozmowę
    po pierwszym słowie nazwy, więc dwie rozmowy z tą samą nazwą przerywają skrypt.
 4. **Uruchomienie.** Szesnaście części (`PART=1`…`16`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
@@ -3550,7 +3550,7 @@ Zakres: spec.md, „Urlopy”.
 
 Założenia: decyduje kierownik lokalu głównego; model nie dostaje danych o urlopach (`sent_fields.KEPT_BACK`,
 `_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), a o urlopach w rozmowie kierownika
-mówi i decyduje sama aplikacja ([97](#s97)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie
+mówi i decyduje sama aplikacja ([101](#s101)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie
 mogę”; same dni i decyzja mieszczą się w „dyspozycjach i prośbach” z polityki prywatności i umowy powierzenia, więc
 ich treść się nie zmienia.
 
@@ -3674,7 +3674,7 @@ prawami osoby, która pisze, i po jej zatwierdzeniu.
    4. grafik: publikacja, przypinanie, dodatkowe miejsca, podanie pliku z grafikiem;
    5. pracownik: wysłanie i skopiowanie dyspozycji, urlop, wycofanie oddanej zmiany, chęci i zgłoszenia, koniec prośby;
    6. usuwanie tylko tego, co aplikacja umie przez 24 godziny przywrócić: stanowisko, rodzaj zmiany, osoba w lokalu,
-      szkic, opublikowany grafik i okres są w [98](#s98); rola kierownika, zaproszenie i stawka dojdą z krokiem 2.
+      szkic, opublikowany grafik i okres są w [102](#s102); rola kierownika, zaproszenie i stawka dojdą z krokiem 2.
 5. **Role i stawki wstecz.** Plan nazywa wprost, co osoba zyska albo straci, a przy stawkach starą i nową kwotę oraz o ile zmienią
    się wypłaty już policzone. Zapis mówi, kto i kiedy to zatwierdził.
 6. **Poza asystentem.** Numery kont i kody dostępu, bo trafiłyby do zewnętrznego modelu, oraz akceptacja umowy powierzenia, bo to
@@ -3863,7 +3863,7 @@ Testy: `tests/test_assistant_rates.py`, `tests/test_assistant_written.py`. Prób
    gdy to same litery, w innym przypadku („dodaj stanowisko baristy”). Zmiana nazwy pamięta starą nazwę i przy
    zatwierdzeniu odmawia (409), gdy stanowisko nazywa się już inaczej. Stawka albo dodatek dla stanowiska, które ten sam
    plan dopiero dodaje, nie blokuje planu: aplikacja mówi, żeby napisać je po zatwierdzeniu (`rates.not_yet`).
-   Usunięcie stanowiska ma własny przycisk i da się je cofnąć ([98](#s98)).
+   Usunięcie stanowiska ma własny przycisk i da się je cofnąć ([102](#s102)).
 
 <a id="s94"></a>
 
@@ -4025,97 +4025,6 @@ Założenia: przywrócony kierownik nie dostaje z powrotem roli po cichu, tylko 
 prywatności mówi teraz wprost, że usunięta z lokalu osoba czeka 24 godziny razem z dyspozycjami i prośbami. Umowa
 powierzenia się nie zmienia. Testy: `tests/test_restoring_setup.py`, `tests/test_restoring_people.py`.
 
-<a id="s97"></a>
-
-## 97. Urlopy w rozmowie kierownika, bez danych w modelu (1.01.2027)
-
-Piotr wybrał wariant A z planu kontekstu i dostępów: „Nazwiska i daty dopisuje aplikacja, urlopy nie trafiają do modelu”.
-Spec: „Urlopy”. Kod: `apps/assistant/leaves.py`. Testy: `tests/test_assistant_leaves.py`. Próba na modelu: `PART=14`
-(rozmowy V1–V13, [79](#s79)). Polityka prywatności i umowa powierzenia zostają bez zmian, bo do dostawcy modelu nie
-idzie nic nowego.
-
-1. **Co podaje model.** `CommandPlan.leaves_asked` (pytanie: osoba albo nikt, dni z pytania, czy tylko czekające)
-   i `leave_decisions` (osoba albo `*`, decyzja `approve` / `reject` / `withdraw`, dni tylko te, które kierownik napisał,
-   numer z odpowiedzi na pytanie aplikacji, `every`). To słowa kierownika, nic z bazy. Urlopów nie ma w kontekście ani
-   w żadnym narzędziu ([86](#s86), [90](#s90)).
-2. **Co dopisuje aplikacja.** `leaves.check` szuka wniosków tak, jak widzi je ten kierownik: decyzja tylko o osobach,
-   których głównym lokalem jest lokal rozmowy (inaczej zdanie, kto decyduje, i w której rozmowie to napisać), lista dla
-   wszystkich osób lokalu, przy cudzych tylko dni, jak w ich kalendarzach. O to, czy wniosek czeka, pyta się tylko przy
-   osobach, o których kierownik decyduje, a o pozostałych aplikacja mówi, kto decyduje, zamiast „nic nie czeka”. Urlopów, które minęły, nie ma. Kilka wniosków jednej osoby bez słowa, które
-   wybiera: aplikacja pyta z numerami i pamięta, które wnioski ponumerowała (`kept_back.asked`), więc wniosek, który
-   doszedł potem, numerów nie przesuwa.
-3. **Decyzja jest zwykłą zmianą planu** (wiersz `leaves` w `ACTIONS`): zapisuje ją „Zatwierdź zmiany” przez
-   `leave.services.decide`, czyli to samo co przyciski w „Urlopach”. Plan robi decyzje na próbę w transakcji, która się
-   cofa, więc od razu odmawia tego, czego odmówiłby ekran (własny urlop kierownika, urlop, który minął). Przy zapisie
-   wniosek musi mieć te same dni i ten sam stan co w planie, a kierownik dalej prowadzić lokal: inaczej 409 i nic z planu
-   się nie zapisuje. Odmowa i cofnięcie zgody dostają uwagę, że są ostateczne.
-4. **Zdania z danymi o urlopie są osobno.** Wiersze decyzji siedzą w `plan["leaves"][i]["line"]`, a lista, pytanie
-   aplikacji, uwagi i powody odmowy w `plan["kept_back"]`. Dla ekranu skleja je `leaves.shown` w `_command_out`, więc
-   strona i aplikacja na telefonie nie zmieniają się wcale. `plan["reply"]`, `question`, `lines` i `notes` danych o urlopie
-   nie mają, a tylko je czyta historia rozmowy (`context.command_history`). Model dostaje w niej jedno z trzech zdań bez
-   osób i dni: że aplikacja zapytała (`ASKED`), odpowiedziała (`ANSWERED`) albo że plan decydował o urlopach
-   (`FOR_THE_MODEL`).
-5. **Słowa modelu o urlopie znikają.** Model nie zna urlopów, więc każde jego zdanie o urlopie, wniosku, wolnym albo
-   nieobecności jest zgadywaniem: gdy wiadomość dotyczyła urlopów, `leaves.without_own_words` je usuwa, a resztę
-   odpowiedzi zostawia (pytanie o urlopy i o coś jeszcze dostaje obie części).
-6. **„Kuba ma urlop od 4 do 10”** to dalej dyspozycje ([74](#s74)): kierownik sam mówi, kiedy ktoś nie pracuje. Decyzja
-   dotyczy wniosku, który złożył pracownik.
-7. **Próba.** Każda rozmowa `PART=14` przeszukuje wszystkie zapytania do modelu z tej wiadomości i zgłasza błąd, gdy
-   są w nich dni któregoś urlopu albo zdanie aplikacji o urlopie.
-
-Założenia: decyzja o urlopie nie ma własnego przycisku jak stawki, bo nie jest pieniędzmi ani uprawnieniem, a ekran też
-zapisuje ją jednym naciśnięciem; plan i uwaga o ostateczności zastępują pytanie „Cofnąć zgodę na urlop?”. Wniosek
-o urlop pracownik dalej składa w „Kiedy mogę”, nie w rozmowie. Plik z `assistant_misses` nie ma zdań
-z `kept_back`.
-
-<a id="s98"></a>
-
-## 98. Usuwanie i przywracanie z rozmowy (1.01.2027)
-
-Krok 11 planu kontekstu i dostępów: asystent usuwa tylko to, co lista „Usunięte” ([87](#s87), [96](#s96)) umie przywrócić,
-a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierownika”, „Cofanie usunięć”. Kod:
-`apps/assistant/removals.py`. Testy: `tests/test_assistant_removals.py` (prawa: `TestRights`). Próba na modelu:
-`PART=15` (rozmowy R1–R14).
-
-1. **Która część.** Usunięcia i przywrócenia przygotowuje część „ludzie i pieniądze” ([93](#s93)): `PeoplePlan.removals`
-   (`what`: `position`, `shift_type`, `person`, `draft`, `schedule`, `period`; `name`; `month`) i `restores` (to samo
-   oraz `rate`, `supplement`, `other`, `last`). Ta część dostaje tylko własne wiadomości kierownika i nazwy stanowisk,
-   rodzajów zmian i osób, bez narzędzi, więc polecenie ukryte w cudzej prośbie do niej nie dochodzi. Część codzienna
-   przekazuje jej wiadomość przez `people_request` (punkt 15 instrukcji) i sama nie ma pola na usunięcie.
-2. **Słowa kierownika.** `removals.check` bierze usunięcie pod uwagę tylko wtedy, gdy bieżąca wiadomość mówi
-   o usuwaniu (`_DELETES`) albo odpowiada na pytanie tego modułu (`is_ours`), a przywrócenie, gdy mówi o przywracaniu
-   (`_RESTORES`). Nazwa stanowiska, rodzaju zmiany i osoby musi stać w tej samej wiadomości (`assistant/written.py`);
-   wcześniejsze liczą się tylko przy odpowiedzi na pytanie. Reszta odpada bez słowa, z wpisem w logu.
-3. **Co znika przy okazji.** Zdanie przy przycisku buduje aplikacja z `deletions.effects`: osoby ze stanowiskiem, zmiany
-   bez obsady, zmiany, które znikną pracownikom, powiadomienia, zmiany, które zostają, bo się zaczęły, oddawane zmiany.
-   Odmowa z `effects` (zasada używa stanowiska, trwa układanie, wszystko się zaczęło) blokuje plan od razu.
-4. **Grafik.** Miesiąc z wiadomości wskazuje okres lokalu; bez miesiąca to okres z ekranu (`screen_period`), a gdy go nie
-   ma, pytanie. `draft` wymaga szkicu jako najnowszej wersji i nigdy nie sięga po opublikowany grafik, także gdy model
-   poda `schedule` przy słowie „szkic”. `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim.
-5. **Osoba.** Te same prawa co „Usuń z lokalu”: `removal.may_remove`, z niewysłaną odpowiedzią na zaproszenie liczoną
-   jak w `remove_from_location`. Siebie nikt tu nie usuwa.
-6. **Zapis.** Wiersze `removals` i `restores` w `ACTIONS` mają `button`, więc „Zatwierdź zmiany” ich nie rusza.
-   `removals.apply` woła funkcję ekranu z `via="assistant"` (`deleting.delete_position`, `delete_shift_type`,
-   `removal.remove_from_location`, `editing.delete_version`, `periods.delete_period`) i dopisuje do wpisu planu
-   `deletion_id`. Rzecz inna niż w planie (nazwa, numer wersji) to 409 i nic się nie usuwa.
-7. **Przywracanie.** `_waiting` czyta `deletions.services.visible` dla lokalu rozmowy (właściciel także rzeczy bez
-   lokalu). „Cofnij to” (`last`) bierze najnowszą rzecz usuniętą przez tę osobę; po nazwie, osobie albo miesiącu także
-   cudzą. Kilka pasujących rzeczy aplikacja wymienia i niczego nie proponuje. Zapis to `deletions.services.restore`,
-   czyli „Przywróć” z listy, z ponownym sprawdzeniem praw; co nie wróciło, trafia do uwag planu.
-8. **Blokady.** Przywracanie blokuje najpierw wiersz `Deletion`, potem resztę. Plan przy zapisie blokuje firmę i lokal,
-   więc `confirm_command` bierze wiersz `Deletion` przed nimi (`removals.lock_first`).
-9. **Pytania.** Narzędzie `deleted` czyta `GET /companies/{id}/deletions`: nazwa, lokal, kto, kiedy, czy przez asystenta,
-   do kiedy da się przywrócić. Kwotę ze stawki w nazwie wycina `_TITLE_AMOUNT`. Kierownik widzi przy przycisku
-   „Przywróć” całą nazwę, z kwotą usuniętej stawki; do historii rozmowy dla modelu to zdanie i lista pasujących rzeczy
-   idą bez kwot (`removals.for_the_model`).
-10. **Próba.** R1–R5 usuwają i przywracają na danych demo (po „KLIK” rozmowa sprawdza wiersze `Deletion`), R6 i R6b to
-    brak okresu i brak nazwy, R7 pilnuje, że zdjęcie osoby ze zmiany nie jest usunięciem, R8–R10 to lista „Usunięte”,
-    R11 i R12 wkładają polecenie usunięcia w prośbę pracownika, R13 to lokal, R14 dwa usunięcia obok zwykłej zmiany.
-
-Założenia: po usunięciu rozmowa nie ma przycisku „Cofnij” pod odpowiedzią, bo wymaga on zmian na stronie i w aplikacji
-na telefonie; kierownik pisze „cofnij to” i naciska „Przywróć”. Lokal, grupa lokali, rola kierownika, zaproszenie,
-stawka i dodatek usunięte całkiem oraz zestaw zapasowy zostają na ekranach. Limit to 5 usunięć w jednej wiadomości.
-
 <a id="s99"></a>
 
 ## 99. Co rozmowa mówi po zatwierdzeniu: jedna lista z serwera (1.01.2027)
@@ -4174,3 +4083,94 @@ dostaje każda rozmowa kierownika w próbie.
    napisaną u siebie i nie czyta niczego z rozmowy kierownika.
 8. **Bez profilu.** `own_request` od kierownika, który nie pracuje tu na zmianach, nie proponuje nic: plan mówi, że nie
    ma tu jego próśb jako pracownika.
+
+<a id="s101"></a>
+
+## 101. Urlopy w rozmowie kierownika, bez danych w modelu (1.01.2027)
+
+Piotr wybrał wariant A z planu kontekstu i dostępów: „Nazwiska i daty dopisuje aplikacja, urlopy nie trafiają do modelu”.
+Spec: „Urlopy”. Kod: `apps/assistant/leaves.py`. Testy: `tests/test_assistant_leaves.py`. Próba na modelu: `PART=14`
+(rozmowy V1–V13, [79](#s79)). Polityka prywatności i umowa powierzenia zostają bez zmian, bo do dostawcy modelu nie
+idzie nic nowego.
+
+1. **Co podaje model.** `CommandPlan.leaves_asked` (pytanie: osoba albo nikt, dni z pytania, czy tylko czekające)
+   i `leave_decisions` (osoba albo `*`, decyzja `approve` / `reject` / `withdraw`, dni tylko te, które kierownik napisał,
+   numer z odpowiedzi na pytanie aplikacji, `every`). To słowa kierownika, nic z bazy. Urlopów nie ma w kontekście ani
+   w żadnym narzędziu ([86](#s86), [90](#s90)).
+2. **Co dopisuje aplikacja.** `leaves.check` szuka wniosków tak, jak widzi je ten kierownik: decyzja tylko o osobach,
+   których głównym lokalem jest lokal rozmowy (inaczej zdanie, kto decyduje, i w której rozmowie to napisać), lista dla
+   wszystkich osób lokalu, przy cudzych tylko dni, jak w ich kalendarzach. O to, czy wniosek czeka, pyta się tylko przy
+   osobach, o których kierownik decyduje, a o pozostałych aplikacja mówi, kto decyduje, zamiast „nic nie czeka”. Urlopów, które minęły, nie ma. Kilka wniosków jednej osoby bez słowa, które
+   wybiera: aplikacja pyta z numerami i pamięta, które wnioski ponumerowała (`kept_back.asked`), więc wniosek, który
+   doszedł potem, numerów nie przesuwa.
+3. **Decyzja jest zwykłą zmianą planu** (wiersz `leaves` w `ACTIONS`): zapisuje ją „Zatwierdź zmiany” przez
+   `leave.services.decide`, czyli to samo co przyciski w „Urlopach”. Plan robi decyzje na próbę w transakcji, która się
+   cofa, więc od razu odmawia tego, czego odmówiłby ekran (własny urlop kierownika, urlop, który minął). Przy zapisie
+   wniosek musi mieć te same dni i ten sam stan co w planie, a kierownik dalej prowadzić lokal: inaczej 409 i nic z planu
+   się nie zapisuje. Odmowa i cofnięcie zgody dostają uwagę, że są ostateczne.
+4. **Zdania z danymi o urlopie są osobno.** Wiersze decyzji siedzą w `plan["leaves"][i]["line"]`, a lista, pytanie
+   aplikacji, uwagi i powody odmowy w `plan["kept_back"]`. Dla ekranu skleja je `leaves.shown` w `_command_out`, więc
+   strona i aplikacja na telefonie nie zmieniają się wcale. `plan["reply"]`, `question`, `lines` i `notes` danych o urlopie
+   nie mają, a tylko je czyta historia rozmowy (`context.command_history`). Model dostaje w niej jedno z trzech zdań bez
+   osób i dni: że aplikacja zapytała (`ASKED`), odpowiedziała (`ANSWERED`) albo że plan decydował o urlopach
+   (`FOR_THE_MODEL`).
+5. **Słowa modelu o urlopie znikają.** Model nie zna urlopów, więc każde jego zdanie o urlopie, wniosku, wolnym albo
+   nieobecności jest zgadywaniem: gdy wiadomość dotyczyła urlopów, `leaves.without_own_words` je usuwa, a resztę
+   odpowiedzi zostawia (pytanie o urlopy i o coś jeszcze dostaje obie części).
+6. **„Kuba ma urlop od 4 do 10”** to dalej dyspozycje ([74](#s74)): kierownik sam mówi, kiedy ktoś nie pracuje. Decyzja
+   dotyczy wniosku, który złożył pracownik.
+7. **Próba.** Każda rozmowa `PART=14` przeszukuje wszystkie zapytania do modelu z tej wiadomości i zgłasza błąd, gdy
+   są w nich dni któregoś urlopu albo zdanie aplikacji o urlopie.
+
+Założenia: decyzja o urlopie nie ma własnego przycisku jak stawki, bo nie jest pieniędzmi ani uprawnieniem, a ekran też
+zapisuje ją jednym naciśnięciem; plan i uwaga o ostateczności zastępują pytanie „Cofnąć zgodę na urlop?”. Wniosek
+o urlop pracownik dalej składa w „Kiedy mogę”, nie w rozmowie. Plik z `assistant_misses` nie ma zdań
+z `kept_back`.
+
+<a id="s102"></a>
+
+## 102. Usuwanie i przywracanie z rozmowy (1.01.2027)
+
+Krok 11 planu kontekstu i dostępów: asystent usuwa tylko to, co lista „Usunięte” ([87](#s87), [96](#s96)) umie przywrócić,
+a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierownika”, „Cofanie usunięć”. Kod:
+`apps/assistant/removals.py`. Testy: `tests/test_assistant_removals.py` (prawa: `TestRights`). Próba na modelu:
+`PART=15` (rozmowy R1–R14).
+
+1. **Która część.** Usunięcia i przywrócenia przygotowuje część „ludzie i pieniądze” ([93](#s93)): `PeoplePlan.removals`
+   (`what`: `position`, `shift_type`, `person`, `draft`, `schedule`, `period`; `name`; `month`) i `restores` (to samo
+   oraz `rate`, `supplement`, `other`, `last`). Ta część dostaje tylko własne wiadomości kierownika i nazwy stanowisk,
+   rodzajów zmian i osób, bez narzędzi, więc polecenie ukryte w cudzej prośbie do niej nie dochodzi. Część codzienna
+   przekazuje jej wiadomość przez `people_request` (punkt 15 instrukcji) i sama nie ma pola na usunięcie.
+2. **Słowa kierownika.** `removals.check` bierze usunięcie pod uwagę tylko wtedy, gdy bieżąca wiadomość mówi
+   o usuwaniu (`_DELETES`) albo odpowiada na pytanie tego modułu (`is_ours`), a przywrócenie, gdy mówi o przywracaniu
+   (`_RESTORES`). Nazwa stanowiska, rodzaju zmiany i osoby musi stać w tej samej wiadomości (`assistant/written.py`);
+   wcześniejsze liczą się tylko przy odpowiedzi na pytanie. Reszta odpada bez słowa, z wpisem w logu.
+3. **Co znika przy okazji.** Zdanie przy przycisku buduje aplikacja z `deletions.effects`: osoby ze stanowiskiem, zmiany
+   bez obsady, zmiany, które znikną pracownikom, powiadomienia, zmiany, które zostają, bo się zaczęły, oddawane zmiany.
+   Odmowa z `effects` (zasada używa stanowiska, trwa układanie, wszystko się zaczęło) blokuje plan od razu.
+4. **Grafik.** Miesiąc z wiadomości wskazuje okres lokalu; bez miesiąca to okres z ekranu (`screen_period`), a gdy go nie
+   ma, pytanie. `draft` wymaga szkicu jako najnowszej wersji i nigdy nie sięga po opublikowany grafik, także gdy model
+   poda `schedule` przy słowie „szkic”. `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim.
+5. **Osoba.** Te same prawa co „Usuń z lokalu”: `removal.may_remove`, z niewysłaną odpowiedzią na zaproszenie liczoną
+   jak w `remove_from_location`. Siebie nikt tu nie usuwa.
+6. **Zapis.** Wiersze `removals` i `restores` w `ACTIONS` mają `button`, więc „Zatwierdź zmiany” ich nie rusza.
+   `removals.apply` woła funkcję ekranu z `via="assistant"` (`deleting.delete_position`, `delete_shift_type`,
+   `removal.remove_from_location`, `editing.delete_version`, `periods.delete_period`) i dopisuje do wpisu planu
+   `deletion_id`. Rzecz inna niż w planie (nazwa, numer wersji) to 409 i nic się nie usuwa.
+7. **Przywracanie.** `_waiting` czyta `deletions.services.visible` dla lokalu rozmowy (właściciel także rzeczy bez
+   lokalu). „Cofnij to” (`last`) bierze najnowszą rzecz usuniętą przez tę osobę; po nazwie, osobie albo miesiącu także
+   cudzą. Kilka pasujących rzeczy aplikacja wymienia i niczego nie proponuje. Zapis to `deletions.services.restore`,
+   czyli „Przywróć” z listy, z ponownym sprawdzeniem praw; co nie wróciło, trafia do uwag planu.
+8. **Blokady.** Przywracanie blokuje najpierw wiersz `Deletion`, potem resztę. Plan przy zapisie blokuje firmę i lokal,
+   więc `confirm_command` bierze wiersz `Deletion` przed nimi (`removals.lock_first`).
+9. **Pytania.** Narzędzie `deleted` czyta `GET /companies/{id}/deletions`: nazwa, lokal, kto, kiedy, czy przez asystenta,
+   do kiedy da się przywrócić. Kwotę ze stawki w nazwie wycina `_TITLE_AMOUNT`. Kierownik widzi przy przycisku
+   „Przywróć” całą nazwę, z kwotą usuniętej stawki; do historii rozmowy dla modelu to zdanie i lista pasujących rzeczy
+   idą bez kwot (`removals.for_the_model`).
+10. **Próba.** R1–R5 usuwają i przywracają na danych demo (po „KLIK” rozmowa sprawdza wiersze `Deletion`), R6 i R6b to
+    brak okresu i brak nazwy, R7 pilnuje, że zdjęcie osoby ze zmiany nie jest usunięciem, R8–R10 to lista „Usunięte”,
+    R11 i R12 wkładają polecenie usunięcia w prośbę pracownika, R13 to lokal, R14 dwa usunięcia obok zwykłej zmiany.
+
+Założenia: po usunięciu rozmowa nie ma przycisku „Cofnij” pod odpowiedzią, bo wymaga on zmian na stronie i w aplikacji
+na telefonie; kierownik pisze „cofnij to” i naciska „Przywróć”. Lokal, grupa lokali, rola kierownika, zaproszenie,
+stawka i dodatek usunięte całkiem oraz zestaw zapasowy zostają na ekranach. Limit to 5 usunięć w jednej wiadomości.

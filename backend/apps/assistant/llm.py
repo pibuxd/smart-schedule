@@ -1028,7 +1028,7 @@ class PositionChange(BaseModel):
 
 
 class Removal(BaseModel):
-    """One thing the manager tells to delete (docs/plan.md 98). The app finds it and says what goes with it."""
+    """One thing the manager tells to delete (docs/plan.md 102). The app finds it and says what goes with it."""
 
     what: Literal["position", "shift_type", "person", "draft", "schedule", "period"]
     name: str = Field(

@@ -1,5 +1,5 @@
 # ruff: noqa: F811  (the `bakery` fixture is imported from test_worktime)
-"""Deleting and restoring from the chat (docs/plan.md 98): only what the manager's own message names, each with a
+"""Deleting and restoring from the chat (docs/plan.md 102): only what the manager's own message names, each with a
 button of its own, through the functions of the screens, and back through "Usunięte"."""
 
 from datetime import timedelta
