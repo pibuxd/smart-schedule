@@ -38,9 +38,12 @@ MAIN_ONLY = (
     "Dzień z własną obsadą układa się z głównego zestawu zmian z tymi zmianami. Zestaw zapasowy wtedy nie wchodzi."
 )
 ARRANGED_STAFFING = (
-    "{place}: grafik na {days} jest już ułożony i sam się nie zmieni. Nowa obsada zadziała, gdy ułożysz go od nowa. "
-    "Jedno miejsce dodasz też w „Grafiku” przyciskiem „Dodaj miejsce”."
+    "{place}: grafik na {days} jest już ułożony i sam się nie zmieni. Nowa obsada zadziała, gdy ułożysz go od nowa."
 )
+# The schedule's own buttons for one place, by what the plan does to the number of people ("Usuń jedno miejsce…" got
+# the sentence about adding one, try-out of 1.01.2027).
+ONE_MORE = " Jedno miejsce dodasz też w „Grafiku” przyciskiem „Dodaj miejsce”."
+ONE_LESS = " Jedno miejsce usuniesz też w „Grafiku”: naciśnij zmianę i wybierz „Usuń miejsce”."
 ARRANGED_CLOSED = (
     "{place}: na {days} są już zmiany w grafiku ({people}). Zamknięcie lokalu ich nie zdejmie: ułóż grafik od nowa "
     "albo zdejmij te osoby ze zmian."
@@ -342,7 +345,13 @@ def about_schedules(ctx: TenantContext, changes: Changes, arranging: str | None 
             if not days:
                 continue
             if kind == "staffing":
-                notes.append(ARRANGED_STAFFING.format(place=place.name, days=_when(days)))
+                moved = [
+                    entry["after"][0] - entry["before"][0]
+                    for entry in rows
+                    if entry["location"] == str(place.pk) and date.fromisoformat(entry["date"]) in days
+                ]
+                seats = (ONE_MORE if max(moved) > 0 else "") + (ONE_LESS if min(moved) < 0 else "")
+                notes.append(ARRANGED_STAFFING.format(place=place.name, days=_when(days)) + seats)
                 continue
             people = _working(ctx, place, days)
             if people:

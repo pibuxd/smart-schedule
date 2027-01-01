@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import time
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -2155,6 +2156,41 @@ def _answer_problem(exc: ValidationError) -> str:
     return f"Błąd: odpowiedź nie pasuje do schematu ({'; '.join(problems[:5])}). Wywołaj {ANSWER_TOOL} jeszcze raz."
 
 
+# East Asian letters and their punctuation: the model slips into them in the middle of a Polish sentence ("a到他 jeszcze
+# nie wszyscy wyślą dyspozycje", try-out of 1.01.2027).
+_OTHER_SCRIPT = re.compile("[\u2e80-\u9fff\uac00-\ud7af\uf900-\ufaff\uff00-\uffef]+")
+OTHER_SCRIPT = "Są w niej znaki innego pisma. Napisz wszystko po polsku, bez takich znaków i bez zmiany treści."
+
+
+def _other_script(result: BaseModel, messages: list[dict]) -> bool:
+    """The answer has letters of a script that nothing the model was given has: not the message, the context or a
+    read. A name written that way reaches the model first, so it is left alone."""
+    if not _OTHER_SCRIPT.search(json.dumps(result.model_dump(mode="json"), ensure_ascii=False)):
+        return False
+    given = (str(one.get("content") or "") for one in messages if one.get("role") != "assistant")
+    return not any(_OTHER_SCRIPT.search(text) for text in given)
+
+
+def _in_one_script[T: BaseModel](result: T, messages: list[dict]) -> T:
+    """The answer without such letters, when the model wrote them again after being asked not to."""
+    if not _other_script(result, messages):
+        return result
+
+    def clean(value):
+        if isinstance(value, str):
+            return re.sub(r" {2,}", " ", _OTHER_SCRIPT.sub("", value))
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        if isinstance(value, dict):
+            return {key: clean(item) for key, item in value.items()}
+        return value
+
+    try:
+        return type(result).model_validate(clean(result.model_dump(mode="json")))
+    except ValidationError:
+        return result
+
+
 def _review_note(problem: str) -> str:
     return f"Tej odpowiedzi jeszcze nie pokazano. {problem} Potem odpowiedz jeszcze raz, od nowa i w całości."
 
@@ -2227,7 +2263,7 @@ def _converse_openrouter[T: BaseModel](
     options = openrouter_options()
     messages: list[dict] = [{"role": "system", "content": system + ANSWER_RULE}, {"role": "user", "content": content}]
     usage.backend, usage.model, usage.cost = "openrouter", model, Decimal(0)
-    started, used, providers, short = time.monotonic(), [], [], False
+    started, used, providers, short, rewritten = time.monotonic(), [], [], False, False
 
     def done(result: T, calls: int) -> T:
         # One line per answer, so slow or costly answers can be traced on the server.
@@ -2243,7 +2279,7 @@ def _converse_openrouter[T: BaseModel](
             ",".join(dict.fromkeys(providers)) or "-",
             usage.cost,
         )
-        return result
+        return _in_one_script(result, messages)
 
     context_chars = len(content)
     for round_ in range(MAX_TOOL_ROUNDS + 1):
@@ -2312,6 +2348,9 @@ def _converse_openrouter[T: BaseModel](
                     logger.info("assistant %s: invalid answer, asking again: %s", output.__name__, text)
                 else:
                     problem = toolbox.review(result) if toolbox is not None and not last else ""
+                    if not (problem or last or rewritten) and _other_script(result, messages):
+                        rewritten, problem = True, OTHER_SCRIPT  # asked once; after that the letters just go
+                        logger.info("assistant %s: letters of another script, asking again", output.__name__)
                     if not problem:
                         return done(result, round_ + 1)
                     text = _review_note(problem)

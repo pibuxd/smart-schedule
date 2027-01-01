@@ -2188,7 +2188,9 @@ Wyniki narzędzi (`apps/assistant/tools.py`):
 
 Model (`llm.py`): gdy odpowiedź utnie limit tokenów (`finish_reason` `length`, u Claude `max_tokens`), model dostaje
 jedną rundę na krótką odpowiedź (`SHORT_ANSWER_NOTE`, tylko `final_answer`) zamiast błędu. `MAX_TOKENS` zostaje
-8000.
+8000. Litery pisma wschodnioazjatyckiego w odpowiedzi, których nie ma w niczym, co model dostał (wiadomość, kontekst,
+odczyty), odsyłają ją raz do modelu (`llm._other_script`, `OTHER_SCRIPT`); napisane ponownie znikają z tekstu
+(`_in_one_script`). W próbie 1.01.2027 w polskim zdaniu stanęło „a到他 jeszcze nie wszyscy”.
 
 Osoby (`readings.labels`): etykieta to „Imię Nazwisko”, samo imię przy braku nazwiska, numer „(2)” tylko przy takim
 samym imieniu i nazwisku. `readings.find_person` przyjmuje etykietę albo nazwę, która pasuje do jednej osoby (każde
@@ -3249,7 +3251,9 @@ Spec: „Asystent kierownika”, „Wpisanie na zmianę i zamiana”. Testy: `te
    sprawdzi aplikacja i gdzie się to zapisze (`services._without_app_claims`), bo mówi to plan. Znika też zdanie, które
    coś proponuje i ma nazwisko osoby z lokalu albo piszącego kierownika, a tej osoby nie ma ani w planie, ani
    w wiadomości (`services._about_the_planned`, każdy plan ze zmianami). Zostaje odpowiedź, kto mógłby przyjść („od
-   razu można wpisać Olgę Dudę”, „do wpisania: …”, `_COULD`), bo niczego nie obiecuje.
+   razu można wpisać Olgę Dudę”, „do wpisania: …”, `_COULD`), bo niczego nie obiecuje. Gdy po takich skreśleniach
+   z odpowiedzi zostaje sama wskazówka, gdzie to sprawdzić („Sprawdzisz to w „Dyspozycjach”…”), nad planem staje zdanie
+   aplikacji (`services._only_points`, `CHANGES_REPLY`), a nad pytaniem nie zostaje nic.
 5. **Zapis** (`apply` w `apply_command`). Najpierw blokady: firma, okresy po kolei, potem osoby ([61](#s61)). Potem dyspozycje,
    obsada, a reszta planu na końcu. Inna wersja, inna osoba na miejscu albo przeszkoda, której plan nie wymienił, daje 409
    i nie zapisuje nic. Gdy ten sam plan układa okres od nowa, wpisane osoby są przypięte.
@@ -3734,7 +3738,8 @@ Dziesięć prawdziwych poleceń kierownika sprawdzono na asystencie; tu jest to,
    szuka się po nazwie tylko wśród tych, które osoba prowadzi (`_places`), także przy zapisie. Model podaje to, co usłyszał
    (`people=-1` = bez liczby, `more` = o ile więcej). Resztę znajduje aplikacja albo pyta, podając obecne liczby. Plan pamięta
    obsadę każdej daty (`before`); inna przy zatwierdzeniu to 409. Dopisek o ułożonym grafiku (`about_schedules`) nie
-   pojawia się dla okresu, który ten sam plan układa. Otwarcie zamkniętego dnia usuwa go tak jak ekran
+   pojawia się dla okresu, który ten sam plan układa. Wskazuje przycisk „Grafiku” zgodny ze zmianą: „Dodaj miejsce”
+   przy większej obsadzie (`ONE_MORE`), „Usuń miejsce” przy mniejszej (`ONE_LESS`), żadnego przy samych godzinach. Otwarcie zamkniętego dnia usuwa go tak jak ekran
    (`staffing.deleting.delete_closure`, `via="assistant"`), więc przez 24 godziny czeka w „Usunięte” ([96](#s96)).
    Testy: `tests/test_assistant_location_days.py`.
 5. **Której zmiany dotyczą godziny** (`which_shift.py`). Puste `HoursSet.date`, albo dzień, którego nie ma ani w wiadomości,

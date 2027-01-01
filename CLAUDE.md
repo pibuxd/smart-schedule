@@ -551,7 +551,9 @@ public address, never commit server addresses, passwords or keys.
   weekdays next to a whole month mean those days of the month, not the month too (`readings.weekdays_in_ranges`),
   a wish that names one month is never lasting (`services._one_month_only`), a proposal that names somebody the plan
   is not about is dropped (`services._about_the_planned`), a sentence that sends the manager to a button the plan
-  does not have goes (`_without_missing_buttons`, `_without_inviting`), and a complaint about the manager is only
+  does not have goes (`_without_missing_buttons`, `_without_inviting`), a reply left with only "Sprawdzisz to w…"
+  gives way to the app's own sentence (`_only_points`), letters of an East Asian script nobody wrote send the answer
+  back once and then go (`llm._other_script`), and a complaint about the manager is only
   answered, with nothing saved, because managers see the text of saved requests (`_kept_from_the_manager`).
   A question the model would leave to the manager is passed on only after a "tak" to `ASK_TO_PASS_ON`
   (docs/plan.md 70). Buttons named in the guides (`llm.EMPLOYEE_GUIDE`, `MANAGER_GUIDE`) must exist on the screens

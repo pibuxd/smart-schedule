@@ -148,6 +148,41 @@ def test_a_wrong_answer_goes_back_to_the_model_and_an_empty_list_may_be_null(fak
     assert "preferences.0.level" in feedback["content"]
 
 
+STRAY = "Grafik powstanie po zatwierdzeniu planu, a到他 jeszcze nie wszyscy wyślą dyspozycje."
+
+
+def test_letters_of_another_script_send_the_answer_back_once(fake_openrouter):
+    """U1, 1.01.2027, 1 time of 3: "a到他 jeszcze nie wszyscy wyślą dyspozycje" in the middle of a Polish answer."""
+    clean = "Grafik powstanie po zatwierdzeniu planu."
+    sent = fake_openrouter(chat(calls=[answer(question(STRAY))]), chat(calls=[answer(question(clean))]))
+
+    assert llm.read_request("Kiedy będzie grafik?", "Dzisiaj: …").answer == clean
+
+    feedback = sent[1]["messages"][-1]
+    assert len(sent) == 2 and feedback["role"] == "tool" and llm.OTHER_SCRIPT in feedback["content"]
+
+
+def test_letters_of_another_script_written_again_are_dropped(fake_openrouter):
+    sent = fake_openrouter(chat(calls=[answer(question(STRAY))]))
+
+    result = llm.read_request("Kiedy będzie grafik?", "Dzisiaj: …")
+
+    assert result.answer == "Grafik powstanie po zatwierdzeniu planu, a jeszcze nie wszyscy wyślą dyspozycje."
+    assert len(sent) == 2  # asked once, not a third time
+
+
+def test_a_script_the_person_wrote_in_stays(fake_openrouter):
+    sent = fake_openrouter(chat(calls=[answer(question(STRAY))]))
+
+    assert llm.read_request("Co znaczy „到他”?", "Dzisiaj: …").answer == STRAY
+    assert len(sent) == 1
+
+
+def test_nothing_the_model_is_told_is_in_another_script():
+    told = [value for value in vars(llm).values() if isinstance(value, str)]
+    assert len(told) > 10 and not any(llm._OTHER_SCRIPT.search(text) for text in told)
+
+
 def test_an_answer_that_stays_wrong_is_an_error(fake_openrouter):
     sent = fake_openrouter(chat(calls=[(llm.ANSWER_TOOL, "{nie json")]))
     with pytest.raises(llm.AssistantError, match="invalid answer"):

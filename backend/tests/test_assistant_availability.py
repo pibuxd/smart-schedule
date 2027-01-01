@@ -96,6 +96,18 @@ class TestTheProposal:
         assert not ManagerInstruction.objects.exists()
         assert accept(api, body).status_code == 409
 
+    def test_a_reply_that_only_says_where_to_look_gives_way_to_the_apps_own(self, api, cafe, with_key, monkeypatch):
+        """D21, 1.01.2027: the sentence before the hint was dropped, and the hint was the whole answer over the plan."""
+        hint = "Sprawdzisz to w „Dyspozycjach”, w „Kto kiedy może”."
+        item = change(dates=[whole(cafe["period"])], weekdays=[2])
+
+        for said in (hint, f"Po zatwierdzeniu Anna będzie miała we wtorki „nie mogę”. {hint}"):
+            body = ask(api, cafe, monkeypatch, item, text="Ania nie może we wtorki.", reply=said)
+            assert body["reply"] == services.CHANGES_REPLY and body["can_apply"]
+        # Words of the model's own stay, with their hint.
+        kept = f"Proponuję oznaczyć Annie wtorki jako „nie mogę”. {hint}"
+        assert ask(api, cafe, monkeypatch, item, text="Ania nie może we wtorki.", reply=kept)["reply"] == kept
+
     def test_a_dismissed_plan_changes_nothing(self, api, cafe, with_key, monkeypatch):
         body = ask(api, cafe, monkeypatch, change(dates=[cafe["period"].start]))
         assert api.post(f"/api/assistant-commands/{body['id']}/dismiss").status_code == 200
