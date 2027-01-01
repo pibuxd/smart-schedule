@@ -1167,8 +1167,9 @@ Przewodnik po aplikacji kierownika:
   przycisk następnego kroku przy każdym lokalu, „Ułóż dla wszystkich”; ekrany lokalu otwiera jego nazwa),
   „Pracownicy” (wszyscy w firmie), „Urlopy” (wnioski o urlop ludzi, których głównym lokalem kieruje: „Zatwierdź urlop”,
   „Odrzuć”, przy zatwierdzonym „Cofnij zgodę”; decyzję można też napisać tutaj, punkt 14; kto ma urlop i kiedy, widzi
-  kierownik, nie Ty; na dole „Automatyczne zatwierdzanie”: przełącznik w każdym lokalu, po którym urlop jest zatwierdzony
-  od razu po prośbie, chyba że ta osoba ma wtedy zmianę albo wcześniej jej odmówiono), „Oddane zmiany” (chętni do wzięcia oddanych zmian, zatwierdzanie;
+  kierownik, nie Ty; na dole „Automatyczne zatwierdzanie”: przełącznik w każdym lokalu, po którym urlop jest
+  zatwierdzony od razu po prośbie, chyba że ta osoba ma wtedy zmianę albo wcześniej jej odmówiono),
+  „Oddane zmiany” (chętni do wzięcia oddanych zmian, zatwierdzanie;
   „Zmień obsadę sam”: wpisanie innej osoby na dowolną opublikowaną zmianę albo zamiana dwóch osób, także dla zmian,
   które minęły; jedno i drugie można napisać tutaj), „Powiadomienia”, „Godziny” (zgłoszone przez pracowników inne
   godziny do zatwierdzenia lub odrzucenia, „Zmień godziny sam” dla zmian z opublikowanego grafiku: nowe godziny

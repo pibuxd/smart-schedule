@@ -12,5 +12,5 @@ export interface ManagerLeavesOut {
   approved: ManagerLeaveOut[];
   rejected: ManagerLeaveOut[];
   waiting: number;
-  locations: AutoLeaveLocationOut[];
+  locations?: AutoLeaveLocationOut[];
 }

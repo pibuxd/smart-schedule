@@ -3576,7 +3576,8 @@ Zakres: spec.md, „Urlopy”.
    któryś z tych dni. Powód idzie w powiadomieniu (`waits`). Ekrany pytają `services.needs_approval`
    (`leave_needs_approval` w kalendarzu, `needs_approval` w karcie asystenta), więc przycisk mówi „Tak, to urlop” albo
    „Tak, poproś o urlop” także w starszych aplikacjach. Obie nowe kolumny mają wartość domyślną w bazie (`db_default`),
-   więc starszy kod na tej samej bazie nadal dodaje lokale i urlopy. Przełącznik jest tylko na stronie.
+   więc starszy kod na tej samej bazie nadal dodaje lokale i urlopy. Aplikacja ma te same przełączniki
+   (`features/manager/automatic_leaves.dart`).
 
 Założenia: decyduje kierownik lokalu głównego; model nie dostaje danych o urlopach (`sent_fields.KEPT_BACK`,
 `_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), a o urlopach w rozmowie kierownika

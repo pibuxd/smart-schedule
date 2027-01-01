@@ -573,7 +573,7 @@ class LocationOut(Schema):
     schedule_period: PeriodKind
     availability_deadline_days: int
     handover_without_approval: bool
-    leave_without_approval: bool
+    leave_without_approval: bool = False
     archived: bool
 
 

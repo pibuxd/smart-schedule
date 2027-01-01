@@ -17,7 +17,7 @@ export interface LocationSummaryOut {
   schedule_period: LocationSummaryOutSchedulePeriod;
   availability_deadline_days: number;
   handover_without_approval: boolean;
-  leave_without_approval: boolean;
+  leave_without_approval?: boolean;
   archived: boolean;
   employees: number;
   pending_invitations: number;

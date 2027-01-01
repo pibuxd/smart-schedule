@@ -57,7 +57,7 @@ export function LeavesScreen() {
           <Group title="Odrzucone w ostatnich dwóch tygodniach" leaves={data.rejected} readOnly watch={watch} />
         </>
       )}
-      {data && !failedToRead(leaves) && <AutomaticLeaves locations={data.locations} readOnly={readOnly} />}
+      {data && !failedToRead(leaves) && <AutomaticLeaves locations={data.locations ?? []} readOnly={readOnly} />}
     </div>
   )
 }

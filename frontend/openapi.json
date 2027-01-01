@@ -13466,6 +13466,7 @@
             "type": "boolean"
           },
           "leave_without_approval": {
+            "default": false,
             "title": "Leave Without Approval",
             "type": "boolean"
           },
@@ -13483,7 +13484,6 @@
           "schedule_period",
           "availability_deadline_days",
           "handover_without_approval",
-          "leave_without_approval",
           "archived"
         ],
         "title": "LocationOut",
@@ -13544,6 +13544,7 @@
             "type": "boolean"
           },
           "leave_without_approval": {
+            "default": false,
             "title": "Leave Without Approval",
             "type": "boolean"
           },
@@ -13592,7 +13593,6 @@
           "schedule_period",
           "availability_deadline_days",
           "handover_without_approval",
-          "leave_without_approval",
           "archived",
           "employees",
           "pending_invitations",
@@ -21811,6 +21811,7 @@
             "type": "boolean"
           },
           "auto_approved": {
+            "default": false,
             "title": "Auto Approved",
             "type": "boolean"
           }
@@ -21825,8 +21826,7 @@
           "created_at",
           "decided_at",
           "decided_by_name",
-          "own_decision",
-          "auto_approved"
+          "own_decision"
         ],
         "title": "ManagerLeaveOut",
         "type": "object"
@@ -21870,8 +21870,7 @@
           "pending",
           "approved",
           "rejected",
-          "waiting",
-          "locations"
+          "waiting"
         ],
         "title": "ManagerLeavesOut",
         "type": "object"

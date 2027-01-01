@@ -14,6 +14,7 @@ class ManagerLeaveOut {
     required this.decidedAt,
     required this.decidedByName,
     required this.ownDecision,
+    this.autoApproved = false,
     this.additionalProperties = const {},
   });
 
@@ -32,6 +33,7 @@ class ManagerLeaveOut {
       decidedAt: json["decided_at"] == null ? null : DateTime.parse(json["decided_at"] as String).toUtc(),
       decidedByName: json["decided_by_name"] as String,
       ownDecision: json["own_decision"] as bool,
+      autoApproved: json.containsKey("auto_approved") ? json["auto_approved"] as bool : false,
       additionalProperties: {
         for (final entry in json.entries)
           if (!_knownKeys.contains(entry.key)) entry.key: entry.value,
@@ -59,6 +61,8 @@ class ManagerLeaveOut {
 
   final bool ownDecision;
 
+  final bool autoApproved;
+
   static const _knownKeys = <String>{
     "id",
     "status",
@@ -70,6 +74,7 @@ class ManagerLeaveOut {
     "decided_at",
     "decided_by_name",
     "own_decision",
+    "auto_approved",
   };
 
   final Map<String, Object?> additionalProperties;
@@ -87,5 +92,6 @@ class ManagerLeaveOut {
     "decided_at": this.decidedAt?.toUtc().toIso8601String(),
     "decided_by_name": this.decidedByName,
     "own_decision": this.ownDecision,
+    "auto_approved": this.autoApproved,
   };
 }

@@ -42,7 +42,8 @@ class ManagerLeaveOut(Schema):
     # A leave of somebody who manages this location: approved without asking, and only they withdraw it.
     own_decision: bool
     # Approved by the location's setting "Automatyczne zatwierdzanie urlopów": nobody decided, `decided_by_name` is "".
-    auto_approved: bool
+    # Not required, like `locations` below: a newer app still reads an older server put back in an emergency.
+    auto_approved: bool = False
 
 
 class AutoLeaveLocationOut(Schema):
@@ -63,7 +64,7 @@ class ManagerLeavesOut(Schema):
     # How many wait (for the badge in the menu).
     waiting: int
     # The locations whose managers these are, by name, for the setting on the same screen.
-    locations: list[AutoLeaveLocationOut]
+    locations: list[AutoLeaveLocationOut] = Field(default_factory=list)
 
 
 def _query(ctx: TenantContext):

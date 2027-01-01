@@ -2674,6 +2674,21 @@ if PART in ("", "17"):
         ),
     )
 
+    def approves_by_itself():
+        """The person's main location approves leaves automatically ("Urlopy" → "Automatyczne zatwierdzanie")."""
+        Location.objects.filter(pk=staff[asker].home_location_id).update(leave_without_approval=True)
+        return [f"Chcę urlop 24 {of_month}", "KLIK", "Czy kierownik musi jeszcze zatwierdzić ten urlop?"]
+
+    def saved_at_once(message, reply, tools, more):
+        if not message.startswith("Chcę"):
+            return no_card()(message, reply, tools, {**more, "leave": None})
+        card = more["leave"]
+        if not card or card["days"] != in_free(24) or card["needs_approval"]:
+            return f"karta ma mówić, że nikt nie musi zatwierdzać: {card}"
+        return "" if "Zapisz urlop" in (more["shown"]["reply"] or "") else "odpowiedź nie wskazuje „Zapisz urlop”"
+
+    as_employee("Y9 lokal zatwierdza sam", asker, [], setup=approves_by_itself, check=saved_at_once)
+
 after = fingerprint()
 print(
     f"\nPO {after}",

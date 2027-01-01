@@ -29,9 +29,9 @@ export function AutomaticLeaves({ locations, readOnly }: { locations: AutoLeaveL
         ))}
       </div>
       <div className="grid max-w-[70ch] gap-1 text-sm text-ink-muted">
-        <p className="m-0">Na Twoją decyzję nadal czekają prośby:</p>
-        <ul className="m-0 grid gap-0.5 pl-5">
-          <li>wysłane przed włączeniem,</li>
+        <p className="m-0">Także po włączeniu decydujesz o prośbach:</p>
+        <ul className="m-0 list-disc pl-5">
+          <li>wysłanych wcześniej,</li>
           <li>na dni, w które ta osoba ma już zmianę w grafiku,</li>
           <li>na dni, na które wcześniej nie było zgody.</li>
         </ul>
