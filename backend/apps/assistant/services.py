@@ -1903,7 +1903,7 @@ def screen_line(period: SchedulePeriod | None) -> str:
 
 def run_command(command_id: str, today: date | None = None) -> str:
     """Worker: ask the assistant, check its plan and save it for the manager to accept. Safe to run twice."""
-    from apps.assistant import claims, companywide, location_days, rates, supplements
+    from apps.assistant import claims, companywide, leaves, location_days, rates, supplements
 
     command = (
         AssistantCommand.objects.select_related(
@@ -2047,6 +2047,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 rate_answer=paid,
                 written=[command.text, *facts.written_before(command)],
                 asked_before=facts.last_question(command),
+                leave_asked=leaves.asked_before(facts.last_plan(command)),
             ),
         )
         expected = attachment.get("csv_people_count")
@@ -2059,7 +2060,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
                     f"W planie uwzględniono {included} z {expected} pozycji rozpoznanych w CSV. "
                     "Przed zatwierdzeniem sprawdź listę zaproszeń."
                 )
-        if plan.get("informational") and toolbox and _only_replies(answer):
+        if plan.get("informational") and plan.get("reply") and toolbox and _only_replies(answer):
             plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text, context)
         for key in ("reply", "question"):
             if plan.get(key):
@@ -2678,6 +2679,7 @@ def check_plan(
     rate_answer: llm.PeoplePlan | None = None,
     written: list[str] | None = None,
     asked_before: str = "",
+    leave_asked: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Turn the assistant's answer into a plan made only of things that exist in this location.
 
@@ -2691,7 +2693,8 @@ def check_plan(
     lasting settings of the company's locations, when the message asked for them. `said` is what was written in this
     chat before, by both sides. `rate_answer` is the answer of the part that prepares rates, `written` the manager's
     own messages, this one first: the only place a rate's amount, person and position may come from. `asked_before`
-    is the question this manager got right before the message.
+    is the question this manager got right before the message, `leave_asked` the leave requests the app numbered in
+    it (`leaves.asked_before`).
     """
     from apps.assistant import (
         actions,
@@ -2700,6 +2703,7 @@ def check_plan(
         collecting,
         companywide,
         elsewhere,
+        leaves,
         location_days,
         rates,
         reminders,
@@ -2784,6 +2788,10 @@ def check_plan(
     handovers = claims.Decisions()
     if answer.claim_decisions and inviter is not None:
         handovers = claims.check(inviter, location, answer.claim_decisions, volunteers or [])
+    # Leave: the model passes on only the manager's words, the app finds the requests and their days (plan.md 97).
+    vacation = leaves.Leaves()
+    if leaves.took_part(answer) and inviter is not None:
+        vacation = leaves.check(inviter, location, answer, people, today, leave_asked)
     if answer.shift_changes and inviter is not None:
         moves = shifts.check(inviter, location, answer.shift_changes, people, today)
     first_ask = collecting.Asking()
@@ -2992,7 +3000,7 @@ def check_plan(
     lines += moves.lines + handovers.lines + reminder.lines + first_ask.lines
     already += moves.already
     shift_changes, remind, ask = moves.entries, reminder.entry, first_ask.entry
-    decided = handovers.entries
+    decided, leave_entries = handovers.entries, vacation.entries
     everywhere = companywide.check(inviter, settings.company_rules if settings else [])
     dates = location_days.check(inviter, location, settings, today) if inviter else location_days.Changes()
     # Who may change "Zasady" for good is the app's decision. The settings part says only that the message is about
@@ -3013,7 +3021,20 @@ def check_plan(
     position_entries, rate_entries, supplement_entries = spots.entries, pay.entries, extra.entries
     rejected = rejected or any(
         part.rejected
-        for part in (hours, marks, moves, handovers, reminder, first_ask, everywhere, dates, spots, pay, extra)
+        for part in (
+            hours,
+            marks,
+            moves,
+            handovers,
+            vacation,
+            reminder,
+            first_ask,
+            everywhere,
+            dates,
+            spots,
+            pay,
+            extra,
+        )
     )
     # A list of people is not one instruction: whoever cannot be invited is left out with a note, the rest stays.
     invites, manager_invites, invite_lines, invite_notes = _checked_invites(location, answer, inviter, phones)
@@ -3035,6 +3056,7 @@ def check_plan(
             "availability": availability,
             "shifts": shift_changes,
             "claims": decided,
+            "leaves": leave_entries,
             "reminder": remind,
             "ask": ask,
             "company_rules": company_rules,
@@ -3077,8 +3099,11 @@ def check_plan(
                 only_arrange = arrange_note  # nothing else was asked: the reason is the whole answer
             arrange_note = ""
             rejected = True
+    own_question = model_question(answer.question, strict=False)
+    if leaves.took_part(answer):
+        own_question = leaves.without_own_question(own_question)
     question = (
-        model_question(answer.question, strict=False)
+        own_question
         or (model_question(settings.question, strict=False) if settings and not no_right else "")
         or (model_question(rate_answer.question, strict=False) if rate_answer else "")
     )
@@ -3093,6 +3118,7 @@ def check_plan(
         or spots.question
         or pay.question
         or extra.question
+        or vacation.question
     )
     if asks:
         question = asks
@@ -3104,7 +3130,7 @@ def check_plan(
         hours_changes, hours_decisions, availability, shift_changes = [], [], [], []
         arrange, arrange_note, remind, ask, decided = None, "", None, None, []
         company_rules, closed_days, staffing_days, rate_entries, supplement_entries = [], [], [], [], []
-        position_entries = []
+        position_entries, leave_entries = [], []
         invites, manager_invites, invite_notes = [], [], invite_notes if only_arrange else []
     if asks:
         notes, already = [], []
@@ -3154,7 +3180,7 @@ def check_plan(
     if hours_changes or hours_decisions:
         notes.insert(0, HOURS_NOTE)
     if not asks:
-        for part in (marks, reminder, first_ask, handovers, moves, everywhere, dates, spots, pay, extra):
+        for part in (marks, reminder, first_ask, handovers, vacation, moves, everywhere, dates, spots, pay, extra):
             notes[:0] = part.reasons if rejected else part.notes
     notes += invite_notes
     if invites:
@@ -3172,7 +3198,9 @@ def check_plan(
     # The app writes every sentence about a rate; the words of that part stay only when it proposed nothing.
     proposed = rate_answer is not None and actions.asked_for(rate_answer)
     about_pay = rate_answer.reply.strip() if rate_answer is not None and not proposed else ""
-    said = [answer.reply.strip(), settings.reply.strip() if settings else "", about_pay]
+    # The model has no leave data, so whatever it wrote about leave is a guess: the app says all of it.
+    everyday = leaves.without_own_words(answer.reply) if leaves.took_part(answer) else answer.reply.strip()
+    said = [everyday, settings.reply.strip() if settings else "", about_pay]
     reply = without_phone_marks(" ".join(filter(None, said)))[:1500]
     if rule_changes and not company_rules:
         reply = SAVED_IN_RULES.sub(r"\1w „Ustaleniach” okresu", reply)
@@ -3185,7 +3213,7 @@ def check_plan(
     elif asks:
         reply = _without_proposals(_without_app_claims(reply))
     elif changes:
-        if availability or shift_changes or decided or remind or ask:
+        if availability or shift_changes or decided or leave_entries or remind or ask:
             reply = _without_app_claims(reply)
         if company_rules:
             reply = companywide.own_words(reply, everywhere)
@@ -3196,6 +3224,8 @@ def check_plan(
         writer = inviter.user.full_name if inviter is not None else ""
         reply = _about_the_planned(reply, people, writer, "\n".join([text, *lines]))
         reply = reply or CHANGES_REPLY
+    elif vacation.listed and not question and (not reply or _only_proposes(reply)):
+        reply = ""  # the app's list of leaves is the whole answer (`kept_back`)
     elif not question and (not reply or skipped or (_only_proposes(reply) and not _only_replies(answer))):
         # Everything in the plan was already so or was left out: the notes say why, nothing waits for acceptance.
         if already:
@@ -3211,7 +3241,7 @@ def check_plan(
         "topic": answer.topic,
         "relative_append": True,
         "blocked": rejected,
-        "informational": bool(answer.reply.strip()) and not (rejected or changes or question),
+        "informational": (bool(answer.reply.strip()) or vacation.listed) and not (rejected or changes or question),
         "reply": reply or None,
         "question": question or None,
         **proposed_now(),
@@ -3221,6 +3251,10 @@ def check_plan(
         "effects": effects,
         "notes": notes,
     }
+    # Sentences with leave data: for the manager's screen only, never for the model (`leaves.shown`).
+    asks_about_leave = bool(asks) and asks == vacation.question
+    if kept := vacation.for_plan(blocked=rejected, asks=asks_about_leave, proposed=bool(leave_entries)):
+        plan["kept_back"] = kept
     if other is not None:
         plan["other_location"] = elsewhere.entry(other)
         if settings is None and not answered:

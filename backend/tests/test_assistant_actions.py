@@ -39,6 +39,7 @@ def test_every_field_that_changes_something_is_on_the_list():
         "about_rules",
         "people_request",
         "other_location",
+        "leaves_asked",
     }
     listed = {name for action in actions.ACTIONS for name in action.answers}
     assert {name for answer in ANSWERS.values() for name in answer.model_fields} - words == listed

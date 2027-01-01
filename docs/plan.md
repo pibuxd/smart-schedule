@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [97](#s97) urlopy bez danych w modelu |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -3285,8 +3285,9 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    `POST /assistant-commands/{id}/apply`. Wydruk pokazuje grafik przed i po, odpowiedź, plan, dopiski i to, co podał model.
    Dni i osoby dobiera do obsady (`pick`). `published=True` usuwa najpierw szkic, żeby zmieniać opublikowany grafik.
    Oddane zmiany i chętnych tworzy `given_away`, a „KLIK” naciska przyciski kart pracownika (`press`) albo własny przycisk
-   ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść).
-4. **Uruchomienie.** Trzynaście części (`PART=1`…`13`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+   ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść). Skrypt zapisuje też każde zapytanie do
+   modelu w całości (`SENT`), więc rozmowa może sama sprawdzić, czego w nim nie było ([97](#s97)).
+4. **Uruchomienie.** Czternaście części (`PART=1`…`14`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy na bazie serwisu,
    więc próbuje się ją na osobnej, pustej bazie: `migrate` i `review_account` z kodu gałęzi budują w niej firmę pokazową
@@ -3546,9 +3547,9 @@ Zakres: spec.md, „Urlopy”.
    (migracja 0001, SQL), bo starszy kod nie zna tabeli i bez tego nie usunąłby osoby z urlopem. Migracji nie trzeba cofać.
    Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
 
-Założenia: decyduje kierownik lokalu głównego; asystent nie dostaje danych o urlopach (`sent_fields.KEPT_BACK`,
-`_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), dopóki nie
-sprawdzimy tego na prawdziwym modelu ([79](#s79)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie
+Założenia: decyduje kierownik lokalu głównego; model nie dostaje danych o urlopach (`sent_fields.KEPT_BACK`,
+`_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), a o urlopach w rozmowie kierownika
+mówi i decyduje sama aplikacja ([97](#s97)); pytanie bez odpowiedzi znika po wyjściu z ekranu, a dni zostają „nie
 mogę”; same dni i decyzja mieszczą się w „dyspozycjach i prośbach” z polityki prywatności i umowy powierzenia, więc
 ich treść się nie zmienia.
 
@@ -4021,3 +4022,46 @@ ma polskie nazwy nowych rodzajów (`deletions/admin.py`, test pilnuje kompletu).
 Założenia: przywrócony kierownik nie dostaje z powrotem roli po cichu, tylko z powiadomieniem jak nowy. Polityka
 prywatności mówi teraz wprost, że usunięta z lokalu osoba czeka 24 godziny razem z dyspozycjami i prośbami. Umowa
 powierzenia się nie zmienia. Testy: `tests/test_restoring_setup.py`, `tests/test_restoring_people.py`.
+
+<a id="s97"></a>
+
+## 97. Urlopy w rozmowie kierownika, bez danych w modelu (1.01.2027)
+
+Piotr wybrał wariant A z planu kontekstu i dostępów: „Nazwiska i daty dopisuje aplikacja, urlopy nie trafiają do modelu”.
+Spec: „Urlopy”. Kod: `apps/assistant/leaves.py`. Testy: `tests/test_assistant_leaves.py`. Próba na modelu: `PART=14`
+(rozmowy V1–V13, [79](#s79)). Polityka prywatności i umowa powierzenia zostają bez zmian, bo do dostawcy modelu nie
+idzie nic nowego.
+
+1. **Co podaje model.** `CommandPlan.leaves_asked` (pytanie: osoba albo nikt, dni z pytania, czy tylko czekające)
+   i `leave_decisions` (osoba albo `*`, decyzja `approve` / `reject` / `withdraw`, dni tylko te, które kierownik napisał,
+   numer z odpowiedzi na pytanie aplikacji, `every`). To słowa kierownika, nic z bazy. Urlopów nie ma w kontekście ani
+   w żadnym narzędziu ([86](#s86), [90](#s90)).
+2. **Co dopisuje aplikacja.** `leaves.check` szuka wniosków tak, jak widzi je ten kierownik: decyzja tylko o osobach,
+   których głównym lokalem jest lokal rozmowy (inaczej zdanie, kto decyduje, i w której rozmowie to napisać), lista dla
+   wszystkich osób lokalu, przy cudzych tylko dni, jak w ich kalendarzach. O to, czy wniosek czeka, pyta się tylko przy
+   osobach, o których kierownik decyduje, a o pozostałych aplikacja mówi, kto decyduje, zamiast „nic nie czeka”. Urlopów, które minęły, nie ma. Kilka wniosków jednej osoby bez słowa, które
+   wybiera: aplikacja pyta z numerami i pamięta, które wnioski ponumerowała (`kept_back.asked`), więc wniosek, który
+   doszedł potem, numerów nie przesuwa.
+3. **Decyzja jest zwykłą zmianą planu** (wiersz `leaves` w `ACTIONS`): zapisuje ją „Zatwierdź zmiany” przez
+   `leave.services.decide`, czyli to samo co przyciski w „Urlopach”. Plan robi decyzje na próbę w transakcji, która się
+   cofa, więc od razu odmawia tego, czego odmówiłby ekran (własny urlop kierownika, urlop, który minął). Przy zapisie
+   wniosek musi mieć te same dni i ten sam stan co w planie, a kierownik dalej prowadzić lokal: inaczej 409 i nic z planu
+   się nie zapisuje. Odmowa i cofnięcie zgody dostają uwagę, że są ostateczne.
+4. **Zdania z danymi o urlopie są osobno.** Wiersze decyzji siedzą w `plan["leaves"][i]["line"]`, a lista, pytanie
+   aplikacji, uwagi i powody odmowy w `plan["kept_back"]`. Dla ekranu skleja je `leaves.shown` w `_command_out`, więc
+   strona i aplikacja na telefonie nie zmieniają się wcale. `plan["reply"]`, `question`, `lines` i `notes` danych o urlopie
+   nie mają, a tylko je czyta historia rozmowy (`context.command_history`). Model dostaje w niej jedno z trzech zdań bez
+   osób i dni: że aplikacja zapytała (`ASKED`), odpowiedziała (`ANSWERED`) albo że plan decydował o urlopach
+   (`FOR_THE_MODEL`).
+5. **Słowa modelu o urlopie znikają.** Model nie zna urlopów, więc każde jego zdanie o urlopie, wniosku, wolnym albo
+   nieobecności jest zgadywaniem: gdy wiadomość dotyczyła urlopów, `leaves.without_own_words` je usuwa, a resztę
+   odpowiedzi zostawia (pytanie o urlopy i o coś jeszcze dostaje obie części).
+6. **„Kuba ma urlop od 4 do 10”** to dalej dyspozycje ([74](#s74)): kierownik sam mówi, kiedy ktoś nie pracuje. Decyzja
+   dotyczy wniosku, który złożył pracownik.
+7. **Próba.** Każda rozmowa `PART=14` przeszukuje wszystkie zapytania do modelu z tej wiadomości i zgłasza błąd, gdy
+   są w nich dni któregoś urlopu albo zdanie aplikacji o urlopie.
+
+Założenia: decyzja o urlopie nie ma własnego przycisku jak stawki, bo nie jest pieniędzmi ani uprawnieniem, a ekran też
+zapisuje ją jednym naciśnięciem; plan i uwaga o ostateczności zastępują pytanie „Cofnąć zgodę na urlop?”. Wniosek
+o urlop pracownik dalej składa w „Kiedy mogę”, nie w rozmowie. Plik z `assistant_misses` nie ma zdań
+z `kept_back`.

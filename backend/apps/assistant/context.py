@@ -139,6 +139,12 @@ def last_question(command: AssistantCommand) -> str:
     return ((rows[0].plan or {}).get("question") or "") if rows else ""
 
 
+def last_plan(command: AssistantCommand) -> dict | None:
+    """The plan this manager got right before the message."""
+    rows = _earlier_commands(command) if command.created_by_id else []
+    return rows[0].plan if rows else None
+
+
 def people_history(command: AssistantCommand) -> str:
     """For the part that prepares rates: the manager's earlier messages, and the question asked when that part took
     part. Never what the everyday part answered, because it reads what other people wrote (docs/plan.md 93)."""
@@ -160,6 +166,7 @@ def people_history(command: AssistantCommand) -> str:
 
 
 def command_history(command: AssistantCommand) -> str:
+    from apps.assistant import leaves
     from apps.assistant.actions import to_confirm
 
     if command.created_by_id is None:
@@ -210,6 +217,8 @@ def command_history(command: AssistantCommand) -> str:
                     if (row.plan or {}).get("blocked")
                     else {}
                 ),
+                # Whose leave and when stays with the manager: the model learns only that a plan decided about some.
+                **({"leave": about} if (about := leaves.for_the_model(row.plan)) else {}),
                 # What a plan about several locations did not do, and why ("co pominąłeś?").
                 **({"left_out": (row.plan or {})["left_out"]} if (row.plan or {}).get("left_out") else {}),
                 **({"file": row.attachment["name"]} if row.attachment else {}),

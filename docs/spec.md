@@ -333,9 +333,15 @@ o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika
   zmieni w „Dyspozycjach” na „mogę”, wypada z urlopu, a kierownik, który ten urlop zatwierdził, dostaje powiadomienie. Kto
   nie decyduje o urlopie (kierownik tylko dodatkowego lokalu, albo gdy to własny urlop kierownika), tych dni nie zmieni,
   także przez asystenta, i widzi dlaczego.
-- Urlop nie zmniejsza celu godzin z etatu. Asystent nie zna jeszcze urlopów, ale dni urlopu pomija, gdy
-  przygotowuje kalendarz: prośbę o urlop z rozmowy przekazuje
-  kierownikowi jak dotąd.
+- Urlop nie zmniejsza celu godzin z etatu.
+- **W rozmowie z asystentem** (1.01.2027) kierownik pyta, kto ma urlop albo które wnioski czekają, i pisze decyzję:
+  „zatwierdź urlop Ewy”, „odrzuć wniosek Kuby”, „cofnij zgodę na urlop Oli”, „zatwierdź wszystkie wnioski”. Model nie
+  dostaje, kto ma urlop ani kiedy: przekazuje tylko słowa kierownika, a osoby i dni dopisuje aplikacja na naszym
+  serwerze, pod odpowiedzią i w planie. Decyzję zapisuje dopiero „Zatwierdź zmiany”, tak jak przyciski w „Urlopach”,
+  i tylko w rozmowie głównego lokalu tej osoby. Gdy osoba ma kilka wniosków, aplikacja pyta, o który chodzi. Polityka
+  prywatności i umowa powierzenia się przez to nie zmieniają.
+- Pracownik prosi o urlop tylko w „Kiedy mogę”. Prośbę o urlop napisaną w rozmowie asystent przekazuje kierownikowi, a dni
+  urlopu pomija, gdy przygotowuje kalendarz.
 
 ## Usuwanie
 

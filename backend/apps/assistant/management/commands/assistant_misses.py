@@ -112,7 +112,7 @@ def _command_reason(command: AssistantCommand) -> str:
         return "question"
     if plan.get("notes"):
         return "notes: " + " | ".join(str(n) for n in plan["notes"])
-    if not plan.get("lines"):
+    if not (plan.get("lines") or plan.get("leaves")):
         return "no_changes"
     return ""
 

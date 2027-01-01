@@ -30,6 +30,7 @@ from apps.assistant import (
     claims,
     collecting,
     companywide,
+    leaves,
     location_days,
     positions,
     rates,
@@ -182,6 +183,8 @@ ACTIONS = (
     Action("reminder", ("remind_availability",), ("reminder",), lambda s: reminders.apply(s.ctx, s.location, s.plan)),
     Action("ask", ("ask_availability",), ("ask",), lambda s: collecting.apply(s.ctx, s.location, s.plan)),
     Action("claims", ("claim_decisions",), ("claims",), lambda s: claims.apply(s.ctx, s.location, s.plan)),
+    # Each decision takes the person's lock, so with the calendars at the end.
+    Action("leaves", ("leave_decisions",), ("leaves",), lambda s: leaves.apply(s.ctx, s.location, s.plan)),
     # Last, because it locks people.
     Action("availability", ("availability_changes",), ("availability",), _availability),
 )

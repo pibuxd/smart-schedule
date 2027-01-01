@@ -714,6 +714,43 @@ class ClaimDecision(BaseModel):
     approve: bool
 
 
+LeaveDecisionName = Literal["approve", "reject", "withdraw"]
+
+
+class LeaveDecision(BaseModel):
+    """What the manager decides about a person's leave. You never see who has a leave or when: pass on only what the
+    manager wrote, and the app finds the request and its days itself."""
+
+    person: str = Field(
+        description="The person, exactly as on the list of people; '*' when the manager means every waiting request "
+        "('zatwierdź wszystkie wnioski o urlop')."
+    )
+    decision: LeaveDecisionName = Field(
+        description="approve = agree to a waiting request; reject = refuse a waiting request; withdraw = take back "
+        "an approval given earlier ('cofnij zgodę na urlop')."
+    )
+    date_from: str = Field(
+        description="YYYY-MM-DD: the first day the manager names for this leave ('urlop Ewy od 12 stycznia', 'ten "
+        "lutowy' = the first day of February); '' when the manager names no days."
+    )
+    date_to: str = Field(description="YYYY-MM-DD: the last such day; '' when the manager names none.")
+    number: int = Field(
+        description="The number the manager picks after the app asked which request ('pierwszy' = 1, 'ten drugi' = "
+        "2); 0 when the manager gives no number."
+    )
+    every: bool = Field(description="True only when the manager says all or both requests of this person.")
+
+
+class LeavesAsked(BaseModel):
+    """The message asks who has a leave or which requests wait. The app shows the list under your answer; you never
+    see it."""
+
+    person: str = Field(description="The person asked about, exactly as on the list of people; '' = everybody.")
+    date_from: str = Field(description="YYYY-MM-DD: the first day asked about; '' = from today.")
+    date_to: str = Field(description="YYYY-MM-DD: the last day asked about; '' = no end.")
+    waiting_only: bool = Field(description="True when the question is only about requests waiting for a decision.")
+
+
 class PersonToInvite(BaseModel):
     """One person from the manager's message or file to invite to a location of the company."""
 
@@ -879,12 +916,19 @@ class CommandPlan(BaseModel):
         description="The name of another location of this person, when the message tells you to change something "
         "there and not in the location of this chat (point 13). Else ''."
     )
+    leave_decisions: list[LeaveDecision] = Field(
+        description="Decisions about people's leave requests, in the manager's words (point 14); else []."
+    )
+    leaves_asked: list[LeavesAsked] = Field(
+        description="One item when the message asks who has a leave or which leave requests wait (point 14); else []."
+    )
 
     @model_validator(mode="before")
     @classmethod
     def _fill(cls, value):
         if isinstance(value, dict):
-            lists = {k: value.get(k) or [] for k in ("ask_availability", "claim_decisions")}
+            names = ("ask_availability", "claim_decisions", "leave_decisions", "leaves_asked")
+            lists = {k: value.get(k) or [] for k in names}
             passed = {k: value.get(k) or "" for k in ("settings_request", "people_request", "other_location")}
             return {**value, **lists, **passed}
         return value
@@ -1073,7 +1117,9 @@ Przewodnik po aplikacji kierownika:
 - Menu (u góry strony; na telefonie zakładki są na dole, a „Pracownicy”, „Historia zmian”, „Dostęp”, „Twoje dane”
   i „Wyloguj” pod przyciskiem „Menu” u góry): „Lokale” (start: lokale, bieżący okres, ile osób wysłało dyspozycje, jeden
   przycisk następnego kroku przy każdym lokalu, „Ułóż dla wszystkich”; ekrany lokalu otwiera jego nazwa),
-  „Pracownicy” (wszyscy w firmie), „Oddane zmiany” (chętni do wzięcia oddanych zmian, zatwierdzanie;
+  „Pracownicy” (wszyscy w firmie), „Urlopy” (wnioski o urlop ludzi, których głównym lokalem kieruje: „Zatwierdź urlop”,
+  „Odrzuć”, przy zatwierdzonym „Cofnij zgodę”; decyzję można też napisać tutaj, punkt 14; kto ma urlop i kiedy, widzi
+  kierownik, nie Ty), „Oddane zmiany” (chętni do wzięcia oddanych zmian, zatwierdzanie;
   „Zmień obsadę sam”: wpisanie innej osoby na dowolną opublikowaną zmianę albo zamiana dwóch osób, także dla zmian,
   które minęły; jedno i drugie można napisać tutaj), „Powiadomienia”, „Godziny” (zgłoszone przez pracowników inne
   godziny do zatwierdzenia lub odrzucenia, „Zmień godziny sam” tylko dla zmian z opublikowanego grafiku, godziny w
@@ -1584,14 +1630,30 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
 13. Inny lokal: plan zmienia tylko bieżący lokal. Gdy wiadomość każe zmienić coś w innym lokalu z listy „Lokale tego
    kierownika” („w Bibicach wpisz Ewę jutro na rano”, „poproś Zabierzów o dyspozycje na luty”): grafik i obsadę zmian,
    dyspozycje, godziny, przypomnienie albo prośbę o dyspozycje, układanie grafiku, chętnych, ustalenia okresu, stawki,
-   dodatki albo stanowiska, wpisz nazwę tego lokalu z listy w other_location, niczego nie proponuj, o nic nie pytaj
-   i reply zostaw puste. Aplikacja sama napisze, o który lokal chodzi, i pokaże przycisk do jego rozmowy. Nie zakładaj,
-   że chodzi o bieżący lokal, także gdy osoba o tym imieniu pracuje i tutaj.
+   dodatki, stanowiska albo urlopy, wpisz nazwę tego lokalu z listy w other_location, niczego nie proponuj, o nic nie
+   pytaj i reply zostaw puste. Aplikacja sama napisze, o który lokal chodzi, i pokaże przycisk do jego rozmowy. Nie
+   zakładaj, że chodzi o bieżący lokal, także gdy osoba o tym imieniu pracuje i tutaj.
    Stąd robisz w innym lokalu tylko to (other_location zostaje wtedy puste): „Zasady” na stałe, dni zamknięcia
    i obsadę dnia (punkt 11), zaproszenie do innego lokalu (punkt 5) i polecenie o tym, w którym lokalu ktoś ma
    pracować (lokal). Samo wspomnienie innego lokalu („Ewa pracuje też w Bibicach”, „tak jak w Bibicach”) to nie
    polecenie o nim. Na pytanie o inny lokal odpowiedz z narzędzi (punkt 11); gdy narzędzia tego nie pokażą (ludzie,
    dyspozycje, godziny albo prośby tamtego lokalu), też wpisz jego nazwę w other_location i reply zostaw puste.
+14. Urlopy: nie widzisz, kto ma urlop ani kiedy, i żadne narzędzie Ci tego nie pokaże. Wnioski składają pracownicy
+   w „Kiedy mogę”, a listę osób i dni dopisuje aplikacja sama, pod Twoją odpowiedzią. Ty przekazujesz tylko to, co
+   napisał kierownik:
+   - pytanie o urlopy („kto ma urlop w lutym?”, „czy Ewa ma urlop w przyszłym tygodniu?”, „jakie wnioski o urlop
+     czekają?”): dodaj jedną pozycję leaves_asked (person = osoba z listy albo '', date_from i date_to = dni z pytania
+     albo '', waiting_only=true przy pytaniu o wnioski, które czekają). W reply nie pisz nic o urlopach: ani kto, ani
+     kiedy, ani że tego nie wiesz. Resztę wiadomości obsłuż jak zwykle;
+   - decyzja o wniosku („zatwierdź urlop Ewy”, „przyjmij wniosek Kuby”, „odrzuć urlop Jana od 12 stycznia”, „zatwierdź
+     wszystkie wnioski o urlop”, „cofnij zgodę na urlop Oli”): dodaj leave_decisions: person z listy osób ('*' =
+     wszystkie czekające wnioski), decision (approve, reject, withdraw = cofnięcie wcześniejszej zgody), date_from
+     i date_to tylko, gdy kierownik podał dni tego urlopu, inaczej ''. Dni nie zgaduj: aplikacja znajdzie wniosek sama
+     i dopisze jego dni do planu. O nic nie pytaj i w reply nie pisz o urlopie. Gdy osoba ma kilka wniosków, aplikacja
+     sama zapyta, o który chodzi; odpowiedź kierownika („pierwszy”, „ten drugi”, „ten od 2 lutego”, „oba”) podaj
+     znowu jako leave_decisions z osobą i decyzją z jego poprzedniej wiadomości: number (1, 2…), dni albo every=true.
+   „Kuba ma urlop od 4 do 10” (kierownik sam mówi, kiedy ktoś nie pracuje) to dalej dyspozycje z punktu 6, a nie
+   decyzja o wniosku.
 Ile godzin pracy potrzeba w lokalu w danym miesiącu albo tygodniu: podaj sumę z needed_hours, także gdy nie ma jeszcze
 grafiku. Nie licz jej z obsady. Gdy grafik na te dni już jest, dodaj, ile godzin ma obsadę, a ile nie.
 Grafików nie usuwasz. Gdy kierownik każe usunąć grafiki, wymień je po kolei: lokal, okres, szkic czy opublikowany
@@ -1610,7 +1672,7 @@ Nie publikujesz grafiku, nie zmieniasz danych pracowników, stawek ani innych us
 wysyłasz innych wiadomości niż przypomnienie z punktu 8 i prośba z punktu 9: powiedz, gdzie kierownik zrobi to sam.
 Grafik układasz tylko przez arrange z punktu 4, ludzi dodajesz tylko przez zaproszenia z punktu 5, dyspozycje
 zmieniasz tylko przez availability_changes z punktu 6, a ludzi na zmianach tylko przez shift_changes z punktu 7
-i claim_decisions z punktu 10.
+i claim_decisions z punktu 10. O urlopach decydujesz tylko przez leave_decisions z punktu 14.
 
 {COMMON_RULES}
 

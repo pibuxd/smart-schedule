@@ -526,6 +526,8 @@ MANAGER_PLACES = (
     "Poproś o dyspozycje",
     "Zrób kierownikiem tego lokalu",
     "Odbierz rolę kierownika",
+    "Zatwierdź urlop",
+    "Cofnij zgodę",
 )
 
 

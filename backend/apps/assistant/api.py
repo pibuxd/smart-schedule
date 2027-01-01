@@ -18,6 +18,7 @@ from apps.assistant import (
     claims,
     collecting,
     companywide,
+    leaves,
     llm,
     location_days,
     reminders,
@@ -238,7 +239,9 @@ def _command_out(command: AssistantCommand, request) -> AssistantCommandOut:
         )
         for action, entry in actions.to_confirm(plan)
     ]
-    reply, notes = plan.get("reply"), _notes(command, plan)
+    # With the app's sentences about leave, which are kept apart so that the model never gets them (`leaves.shown`).
+    seen = leaves.shown(plan, waiting=command.status == AssistantCommand.Status.READY)
+    reply, notes = seen["reply"], [*seen["notes"], *_notes(command, plan)]
     if to_confirm and not native.app_shows(request, "confirm"):
         waiting = [change.line for change in to_confirm if change.state == "waiting"]
         reply, notes = _without_buttons(reply, notes, waiting, can_apply)
@@ -248,8 +251,8 @@ def _command_out(command: AssistantCommand, request) -> AssistantCommandOut:
         file_name=(command.attachment or {}).get("name") or None,
         status=command.status,
         reply=reply,
-        question=plan.get("question"),
-        lines=plan.get("lines") or [],
+        question=seen["question"],
+        lines=seen["lines"],
         effects=plan.get("effects") or [],
         notes=notes,
         can_apply=can_apply,

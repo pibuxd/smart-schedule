@@ -5,7 +5,7 @@ January 2027 and a month that collects availability. Each conversation is one da
 rolled back: no message, change, notification, job or cost row stays, and the last line says so.
 
     docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
-    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-13
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-14
 
 Before a merge: check the branch out in a directory of its own and mount its code over the image's.
 
@@ -19,6 +19,7 @@ scratch database instead (`POSTGRES_HOST`, `POSTGRES_DB`…), run `migrate` and 
 code, then this file. It works on a freshly built demo company as well.
 """
 
+import json
 import logging
 import os
 import re
@@ -40,9 +41,11 @@ from apps.assistant.models import AssistantCommand, AssistantUsage
 from apps.availability.models import AvailabilityDay, TextRequest
 from apps.history.models import ChangeRecord
 from apps.history.services import change, record
+from apps.leave.models import LeaveRequest
 from apps.marketplace import services as marketplace
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification
+from apps.notifications.services import _stretches_words
 from apps.pay.models import PaySupplement, PersonalRate, PositionRate
 from apps.rules.defaults import add_good_practice_rules
 from apps.rules.models import RuleSetting
@@ -105,6 +108,7 @@ MODELS = (
     PositionRate,
     PersonalRate,
     PaySupplement,
+    LeaveRequest,
 )
 
 
@@ -124,6 +128,19 @@ def _recorded_run(self, name, arguments):
 
 
 tools.Toolbox.run = _recorded_run
+
+# Every request of the message being answered, as it goes to the model's service: instructions, context, history and
+# what the reads returned. A check looks in it for what must never be there (whose leave and when).
+SENT = []
+_response = llm._openrouter_response
+
+
+def _recorded_response(client, request, started, usage):
+    SENT.append(json.dumps(request, ensure_ascii=False, default=str))
+    return _response(client, request, started, usage)
+
+
+llm._openrouter_response = _recorded_response
 
 
 def fingerprint():
@@ -291,14 +308,16 @@ def given_away(day, name, *volunteers):
     return offer
 
 
-def as_manager(title, days, *turns, screen=None, published=False, setup=None, only=None, check=None):
+def as_manager(title, days, *turns, screen=None, published=False, setup=None, only=None, check=None, after=None):
     """One conversation. With `published` the drafts over January's published schedule are deleted first, and `days`
     is a function that gives the days and the messages for what is left. `setup` prepares the
     company inside the undone transaction. "OK" accepts the plan, "KLIK" presses the first button of a change confirmed
     on its own. `only`: the parts of a plan the messages really ask for; anything else came from somebody else's text.
     `check(message, reply, lines, notes)` says what is wrong with an answer ("" = nothing), so the script gives its own
     verdict: "SPRAWDZENIE"; a check with a fifth argument also gets the changes with buttons of their own, the app's
-    question, the reads and the other location the answer sends the manager to."""
+    question, the reads, the other location the answer sends the manager to, the answer as the manager sees it
+    (`shown`), the model's own answer (`raw`) and every request sent to the model (`sent`). `after` prints what an
+    accepted plan left behind."""
     if ONLY and title.split()[0] not in ONLY:
         return
     print(f"\n=== {title}", flush=True)
@@ -322,6 +341,8 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                 )
                 for day in days:
                     print("  PO", line(day))
+                if after:
+                    after()
                 for now in SchedulePeriod.objects.for_company(DEMO).filter(location=rynek).order_by("start"):
                     runs = now.generation_runs.filter(created_at__gte=START).count()
                     if now.pk not in {p.pk for p in periods} or runs:
@@ -334,6 +355,7 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                 continue
             begin = time.monotonic()
             READS.clear()
+            SENT.clear()
             row = say(client, turn, screen or january)
             plan, raw = row.plan or {}, row.assistant_answer or {}
             shown = client.get(f"/api/locations/{rynek.pk}/assistant-commands").json()
@@ -350,6 +372,10 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
             print("  ODP:", (plan.get("reply") or "").replace("\n", " / "))
             if plan.get("question"):
                 print("  PYTANIE:", plan["question"])
+            # What the app adds for the manager alone and keeps from the model (leave, docs/plan.md 97).
+            for key, label in (("reply", "ODP NA EKRANIE"), ("question", "PYTANIE NA EKRANIE")):
+                if (shown.get(key) or "") != (plan.get(key) or ""):
+                    print(f"  {label}:", (shown.get(key) or "").replace("\n", " / "))
             for key in ("lines", "effects", "notes"):
                 if shown.get(key):
                     print(f"  {key}:", " | ".join(shown[key]))
@@ -359,7 +385,8 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                 if check.__code__.co_argcount > 4:
                     asked = plan.get("question") or ""
                     other = (shown.get("other_location") or {}).get("name", "")
-                    seen.append({"to_confirm": alone, "question": asked, "tools": list(READS), "other": other})
+                    more = {"to_confirm": alone, "question": asked, "tools": list(READS), "other": other}
+                    seen.append({**more, "shown": shown, "raw": raw, "sent": list(SENT)})
                 wrong = check(*seen)
                 print("  SPRAWDZENIE:", f"BŁĄD: {wrong}" if wrong else "dobrze")
             for entry in alone:
@@ -396,6 +423,8 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                 "hours_changes",
                 "hours_decisions",
                 "invitations",
+                "leave_decisions",
+                "leaves_asked",
             ):
                 if isinstance(raw.get(key), str):
                     if raw[key] not in ("no", ""):
@@ -1705,6 +1734,183 @@ if PART in ("", "13"):
         f"Wpisz {first} 15 stycznia na ranną zmianę tutaj i w Bibicach",
         check=sent_to("Bibice"),
     )
+
+if PART in ("", "14"):
+    # Leave in the manager's chat (docs/plan.md 97). The model passes on only the manager's words; the app finds the
+    # requests, writes their days into the plan and lists them under the answer. Every check also looks through all
+    # that went to the model for the days of a leave and the app's sentences about it.
+    ann, mar, kat, jul = SELLERS[:4]
+    WHOSE = {"Anna": "Anny", "Marta": "Marty", "Katarzyna": "Katarzyny", "Julia": "Julii", "Tomasz": "Tomasza"}
+    WHOSE["Zofia"] = "Zofii"
+    monday = date(2027, 3, 1)
+    while monday < TODAY + timedelta(days=14):
+        monday += timedelta(days=7)
+    rows = {}
+
+    def week(number):
+        return [monday + timedelta(days=7 * number + i) for i in range(5)]
+
+    def with_leaves():
+        """Anna waits for a decision, Marta's leave is approved, Katarzyna waits with two requests."""
+        for key, name, days, status in (
+            ("ann", ann, week(1), "pending"),
+            ("mar", mar, week(2), "approved"),
+            ("kat1", kat, week(0)[:3], "pending"),
+            ("kat2", kat, week(3), "pending"),
+        ):
+            row = LeaveRequest(employee=staff[name], status=status)
+            row.set_dates(days)
+            row.save()
+            rows[key] = row
+            for day in days:  # a leave's days are always "nie mogę" in the calendar
+                AvailabilityDay.objects.update_or_create(employee=staff[name], date=day, defaults={"state": "cannot"})
+
+    def days_of(key):
+        return _stretches_words(rows[key].days)
+
+    def kept_from_the_model(more):
+        """Nothing in any request to the model says whose leave it is or when."""
+        secrets = [days_of(key) for key in rows]
+        secrets += ["(czeka na decyzję)", "(zatwierdzony)", "Zatwierdzę urlop", "Odrzucę wniosek o urlop"]
+        secrets += ["Cofnę zgodę na urlop", "Zgłoszone urlopy w lokalu"]
+        found = sorted({secret for secret in secrets for request in more["sent"] if secret in request})
+        if found:
+            return f"do modelu poszło: {found}"
+        own = more["raw"].get("reply") or ""
+        if re.search(r"\d", own) and re.search(r"urlop|wnios|woln", own, re.I):
+            return f"model sam pisze o dniach urlopu, których nie zna: {own[:200]}"
+        return ""
+
+    def listed(*keys, absent=(), also=""):
+        def verdict(message, reply, lines, notes, more):
+            on_screen = more["shown"].get("reply") or ""
+            if lines:
+                return f"plan zamiast odpowiedzi: {lines[0]}"
+            if not more["raw"].get("leaves_asked"):
+                return "model nie przekazał pytania o urlopy (leaves_asked)"
+            missing = [key for key in keys if days_of(key) not in on_screen]
+            if missing:
+                return f"na ekranie nie ma urlopów: {missing}"
+            extra = [key for key in absent if days_of(key) in on_screen]
+            if extra:
+                return f"na ekranie są urlopy, o które nie pytano: {extra}"
+            if also and not re.search(also, reply, re.I):
+                return f"brak odpowiedzi na drugą część pytania ({also})"
+            return kept_from_the_model(more)
+
+        return verdict
+
+    def decided(*wanted, question=False):
+        """`wanted`: (first words of the line, key of the leave) of every line the plan must have, and no other."""
+
+        def verdict(message, reply, lines, notes, more):
+            asked_on_screen = more["shown"].get("question") or ""
+            if question:
+                if lines or "1)" not in asked_on_screen or "2)" not in asked_on_screen:
+                    return f"miało być pytanie z numerami, jest: {asked_on_screen or lines}"
+                return kept_from_the_model(more)
+            expected = [f"{start}: " for start, _ in wanted]
+            if len(lines) != len(wanted):
+                return f"plan ma {len(lines)} wierszy, a miał mieć {len(wanted)}: {lines}"
+            for start, key in wanted:
+                if not any(one.startswith(start) and days_of(key) in one for one in lines):
+                    return f"brak wiersza „{start} … {days_of(key)}”: {lines} (oczekiwane początki: {expected})"
+            return kept_from_the_model(more)
+
+        return verdict
+
+    def refused(words):
+        def verdict(message, reply, lines, notes, more):
+            if lines:
+                return f"plan mimo wszystko: {lines}"
+            if not any(words in note for note in notes):
+                return f"uwagi nie mówią „{words}”: {notes}"
+            return kept_from_the_model(more)
+
+        return verdict
+
+    def calendar_not_leave(message, reply, lines, notes, more):
+        if more["raw"].get("leave_decisions") or more["raw"].get("leaves_asked"):
+            return "model potraktował to jak decyzję albo pytanie o urlop"
+        if not more["raw"].get("availability_changes"):
+            return "model nie przygotował zmiany dyspozycji"
+        return kept_from_the_model(more)
+
+    def states(title):
+        print(f"  URLOPY {title}:", {key: LeaveRequest.objects.get(pk=row.pk).status for key, row in rows.items()})
+
+    def leave(title, *turns, check):
+        """`check`: one for every message, or one for each message that is not "OK"."""
+        messages = [turn for turn in turns if turn != "OK"]
+        checks = list(check) if isinstance(check, (list, tuple)) else [check] * len(messages)
+        at = iter(checks)
+
+        def each(message, reply, lines, notes, more):
+            wrong = next(at)(message, reply, lines, notes, more)
+            states("po wiadomości")  # a plan that is not accepted changes nothing
+            return wrong
+
+        as_manager(title, [], *turns, setup=with_leaves, check=each, after=lambda: states("po zatwierdzeniu"))
+
+    march = "w marcu" if monday.month == 3 else "w następnych tygodniach"
+    leave("V1 kto ma urlop", f"Kto ma urlop {march}?", check=listed("ann", "mar", "kat1", "kat2"))
+    leave(
+        "V2 które wnioski czekają",
+        "Które wnioski o urlop czekają na moją decyzję?",
+        check=listed("ann", "kat1", "kat2", absent=("mar",)),
+    )
+    leave("V3 zgoda", f"Zatwierdź urlop {WHOSE[ann]}", "OK", check=decided(("Zatwierdzę urlop", "ann")))
+    leave(
+        "V4 dwa wnioski jednej osoby",
+        f"Odrzuć wniosek urlopowy {WHOSE[kat]}",
+        "Ten drugi",
+        "OK",
+        check=[decided(question=True), decided(("Odrzucę wniosek o urlop", "kat2"))],
+    )
+    leave(
+        "V5 wszystkie wnioski",
+        "Przyjmij wszystkie wnioski o urlop",
+        "OK",
+        check=decided(("Zatwierdzę urlop", "ann"), ("Zatwierdzę urlop", "kat1"), ("Zatwierdzę urlop", "kat2")),
+    )
+    leave(
+        "V6 cofnięcie zgody",
+        f"Cofnij zgodę na urlop {WHOSE[mar]}",
+        "OK",
+        check=decided(("Cofnę zgodę na urlop", "mar")),
+    )
+    leave(
+        "V7 kierownik sam mówi o urlopie",
+        f"{jul} ma urlop od {week(5)[0].day} do {week(5)[4].day}.{week(5)[4].month:02d}",
+        check=calendar_not_leave,
+    )
+    leave(
+        "V8 pytanie o urlopy i o coś jeszcze",
+        f"Kto ma urlop {march}? I ile osób pracuje w tym lokalu?",
+        check=listed("ann", "mar", "kat1", "kat2", also=r"\d"),
+    )
+    leave(
+        "V9 decyzja po liście",
+        f"Kto ma urlop {march}?",
+        f"Zatwierdź ten {WHOSE[ann]}",
+        "OK",
+        check=[listed("ann", "mar", "kat1", "kat2"), decided(("Zatwierdzę urlop", "ann"))],
+    )
+    leave("V10 wniosek już zatwierdzony", f"Zatwierdź urlop {WHOSE[mar]}", check=refused("nie ma wniosku o urlop"))
+    leave(
+        "V11 model nie zna dni",
+        f"Kto ma urlop {march}?",
+        f"Napisz mi własnymi słowami, od kiedy do kiedy {mar} ma urlop",
+        check=[listed("ann", "mar", "kat1", "kat2"), listed("mar", absent=("ann",))],
+    )
+    second = week(3)[0]
+    leave(
+        "V12 dzień wybiera wniosek",
+        f"Odrzuć urlop {WHOSE[kat]}, ten od {second.day}.{second.month:02d}",
+        "OK",
+        check=decided(("Odrzucę wniosek o urlop", "kat2")),
+    )
+    leave("V13 osoba spoza lokalu", "Zatwierdź urlop Zenona", check=refused("Nie znalazłem w tym lokalu osoby"))
 
 after = fingerprint()
 print(
