@@ -511,7 +511,8 @@ public address, never commit server addresses, passwords or keys.
   `force`; a forced change is not pinned; shifts that have started can be corrected too) and taking a person off a
   published shift of another location after the manager confirmed a clash (`editing.take_off_published`, reason
   `manual`) and new hours (`worktime.services._write`, next point). In-app notifications are written with
-  `apps.notifications.services.notify`; their Polish text is built on read in `notification_text` (add a case per kind).
+  `apps.notifications.services.notify`; their Polish text is built on read in `notification_text` (add a case per kind),
+  and the bold first line of a push is the kind's own title in `TITLES` (two or three words, docs/plan.md 106).
 - Other hours of a published shift (overtime, leaving early; docs/plan.md 98): `apps/worktime`. There is one set of
   hours, the published shift's own `start_at` / `end_at`: approving a report and the manager's own change write them
   there (only `services._write`; newer drafts follow), so never keep hours beside the schedule. `HoursChange` (keyed by

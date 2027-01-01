@@ -54,6 +54,8 @@ class Sheet:
     frozen: tuple[int, int] = (0, 0)  # rows at the top and columns at the left that stay in view
     # The first and last heading row (indexes) printed again on every page.
     repeated_rows: tuple[int, int] | None = None
+    # At the bottom of every printed page, on the left and in the middle; the page number goes on the right.
+    footer: tuple[str, str] | None = None
 
 
 def column_letters(index: int) -> str:
@@ -180,8 +182,27 @@ def _sheet_xml(sheet: Sheet, styles: _Styles, strings: dict[str, int], first: bo
         + '<pageMargins left="0.4" right="0.4" top="0.4" bottom="0.5" header="0.2" footer="0.2"/>'
         # A4 lying on its side, as wide as the page and as many pages down as it takes.
         '<pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>'
-        "</worksheet>"
+        + _footer_xml(sheet.footer)  # Excel refuses the file when it stands anywhere but after `pageSetup`
+        + "</worksheet>"
     )
+
+
+FOOTER_PART = 110  # characters of one part: Excel takes at most 255 in the whole footer, codes included
+
+
+def _footer_xml(footer: tuple[str, str] | None) -> str:
+    if footer is None:
+        return ""
+    left, middle = map(_footer_part, footer)
+    return f"<headerFooter><oddFooter>{escape(f'&L{left}&C{middle}&Rstrona &P z &N')}</oddFooter></headerFooter>"
+
+
+def _footer_part(text: str) -> str:
+    """ "&" starts a code there (`&P` = the page, `&N` = how many), so one in a name is written twice."""
+    text = _NOT_XML.sub("", text)
+    while len(text) + text.count("&") > FOOTER_PART:
+        text = text[:-1]
+    return text.replace("&", "&&")
 
 
 def workbook(sheets: Sequence[Sheet]) -> bytes:

@@ -192,21 +192,30 @@ _KEPT_BACK = {
     "EmployeeHoursOut": "bank_account by_week",
     # `can_…`: what the "Pracownicy" form may change, only the screen needs it.
     "EmployeeOut": "revision phone bank_account other_company can_change_account can_change_phone can_remove",
+    # The model reads who has not accepted the invitation from the list of employees.
+    "GridEmployeeOut": "invited",
     "HoursChangeOut": "assignment_id",
     "HoursProposalOut": "assignment_id",
     "HoursReportOut": "weeks",
     "InvitationOut": "phone deletion_id",
     # What became of a leave the person asked for in the chat says whether they have one (docs/plan.md 103).
     "LeaveAskOut": "days mark needs_approval status",
+    # The first sentence and the order of "Lokale" (docs/plan.md 106); the model has every period of a location.
+    "LocationSummaryOut": "next_period not_joined",
     "ManagerOfferOut": "assignment_id",
     "ManagerRequestOut": "text asked exchange",
     # Leave is a person's private matter (docs/plan.md 86): the model reads only "nie mogę" on those days.
     "MyCalendarOut": "leaves leave_askable leave_needs_approval",
     "MyLeaveOut": "id days status own_decision",
     "MyRequestOut": "leave_ask",
-    "NotificationOut": "link",
-    "PersonAvailabilityOut": "leave",
+    "NotificationOut": "link path",
+    "PersonAvailabilityOut": "leave invited",
+    # Where a rule is broken and which shifts a request is about (docs/plan.md 106): the screen leads there. The model
+    # has the number and the sentences (`examples`).
+    "RuleBreachOut": "text employee_id shift_ids together",
+    "RuleResultOut": "breaches",
     "ShiftToGiveOut": "assignment_id",
+    "UnmetRequestOut": "employee_id shift_ids together",
     "VersionShiftOut": "assignment_id",
     "WeekHoursOut": "start end hours",
 }

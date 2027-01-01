@@ -488,6 +488,8 @@ class TestMySchedule:
             ("Zofia", "Adamska", baker, 4, 12),
             ("Adam", "Nowak", position, 10, 18),
             ("Ewa", "Bąk", position, 6, 14),
+            ("Celina", "Łuczak", position, 6, 14),
+            ("Borys", "Zając", position, 6, 14),
         ]
         for i, (first, last, where, start, end) in enumerate(people):
             profile = EmployeeProfile.objects.create(
@@ -499,10 +501,13 @@ class TestMySchedule:
 
         api.login(shop["worker"])
         shift = api.get(path("/api/me/schedule", shop["company"])).json()["shifts"][0]
-        assert shift["coworkers"] == ["Adam Nowak", "Ewa Bąk", "Zofia Adamska"]
+        # By surname in the Polish alphabet, as on every other list of people.
+        assert shift["coworkers"] == ["Zofia Adamska", "Ewa Bąk", "Celina Łuczak", "Adam Nowak", "Borys Zając"]
         assert [(c["name"], c["position_name"], c["start_time"], c["end_time"]) for c in shift["coworker_shifts"]] == [
             ("Zofia Adamska", "Piekarz", "04:00", "12:00"),
             ("Ewa Bąk", "Sprzedawca", "06:00", "14:00"),
+            ("Celina Łuczak", "Sprzedawca", "06:00", "14:00"),
+            ("Borys Zając", "Sprzedawca", "06:00", "14:00"),
             ("Adam Nowak", "Sprzedawca", "10:00", "18:00"),
         ]
 

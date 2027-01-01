@@ -2,8 +2,10 @@
 """Push notifications to the apps: registering a phone, unpinning it on logout, what is sent where, what a tap
 opens, and the flow from giving a shift away to the manager's approval (docs/mobile.md)."""
 
+import inspect
 import json
 import logging
+import re
 import time
 from datetime import timedelta
 
@@ -19,7 +21,14 @@ from procrastinate.contrib.django.models import ProcrastinateJob
 from apps.accounts.models import User
 from apps.notifications import push
 from apps.notifications.models import Notification, PushDevice
-from apps.notifications.services import notification_text, notify, push_path
+from apps.notifications.services import (
+    TITLES,
+    notification_path,
+    notification_text,
+    notify,
+    push_path,
+    push_title,
+)
 from tests.test_generation import shop  # noqa: F401  (fixture)
 from tests.test_marketplace import market, offer, user_of  # noqa: F401  (fixture)
 
@@ -171,7 +180,8 @@ def test_worker_sends_the_text_and_where_to_open(make_company, senders):
 
     [(token, message)] = senders["ios"].sent
     assert token == IOS_TOKEN and message.path == "/grafik?dzien=2026-12-04"
-    assert message.body.startswith("Kierownik zatwierdził: bierzesz zmianę pt. 04.12, 06:00–14:00, Sprzedawca")
+    assert message.body.startswith("Kierownik zatwierdził: bierzesz zmianę pt. 4 grudnia, 6:00–14:00, Sprzedawca")
+    assert message.title == "Bierzesz zmianę"
     assert message.company_id == str(shop["company"].pk)
     [(token, message)] = senders["android"].sent
     assert token == ANDROID_TOKEN and message.path == "/kierownik/godziny"
@@ -344,6 +354,34 @@ def test_each_kind_opens_its_shift_or_period(settings):
     assert push_path("shift_claimed", {"offer_id": "../x?y"}) == "/kierownik/oddane-zmiany?oferta=..%2Fx%3Fy"
 
 
+def test_the_list_opens_the_same_place_as_the_push():
+    future = (timezone.localdate() + timedelta(days=40)).isoformat()
+    assert notification_path("shift_offered", {"offer_id": "o1"}) == "/grafik?oferta=o1"
+    assert notification_path("availability_requested", {"start": future}) == f"/kiedy-moge?miesiac={future[:7]}"
+    # The period asked about is arranged by now: its schedule once it is out, nothing before.
+    closed = {"start": future, "closed": "published"}
+    assert notification_path("availability_requested", closed) == f"/grafik?dzien={future}"
+    assert notification_path("availability_requested", {**closed, "closed": "arranging"}) is None
+    # Another location's offer, the account number and a kind this version does not know: nothing to open.
+    for kind in ("borrowed", "bank_account_set", "something_new"):
+        assert notification_path(kind, {"offer_id": "o1"}) is None
+
+
+def test_every_kind_has_a_short_title():
+    """The lock screen shows the title whole, so it is a few words; a new kind needs one of its own."""
+    written = set()
+    for case in re.findall(r"^        case (.+):$", inspect.getsource(notification_text), re.M):
+        written |= set(re.findall(r'"(\w+)"', case))
+    assert written and written == set(TITLES)
+    for kind, title in TITLES.items():
+        assert len(title) <= 25 and not title.endswith("."), kind
+
+    assert push_title("schedule_published", {}) == "Nowy grafik"
+    assert push_title("schedule_published", {"changed": True}) == "Grafik poprawiony"
+    assert push_title("shift_assigned", {"past": True}) == "Grafik poprawiony"
+    assert push_title("something_new", {}) == "Grafikomat"
+
+
 def test_from_giving_a_shift_away_to_the_managers_approval(api, market, senders):
     """The scenario of the apps: the giver, the volunteer and the manager each have a phone."""
     m = market
@@ -413,6 +451,7 @@ def test_apns_request_and_answers(caplog):
         recipient_id="u1",
         notification_id="n1",
         company_id="c1",
+        title="Nowy grafik",
         body="Jest nowy grafik.",
         path="/grafik",
         expires_at=expires_at,
@@ -427,7 +466,7 @@ def test_apns_request_and_answers(caplog):
     assert claims["iss"] == "TEAM456"
     assert jwt.get_unverified_header(request.headers["authorization"].split()[1])["kid"] == "KEY123"
     body = json.loads(request.content)
-    assert body["aps"]["alert"] == {"title": "Grafikomat", "body": "Jest nowy grafik."} and body["path"] == "/grafik"
+    assert body["aps"]["alert"] == {"title": "Nowy grafik", "body": "Jest nowy grafik."} and body["path"] == "/grafik"
 
     assert body["recipient_id"] == "u1"
 
@@ -469,6 +508,7 @@ def test_fcm_request_and_answers():
         recipient_id="u1",
         notification_id="n1",
         company_id="c1",
+        title="Zmiana do wzięcia",
         body="Ola oddaje zmianę.",
         path="/grafik?oferta=o1",
         expires_at=int(time.time()) + 1800,
@@ -483,6 +523,7 @@ def test_fcm_request_and_answers():
     assert sent.url.path == "/v1/projects/grafikomat-test/messages:send"
     assert sent.headers["authorization"] == "Bearer ya29.test"
     body = json.loads(sent.content)["message"]
+    assert body["notification"] == {"title": "Zmiana do wzięcia", "body": "Ola oddaje zmianę."}
     assert body["data"] == {
         "path": "/grafik?oferta=o1",
         "company_id": "c1",
@@ -527,10 +568,25 @@ def test_a_push_past_its_deadline_is_not_sent_to_any_service(monkeypatch):
     )
     user = User.objects.create_user("+48601900302")
     message = push.Message(
-        recipient_id="u1", notification_id="n1", company_id="c1", body="x", path="/", expires_at=int(clock[0]) + 60
+        recipient_id="u1",
+        notification_id="n1",
+        company_id="c1",
+        title="Grafikomat",
+        body="x",
+        path="/",
+        expires_at=int(clock[0]) + 60,
     )
 
     assert fcm.send(PushDevice(user=user, platform="android", token="t1"), message) is push.Outcome.EXPIRED
     assert len(sends) == 1  # the try after the new token never went out with "ttl: 0s"
     assert apns.send(PushDevice(user=user, platform="ios", token="t2"), message) is push.Outcome.EXPIRED
     assert len(sends) == 1
+
+
+def test_days_and_hours_in_a_notification_read_as_on_the_screens():
+    period = {"start": "2027-02-01", "end": "2027-02-28", "location_name": "Rynek"}
+    assert notification_text("schedule_published", period).startswith("Jest nowy grafik na okres 1–28 lutego (Rynek).")
+    across = {**period, "start": "2027-01-28", "end": "2027-02-03"}
+    assert "na okres 28 stycznia – 3 lutego" in notification_text("schedule_published", across)
+    shift = {"date": "2027-02-04", "start_time": "06:00", "end_time": "14:00", "position_name": "Piekarz"}
+    assert "zmianę czw. 4 lutego, 6:00–14:00, Piekarz." in notification_text("claim_approved", shift)

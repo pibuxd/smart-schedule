@@ -40,6 +40,7 @@ from django.db.models import Max
 from django.utils import timezone
 from ninja.errors import HttpError
 
+from apps.core.names import by_surname
 from apps.scheduling.models import (
     MOVED,
     Assignment,
@@ -53,6 +54,7 @@ from apps.scheduling.periods import ARRANGING
 from apps.scheduling.problem_builder import BuiltProblem, build_problem_for_version, saved_places, slot_key
 from apps.staffing import day_staffing
 from apps.staffing.models import MAIN_SET, EmployeeProfile, LocationClosure, Position, ShiftType, works_in_q
+from apps.tenancy.models import Role
 from engine.explain import added_violations, new_soft_violations, new_waived_violations, without_pin, worse_for_shift
 from engine.problem import Problem, Slot, shift_bounds
 from engine.scoring import Scores, score
@@ -1337,7 +1339,30 @@ def _withdraw(version: ScheduleVersion, user, now: datetime) -> list[AssignmentE
     return events
 
 
+@dataclass(frozen=True)
+class Publication:
+    """What publishing did, for the sentence right after it ("Opublikowane. 23 osoby widzą już swoje zmiany.").
+    The numbers come from the same people the notification goes to (`_with_shift`, `_readers`)."""
+
+    version: ScheduleVersion
+    # It replaced a schedule people already had, so they got "Grafik poprawiony".
+    correction: bool
+    # Names of the people whose shifts are different now; only in a correction (`changed_people`).
+    changed_people: list[str]
+    # How many people with a shift in it can open it in "Mój grafik" now.
+    seen_by: int
+    # How many people got the notification: also the location's people without a shift.
+    notified: int
+    # Names of the people with a shift who have not accepted the invitation: they see nothing and were not told.
+    not_joined: list[str]
+
+
 def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleVersion:
+    """`publish_version`, for whoever only needs the version."""
+    return publish_version(version, user, notify=notify).version
+
+
+def publish_version(version: ScheduleVersion, user, *, notify: bool = True) -> Publication:
     """Make the draft the published schedule of its period. Holes are allowed (the screen warns); hard problems
     are not, unless the published schedule has them already (`stops_publishing`). The previous published version and
     older drafts become history."""
@@ -1354,6 +1379,7 @@ def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleV
         previous = published_version(version)
         # Not a correction either when "Usuń grafik" left only the started shifts of the previous one.
         correction = period.status == SchedulePeriod.Status.PUBLISHED
+        changed = changed_people(loaded)
         _record_history(version, previous, user)
         ScheduleVersion.objects.for_company(version.company_id).filter(
             period=period, status=ScheduleVersion.Status.PUBLISHED
@@ -1383,9 +1409,16 @@ def publish(version: ScheduleVersion, user, *, notify: bool = True) -> ScheduleV
         from apps.worktime.services import refresh_after_publish as refresh_hours
 
         refresh_hours(version)
-        if notify:
-            _notify_published(version, first=previous is None or not correction)
-    return version
+        correction = correction and previous is not None
+        notified = _notify_published(version, first=not correction) if notify else 0
+        return Publication(
+            version=version,
+            correction=correction,
+            changed_people=changed,
+            seen_by=_seen_by(version),
+            notified=notified,
+            not_joined=not_joined(version),
+        )
 
 
 def _record_history(version: ScheduleVersion, previous: ScheduleVersion | None, user) -> None:
@@ -1459,21 +1492,41 @@ def changed_people(loaded: LoadedVersion) -> list[str]:
         now, was = after.get(key), before.get(key)
         if now != was:
             affected.update(e for e, *_ in (now or (None,), was or (None,)) if e)
-    names = {e.id: e.name for e in loaded.problem.employees}
-    return sorted(names.get(e, "") for e in affected if names.get(e))
+    return _names(EmployeeProfile.objects.for_company(version.company_id).filter(pk__in=affected))
+
+
+def _names(profiles) -> list[str]:
+    """Full names by surname, as on every list of people."""
+    users = [profile.membership.user for profile in profiles.select_related("membership__user")]
+    return [user.full_name or "Pracownik bez imienia" for user in sorted(users, key=by_surname)]
+
+
+def _with_shift(version: ScheduleVersion):
+    """People with at least one shift in this version."""
+    in_schedule = Assignment.objects.for_company(version.company_id).filter(
+        shift__version=version, employee__isnull=False
+    )
+    return EmployeeProfile.objects.for_company(version.company_id).filter(pk__in=in_schedule.values("employee"))
 
 
 def _readers(version: ScheduleVersion) -> set:
     """Users who see this published schedule in "Mój grafik": whoever has a shift in it and the location's people."""
-    in_schedule = Assignment.objects.for_company(version.company_id).filter(
-        shift__version=version, employee__isnull=False
-    )
-    profiles = EmployeeProfile.objects.for_company(version.company_id).filter(
-        pk__in=in_schedule.values("employee")
-    ) | EmployeeProfile.objects.for_company(version.company_id).filter(
+    profiles = _with_shift(version) | EmployeeProfile.objects.for_company(version.company_id).filter(
         works_in_q(version.period.location), is_active=True
     )
     return set(profiles.values_list("membership__user_id", flat=True))
+
+
+def _seen_by(version: ScheduleVersion) -> int:
+    """People with a shift here who can open "Mój grafik": not somebody who has not accepted the invitation yet, a
+    deleted account or an employee taken off the company, whose past shifts stay (`tenancy.context.has_access`)."""
+    removed = {"membership__role": Role.EMPLOYEE, "removed_at__isnull": False}
+    return _with_shift(version).filter(membership__user__is_active=True).exclude(**removed).count()
+
+
+def not_joined(version: ScheduleVersion) -> list[str]:
+    """Names of the people with a shift here who have not accepted the invitation: `notify` skips them too."""
+    return _names(_with_shift(version).exclude(membership__user__invited_phone=""))
 
 
 def _period_payload(period: SchedulePeriod) -> dict:
@@ -1497,11 +1550,11 @@ def notify_restored(version: ScheduleVersion) -> None:
     notify(version.company_id, readers, "schedule_restored", _period_payload(version.period))
 
 
-def _notify_published(version: ScheduleVersion, *, first: bool) -> None:
+def _notify_published(version: ScheduleVersion, *, first: bool) -> int:
     from apps.notifications.services import notify
 
     payload = {**_period_payload(version.period), "changed": not first}
-    notify(version.company_id, _readers(version), "schedule_published", payload)
+    return notify(version.company_id, _readers(version), "schedule_published", payload)
 
 
 def manual_changes(version: ScheduleVersion | None) -> int:
@@ -1534,8 +1587,10 @@ __all__ = [
     "load_version",
     "manual_changes",
     "manual_changes_in",
+    "not_joined",
     "problems_with_hours",
     "publish",
+    "publish_version",
     "published_version",
     "remove_seat",
     "set_pinned",

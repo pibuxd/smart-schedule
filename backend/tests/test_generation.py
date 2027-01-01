@@ -468,6 +468,48 @@ def test_worker_arranges_the_schedule_and_saves_a_draft_version(api, shop, setti
 
 
 @pytest.mark.django_db
+def test_the_screen_that_waits_knows_what_is_being_arranged(api, shop, monkeypatch):
+    """Numbers of the problem the solver really gets, already there while it works; none while the run is queued."""
+    from engine import solver
+
+    first, second, off = shop["people"]
+    off.is_active = False
+    off.save()
+    RuleSetting.objects.create(location=shop["location"], rule_code="target_hours", position=1)
+    RuleSetting.objects.create(location=shop["location"], rule_code="fair_weekends", position=2, enabled=False)
+    AvailabilitySubmission.objects.create(period=shop["period"], employee=first)
+    AvailabilitySubmission.objects.create(period=shop["period"], employee=off)  # switched off: counts on no side
+    version = ScheduleVersion.objects.create(period=shop["period"], number=1)
+    shift = Shift.objects.create(
+        version=version,
+        location=shop["location"],
+        position=shop["position"],
+        shift_type=shop["shift_type"],
+        date=MON,
+        start_at=timezone.make_aware(datetime.combine(MON, time(6))),
+        end_at=timezone.make_aware(datetime.combine(MON, time(14))),
+        slot_key=slot_key(MON, str(shop["shift_type"].id), str(shop["position"].id), 1),
+    )
+    Assignment.objects.create(shift=shift, employee=second, pinned=True)
+    api.login(shop["manager"])
+    run_id = generate(api, shop["period"]).json()[0]["id"]
+    assert api.get(f"/api/generation-runs/{run_id}").json()["facts"] is None
+
+    seen = []
+    solve = solver.solve
+
+    def watched(*args, **kwargs):
+        seen.append(api.get(f"/api/generation-runs/{run_id}").json())
+        return solve(*args, **kwargs)
+
+    monkeypatch.setattr(solver, "solve", watched)
+    run_generation(run_id, **FAST)
+
+    assert seen[0]["status"] == "running"
+    assert seen[0]["facts"] == {"shifts": 11, "people": 2, "answered": 1, "rules": 1}
+
+
+@pytest.mark.django_db
 def test_a_long_list_of_periods_costs_as_many_queries_as_a_short_one(api, shop):
     """A location with weekly schedules has 52 periods after a year, and each of them took eight more queries."""
     location, people = shop["location"], shop["people"]

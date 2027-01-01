@@ -118,6 +118,15 @@ class RequestMeasure:
 
 
 @dataclass(frozen=True)
+class ShiftsAgainst:
+    """The shifts of an unmet request, to lead the manager to them (`shifts_against`)."""
+
+    slots: tuple[str, ...] = ()
+    # The shifts only add up to it (hours, days off in a week): none of them is wrong by itself.
+    together: bool = False
+
+
+@dataclass(frozen=True)
 class ValidationReport:
     hard: tuple[Violation, ...]
     holes: tuple[str, ...]  # unfilled slot ids
@@ -135,6 +144,21 @@ class ValidationReport:
     def ok(self) -> bool:
         """No hard rule is broken (unfilled slots are allowed; they are reported in `holes`)."""
         return not self.hard
+
+
+# Requests that judge every shift by itself (`_Checker._judged`): the degree is the share of shifts not as asked.
+_EACH_SHIFT = frozenset(
+    {
+        RequestType.AVOID_PERSON,
+        RequestType.PREFER_PERSON,
+        RequestType.SHIFT_TYPE,
+        RequestType.POSITION,
+        RequestType.LOCATION,
+        RequestType.TIME_OF_DAY,
+        RequestType.SHIFT_LENGTH,
+        RequestType.NOT_ALONE,
+    }
+)
 
 
 class _Interval(NamedTuple):
@@ -866,39 +890,16 @@ class _Checker:
 
     def request_degree(self, request: Request) -> float | None:
         """0 = kept … 1 = fully broken; None = not something the schedule can keep (scored by nobody)."""
-        own = [s for s in self.slots_of.get(request.employee, ()) if request.covers(s.date)]
+        own = self._covered(request)
         if request.type in (RequestType.AVOID_PERSON, RequestType.PREFER_PERSON) and request.same_day:
             return self._same_day_degree(request, own)
+        if request.type in _EACH_SHIFT:
+            judged = self._judged(request, own)
+            if judged is None:
+                return None
+            wrong, counted = judged
+            return len(wrong) / len(counted) if counted else 0.0
         match request.type:
-            case RequestType.AVOID_PERSON | RequestType.PREFER_PERSON:
-                if request.subject_employee is None:
-                    return None
-                own = [s for s in own if request.counts_slot(s)]  # "nie razem na zamknięciu": that shift only
-                if not own:
-                    return 0.0
-                theirs = self.slots_of.get(request.subject_employee, ())
-                together = sum(
-                    1
-                    for s in own
-                    if any(s.matches_pair(o, avoid=request.type == RequestType.AVOID_PERSON) for o in theirs)
-                )
-                if request.type == RequestType.AVOID_PERSON:
-                    return together / len(own)
-                return 1 - together / len(own)
-            case RequestType.SHIFT_TYPE:
-                if request.shift_type is None:
-                    return None
-                if not own:
-                    return 0.0
-                wrong = sum(1 for s in own if (s.shift_type == request.shift_type) == request.avoid)
-                return wrong / len(own)
-            case RequestType.POSITION:
-                if not request.positions:
-                    return None
-                if not own:
-                    return 0.0
-                wrong = sum(1 for s in own if (s.position in request.positions) == request.avoid)
-                return wrong / len(own)
             case RequestType.HOURS_LIMIT:
                 if request.max_hours is None:
                     return None
@@ -961,24 +962,6 @@ class _Checker:
                     good = sum(1 for d in days if per_day.get(d, 0) >= request.shifts_per_day)
                     degrees.append(max(0, need - good) / need)
                 return sum(degrees) / len(degrees) if degrees else None
-            case RequestType.TIME_OF_DAY:
-                if request.from_time is None and request.to_time is None:
-                    return None
-                if not own:
-                    return 0.0
-                return sum(1 for s in own if request.wrong_hours(self.p, s)) / len(own)
-            case RequestType.LOCATION:
-                if not request.locations:
-                    return None
-                if not own:
-                    return 0.0
-                return sum(1 for s in own if (s.location in request.locations) == request.avoid) / len(own)
-            case RequestType.SHIFT_LENGTH:
-                if not request.min_shift_hours:
-                    return None
-                if not own:
-                    return 0.0
-                return sum(1 for s in own if s.hours < request.min_shift_hours - _EPS) / len(own)
             case RequestType.DAYS_IN_ROW:
                 return self._days_in_row_degree(request)
             case RequestType.DAYS_OFF_IN_ROW:
@@ -1008,51 +991,77 @@ class _Checker:
                 if not weeks:
                     return 0.0
                 return sum(1 for types in weeks.values() if len(types) > 1) / len(weeks)
-            case RequestType.NOT_ALONE:
-                counted = [s for s in own if request.counts_slot(s)]
-                if not counted:
-                    return 0.0
-                alone = sum(1 for s in counted if not self._someone_else_at(s, request.employee))
-                return alone / len(counted)
             case _:
                 return None
+
+    def _covered(self, request: Request) -> list[Slot]:
+        """The person's shifts on the days the request is about."""
+        return [s for s in self.slots_of.get(request.employee, ()) if request.covers(s.date)]
+
+    def _judged(self, request: Request, own: list[Slot]) -> tuple[list[Slot], list[Slot]] | None:
+        """A request of `_EACH_SHIFT`: (the shifts that are not as asked, all the shifts it judges). None when it does
+        not say enough to judge them."""
+        match request.type:
+            case RequestType.AVOID_PERSON | RequestType.PREFER_PERSON:
+                if request.subject_employee is None:
+                    return None
+                avoid = request.type == RequestType.AVOID_PERSON
+                counted = [s for s in own if request.counts_slot(s)]  # "nie razem na zamknięciu": that shift only
+                theirs = self.slots_of.get(request.subject_employee, ())
+                return [s for s in counted if any(s.matches_pair(o, avoid=avoid) for o in theirs) == avoid], counted
+            case RequestType.SHIFT_TYPE if request.shift_type is not None:
+                return [s for s in own if (s.shift_type == request.shift_type) == request.avoid], own
+            case RequestType.POSITION if request.positions:
+                return [s for s in own if (s.position in request.positions) == request.avoid], own
+            case RequestType.LOCATION if request.locations:
+                return [s for s in own if (s.location in request.locations) == request.avoid], own
+            case RequestType.TIME_OF_DAY if request.from_time is not None or request.to_time is not None:
+                return [s for s in own if request.wrong_hours(self.p, s)], own
+            case RequestType.SHIFT_LENGTH if request.min_shift_hours:
+                return [s for s in own if s.hours < request.min_shift_hours - _EPS], own
+            case RequestType.NOT_ALONE:
+                counted = [s for s in own if request.counts_slot(s)]
+                return [s for s in counted if not self._someone_else_at(s, request.employee)], counted
+        return None
+
+    def _days_of(self, request: Request, employee_id: str) -> set[date]:
+        """Days of the period with a shift, here or outside this problem, that the request is about."""
+        days = self.worked_days(employee_id)
+        return {d for d in days if self.p.period_start <= d <= self.p.period_end and request.covers(d)}
 
     def _same_day_degree(self, request: Request, own: list[Slot]) -> float | None:
         """avoid_person / prefer_person by whole days, in every location and outside this problem too."""
         if request.subject_employee is None:
             return None
-        p = self.p
-
-        def days_of(employee_id: str) -> set[date]:
-            days = self.worked_days(employee_id)
-            return {d for d in days if p.period_start <= d <= p.period_end and request.covers(d)}
-
-        theirs = days_of(request.subject_employee)
+        theirs = self._days_of(request, request.subject_employee)
         if request.type == RequestType.AVOID_PERSON:
             mine = {s.date for s in own}
             return len(mine & theirs) / len(mine) if mine else 0.0
-        mine = days_of(request.employee)
+        mine = self._days_of(request, request.employee)
         either = mine | theirs
         return len(mine ^ theirs) / len(either) if either else 0.0
 
     def _days_in_row_degree(self, request: Request) -> float | None:
         """The share of the person's days (with such a shift) on which the run of days in a row is too long."""
-        limit = request.max_in_row
-        if not limit:
+        if not request.max_in_row:
             return None
         counted = {s.date for s in self.slots_of.get(request.employee, ()) if request.counts_slot(s)}
         if not counted:
             return 0.0
+        return len(self._days_too_many(request, counted)) / len(counted)
+
+    def _days_too_many(self, request: Request, counted: set[date]) -> set[date]:
+        """days_in_row: the days of `counted` past the limit in their run."""
         worked = set(counted)
         if request.any_shift:
             worked |= {d for d in self.external_days(request.employee) if request.covers(d)}
-        broken, run, previous = 0, 0, None
+        broken, run, previous = set(), 0, None
         for day in sorted(worked):
             run = run + 1 if previous is not None and day == previous + timedelta(days=1) else 1
             previous = day
-            if run > limit and day in counted:
-                broken += 1
-        return broken / len(counted)
+            if run > request.max_in_row and day in counted:
+                broken.add(day)
+        return broken
 
     def _rest_after_degree(self, request: Request, own: list[Slot]) -> float | None:
         """The share of the person's shifts of that kind followed by an unwelcome shift in the next days."""
@@ -1061,14 +1070,91 @@ class _Checker:
         first = [s for s in own if request.counts_slot(s)]
         if not first:
             return 0.0
+        return len(self._followed(request, first)) / len(first)
+
+    def _followed(self, request: Request, first: list[Slot]) -> list[tuple[Slot, list[Slot]]]:
+        """rest_after: the shifts of `first` with an unwelcome shift in the next days, and those next shifts (none of
+        them here when it is outside this problem)."""
         mine = self.slots_of.get(request.employee, ())
         outside = self.external_days(request.employee) if request.next_shift_type is None else set()
-        bad = 0
+        result = []
         for slot in first:
             after = {slot.date + timedelta(days=k) for k in range(1, request.days_after + 1)}
-            if after & outside or any(s.date in after and request.unwelcome_after(s) for s in mine):
-                bad += 1
-        return bad / len(first)
+            following = [s for s in mine if s.date in after and request.unwelcome_after(s)]
+            if following or after & outside:
+                result.append((slot, following))
+        return result
+
+    def shifts_against(self, request: Request) -> ShiftsAgainst:
+        """Which shifts make `request_degree` of this request more than 0, by the same conditions. Nothing when it asks
+        for something that is missing (more hours, a day at work) or when the degree is 0."""
+        own = self._covered(request)
+        together = False
+        found: list[Slot] = []
+        if request.type in (RequestType.AVOID_PERSON, RequestType.PREFER_PERSON) and request.same_day:
+            if request.subject_employee is not None:
+                theirs = self._days_of(request, request.subject_employee)
+                found = [s for s in own if (s.date in theirs) == (request.type == RequestType.AVOID_PERSON)]
+        elif request.type in _EACH_SHIFT:
+            judged = self._judged(request, own)
+            found = judged[0] if judged else []
+        else:
+            match request.type:
+                case RequestType.HOURS_LIMIT if request.max_hours is not None:
+                    together = request.max_hours > 0
+                    for start, end, external_minutes in request.hour_windows(self.p):
+                        inside = [s for s in own if start <= s.date <= end]
+                        if external_minutes / 60 + sum(s.hours for s in inside) > request.max_hours + _EPS:
+                            found += inside
+                case RequestType.SHIFTS_LIMIT if request.max_shifts is not None:
+                    together = request.max_shifts > 0
+                    for start, end, elsewhere in request.shift_windows(self.p):
+                        inside = [s for s in own if start <= s.date <= end and request.counts_slot(s)]
+                        if elsewhere + len(inside) > request.max_shifts:
+                            found += inside
+                case RequestType.HOURS_TARGET if request.preferred_dates:
+                    found = [s for s in own if s.date not in request.preferred_dates]
+                case RequestType.DAYS_OFF if request.dates and request.min_days is None:
+                    found = own
+                case RequestType.DAYS_OFF if request.dates:
+                    together = True
+                    busy = self.worked_days(request.employee)
+                    for days, need in request.count_windows(self.p):
+                        if sum(1 for d in days if d not in busy) < need:
+                            found += [s for s in own if s.date in days]
+                case RequestType.DAYS_IN_ROW if request.max_in_row:
+                    counted = [s for s in own if request.counts_slot(s)]
+                    too_many = self._days_too_many(request, {s.date for s in counted})
+                    found = [s for s in counted if s.date in too_many]
+                case RequestType.DAYS_OFF_IN_ROW if request.free_in_row:
+                    together = True
+                    busy = self.worked_days(request.employee)
+                    for days in request.days_off_windows(self.p):
+                        if not _has_free_run(days, busy, request.free_in_row):
+                            found += [s for s in own if s.date in days]
+                case RequestType.REST_AFTER if not request.any_shift:
+                    for slot, following in self._followed(request, [s for s in own if request.counts_slot(s)]):
+                        found += [slot, *following]
+                case RequestType.FREE_WEEKENDS:
+                    together = True
+                    mine = self.slots_of.get(request.employee, ())
+                    busy = self.worked_days(request.employee)
+                    for saturdays, need in request.weekend_groups(self.p):
+                        weekends = [request.weekend_days(saturday) for saturday in saturdays]
+                        taken = {day for days in weekends if busy.intersection(days) for day in days}
+                        if sum(1 for days in weekends if not busy.intersection(days)) < need:
+                            found += [s for s in mine if s.date in taken]
+                case RequestType.SAME_SHIFT_TYPE:
+                    together = True
+                    weeks: dict[date, list[Slot]] = defaultdict(list)
+                    for s in own:
+                        if s.shift_type:
+                            weeks[_week_start(s.date)].append(s)
+                    for slots in weeks.values():
+                        if len({s.shift_type for s in slots}) > 1:
+                            found += slots
+        ids = tuple(dict.fromkeys(s.id for s in sorted(found, key=lambda s: (s.start_utc, s.id))))
+        return ShiftsAgainst(ids, together and bool(ids))
 
     def _someone_else_at(self, slot: Slot, employee_id: str) -> bool:
         """Someone other than the person works in the slot's location at an overlapping time."""
@@ -1124,6 +1210,13 @@ def is_past(problem: Problem, violation: Violation) -> bool:
 def validate(problem: Problem, schedule: Schedule) -> ValidationReport:
     """Check `schedule` against `problem`. Never raises for a bad schedule; every problem is in the report."""
     return _Checker(problem, schedule).run()
+
+
+def shifts_against(problem: Problem, schedule: Schedule, request_ids: Iterable[str]) -> dict[str, ShiftsAgainst]:
+    """request id -> the shifts of `schedule` that are against it. Apart from `validate`, which runs once per candidate
+    of a shift: only the screen of a whole schedule asks."""
+    checker, requests = _Checker(problem, schedule), {r.id: r for r in problem.requests}
+    return {pk: checker.shifts_against(requests[pk]) for pk in request_ids}
 
 
 def is_valid(problem: Problem, schedule: Schedule) -> bool:

@@ -422,7 +422,11 @@ def test_the_schedule_is_arranged_with_people_who_have_not_accepted(api, shop):
     assert version.scores["holes"] == 0
     body = api.get(f"/api/versions/{version.pk}").json()
     assert body["not_joined"] == ["Ewa", "Jan", "Ola"]
-    assert api.post(f"/api/versions/{version.pk}/publish").status_code == 200
+    published = api.post(f"/api/versions/{version.pk}/publish")
+    assert published.status_code == 200
+    # Nobody sees it yet, and the answer says so instead of "ludzie widzą już swoje zmiany".
+    assert published.json()["seen_by"] == 0 and published.json()["notified"] == 0
+    assert published.json()["not_joined"] == ["Ewa", "Jan", "Ola"]
     assert not Notification.objects.filter(kind="schedule_published").exists()
 
     # Whoever accepts sees their shifts at once.
@@ -438,7 +442,7 @@ def test_the_schedule_is_arranged_with_people_who_have_not_accepted(api, shop):
     assert answer(api, User.objects.create_user("+48602300411"), "decline").status_code == 200
     told = Notification.objects.get(kind="invitation_declined")
     assert told.payload["count"] >= 1
-    assert "Zwolniliśmy zmiany" in notification_text(told.kind, told.payload)
+    assert "W grafiku są wolne zmiany" in notification_text(told.kind, told.payload)
     # A notification from before 31.12.2026 is about shifts that stayed with the person.
     assert "W grafiku ma jeszcze" in notification_text(told.kind, {**told.payload, "freed": False})
     assert not Assignment.objects.filter(employee__membership__user__invited_phone="+48602300411").exists()

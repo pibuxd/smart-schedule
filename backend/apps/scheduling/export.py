@@ -47,15 +47,23 @@ def file_name(data: VersionOut, extension: str = "xlsx") -> str:
     return f"Grafik {location} {data.period.start} do {data.period.end}{draft}.{extension}"
 
 
-def schedule_workbook(data: VersionOut, now: datetime) -> bytes:
-    """`now` in the local time: the file says when it was made, because the schedule may change later."""
+def schedule_workbook(data: VersionOut, now: datetime, *, company: str = "", address: str = "") -> bytes:
+    """`now` in the local time: the file says when it was made, because the schedule may change later. `company` and
+    `address` (of the site) go to the foot of every printed page: the sheet on the wall then says whose it is and where
+    the current one is, also to people who have not opened Grafikomat yet."""
     days = [data.period.start + timedelta(days=n) for n in range((data.period.end - data.period.start).days + 1)]
     top = [
         [Cell(f"{data.location_name}: grafik {_period(data)}", TITLE)],
         [Cell(_about(data, now), NOTE)],
         [],
     ]
-    return workbook([_days_sheet(data, days, top), _people_sheet(data, days, top)])
+    sheets = [_days_sheet(data, days, top), _people_sheet(data, days, top)]
+    for sheet in sheets:
+        sheet.footer = (
+            ", ".join(dict.fromkeys(filter(None, (company, data.location_name)))),
+            f"Grafikomat: aktualny grafik i Twoje zmiany na {address}" if address else "Grafikomat",
+        )
+    return workbook(sheets)
 
 
 CSV_HEADER = ("Data", "Dzień", "Od", "Do", "Godziny", "Zmiana", "Stanowisko", "Osoba")

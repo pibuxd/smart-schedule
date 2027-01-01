@@ -8,7 +8,10 @@ import type { UnmetRequestOutKind } from './unmetRequestOutKind';
 
 export interface UnmetRequestOut {
   employee_name: string;
+  employee_id?: string | null;
   text: string;
   kind: UnmetRequestOutKind;
   percent_kept: number | null;
+  shift_ids?: string[];
+  together?: boolean;
 }

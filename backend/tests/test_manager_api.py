@@ -65,6 +65,41 @@ class TestOverviewAndLocations:
         assert location["period"]["submitted"] == 1
         assert location["period"]["missing"] == ["Ewa Nowak"]
 
+    def test_overview_says_what_waits_after_the_current_period(self, api, shop):
+        """While a published month runs, the next one is the manager's work; it was missing from "Lokale"."""
+        period, location = shop["period"], shop["location"]
+        overview = f"/api/manager/overview?company_id={shop['company'].pk}"
+        as_manager(api, shop)
+        [row] = api.get(overview).json()["locations"]
+        assert row["period"]["id"] == str(period.pk) and row["next_period"] is None
+
+        period.status = SchedulePeriod.Status.PUBLISHED
+        period.save()
+        after = [
+            SchedulePeriod.objects.create(
+                location=location,
+                start=period.end + timedelta(days=1 + 7 * week),
+                end=period.end + timedelta(days=7 + 7 * week),
+                status=status,
+            )
+            for week, status in enumerate(("published", "collecting", "collecting"))
+        ]
+        [row] = api.get(overview).json()["locations"]
+        assert row["period"]["id"] == str(period.pk) and row["period"]["status"] == "published"
+        assert row["next_period"]["id"] == str(after[1].pk) and row["next_period"]["status"] == "collecting"
+        assert row["next_period"]["missing"] == row["period"]["missing"]
+
+    def test_overview_and_the_grid_say_who_has_not_accepted_the_invitation(self, api, shop):
+        as_manager(api, shop)
+        invitation = {"phone": "+48602300777", "first_name": "Ola", "position_ids": [str(shop["position"].pk)]}
+        assert api.post(f"/api/locations/{shop['location'].pk}/invitations", invitation).status_code == 201
+
+        [row] = api.get(f"/api/manager/overview?company_id={shop['company'].pk}").json()["locations"]
+        assert row["employees"] == 2 and row["not_joined"] == 1
+        grid = api.get(f"/api/periods/{shop['period'].pk}/availability").json()
+        assert [e["name"] for e in grid["employees"] if e["invited"]] == ["Ola"]
+        assert len(grid["employees"]) == 2
+
     def test_employee_cannot_open_the_manager_panel(self, api, shop):
         response = api.login(shop["worker"]).get(f"/api/manager/overview?company_id={shop['company'].pk}")
         assert response.status_code == 403

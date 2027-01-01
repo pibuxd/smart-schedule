@@ -288,8 +288,8 @@ class TestManager:
 def test_notification_text_names_the_day():
     text = notification_text("request_ended", {"text": "Nie w piątki.", "from": "2027-01-01", "location_name": "Rynek"})
     assert text == (
-        "Kierownik zakończył Twoją prośbę na stałe „Nie w piątki.” (Rynek). Od 1.01.2027 nie liczy się przy układaniu "
-        "grafiku."
+        "Kierownik zakończył Twoją prośbę na stałe „Nie w piątki.” (Rynek). Od 1 stycznia 2027 nie liczy się przy "
+        "układaniu grafiku."
     )
 
 

@@ -4256,7 +4256,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/VersionSummaryOut"
+                  "$ref": "#/components/schemas/PublishedOut"
                 }
               }
             }
@@ -4302,7 +4302,7 @@
             }
           }
         },
-        "description": "Publish the newest draft: employees see it in \"Mój grafik\"; the previous version stays as history.",
+        "description": "Publish the newest draft: employees see it in \"Mój grafik\"; the previous version stays as history. The answer\nsays how many people see it now and who does not.",
         "tags": [
           "scheduling"
         ],
@@ -13582,6 +13582,21 @@
                 "type": "null"
               }
             ]
+          },
+          "next_period": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeriodSummaryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "not_joined": {
+            "default": 0,
+            "title": "Not Joined",
+            "type": "integer"
           }
         },
         "required": [
@@ -14411,6 +14426,16 @@
             },
             "title": "Versions",
             "type": "array"
+          },
+          "facts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunFactsOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -14427,6 +14452,35 @@
           "versions"
         ],
         "title": "GenerationRunOut",
+        "type": "object"
+      },
+      "RunFactsOut": {
+        "description": "What is being arranged, for the screen that waits. Counted once, when the work started; not progress.",
+        "properties": {
+          "shifts": {
+            "title": "Shifts",
+            "type": "integer"
+          },
+          "people": {
+            "title": "People",
+            "type": "integer"
+          },
+          "answered": {
+            "title": "Answered",
+            "type": "integer"
+          },
+          "rules": {
+            "title": "Rules",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "shifts",
+          "people",
+          "answered",
+          "rules"
+        ],
+        "title": "RunFactsOut",
         "type": "object"
       },
       "ScoresOut": {
@@ -15039,6 +15093,45 @@
         "title": "PositionNameOut",
         "type": "object"
       },
+      "RuleBreachOut": {
+        "description": "One place where a rule is broken, as the validator found it.",
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "shift_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Shift Ids",
+            "type": "array"
+          },
+          "together": {
+            "default": false,
+            "title": "Together",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "RuleBreachOut",
+        "type": "object"
+      },
       "RuleResultOut": {
         "properties": {
           "code": {
@@ -15074,6 +15167,13 @@
             },
             "title": "Examples",
             "type": "array"
+          },
+          "breaches": {
+            "items": {
+              "$ref": "#/components/schemas/RuleBreachOut"
+            },
+            "title": "Breaches",
+            "type": "array"
           }
         },
         "required": [
@@ -15092,6 +15192,18 @@
           "employee_name": {
             "title": "Employee Name",
             "type": "string"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
           },
           "text": {
             "title": "Text",
@@ -15117,6 +15229,19 @@
               }
             ],
             "title": "Percent Kept"
+          },
+          "shift_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Shift Ids",
+            "type": "array"
+          },
+          "together": {
+            "default": false,
+            "title": "Together",
+            "type": "boolean"
           }
         },
         "required": [
@@ -16284,6 +16409,106 @@
           "position_id"
         ],
         "title": "SeatIn",
+        "type": "object"
+      },
+      "PublishedOut": {
+        "description": "The version just published and what it did, for the sentence right after: \"Opublikowane. 23 osoby widzą już\nswoje zmiany.\", \"Poprawione. 4 osoby mają inne zmiany.\".",
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "draft",
+              "published",
+              "superseded"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "generated": {
+            "title": "Generated",
+            "type": "boolean"
+          },
+          "created_by_name": {
+            "title": "Created By Name",
+            "type": "string"
+          },
+          "restored_from": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Restored From"
+          },
+          "correction": {
+            "default": false,
+            "title": "Correction",
+            "type": "boolean"
+          },
+          "changed_people": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changed People",
+            "type": "array"
+          },
+          "seen_by": {
+            "default": 0,
+            "title": "Seen By",
+            "type": "integer"
+          },
+          "notified": {
+            "default": 0,
+            "title": "Notified",
+            "type": "integer"
+          },
+          "not_joined": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Joined",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "status",
+          "created_at",
+          "published_at",
+          "generated",
+          "created_by_name",
+          "restored_from"
+        ],
+        "title": "PublishedOut",
         "type": "object"
       },
       "AvailabilityDayOut": {
@@ -17793,6 +18018,11 @@
           "late_days": {
             "title": "Late Days",
             "type": "integer"
+          },
+          "invited": {
+            "default": false,
+            "title": "Invited",
+            "type": "boolean"
           }
         },
         "required": [
@@ -17918,6 +18148,11 @@
           "late_days": {
             "title": "Late Days",
             "type": "integer"
+          },
+          "invited": {
+            "default": false,
+            "title": "Invited",
+            "type": "boolean"
           },
           "locked": {
             "items": {
@@ -20607,6 +20842,17 @@
               }
             ],
             "title": "Month"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Path"
           },
           "created_at": {
             "format": "date-time",

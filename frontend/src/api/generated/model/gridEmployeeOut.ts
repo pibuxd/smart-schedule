@@ -14,4 +14,5 @@ export interface GridEmployeeOut {
   submitted_by_manager?: boolean;
   days: GridDayOut[];
   late_days: number;
+  invited?: boolean;
 }

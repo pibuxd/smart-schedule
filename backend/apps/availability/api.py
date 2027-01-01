@@ -1339,6 +1339,8 @@ class GridEmployeeOut(Schema):
     submitted_by_manager: bool = False
     days: list[GridDayOut]
     late_days: int
+    # Has not accepted the invitation yet: nowhere to read the request or send anything.
+    invited: bool = False
 
 
 class AvailabilityGridOut(Schema):
@@ -1487,6 +1489,7 @@ def _grid_rows(
                 submitted_by_manager=submission is not None and submission.by_manager,
                 days=days[p.pk],
                 late_days=sum(1 for d in days[p.pk] if d.late),
+                invited=p.membership.user.invited_phone != "",
             )
         )
     return result

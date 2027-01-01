@@ -203,9 +203,9 @@ ACTIONS = (
         ("invites",),
         _invites,
         after=After(
-            "Zaproszone osoby są już w „Pracownicy”. SMS-a nie wysyłamy: powiedz im, żeby zalogowały się "
+            "Zaproszone osoby są już w „Pracownicy”. SMS-a nie wysyłam: powiedz im, żeby zalogowały się "
             "w Grafikomacie swoim numerem.",
-            "Zaproszenia czekają na stronie, w „Pracownikach”. SMS-a nie wysyłamy: powiedz tym osobom, żeby zalogowały "
+            "Zaproszenia czekają na stronie, w „Pracownikach”. SMS-a nie wysyłam: powiedz tym osobom, żeby zalogowały "
             "się w Grafikomacie swoim numerem.",
         ),
     ),
@@ -215,7 +215,7 @@ ACTIONS = (
         ("manager_invites",),
         lambda s: services._apply_manager_invite(s.ctx, s.location, s.entry),
         button="Zaproś kierownika",
-        saved="Zaproszenie zapisane. SMS-a nie wysyłamy: powiedz tej osobie, żeby zalogowała się w Grafikomacie swoim "
+        saved="Zaproszenie zapisane. SMS-a nie wysyłam: powiedz tej osobie, żeby zalogowała się w Grafikomacie swoim "
         "numerem.",
     ),
     Action(

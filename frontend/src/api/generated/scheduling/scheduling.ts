@@ -42,6 +42,7 @@ import type {
   PeriodOut,
   PeriodUpdateIn,
   PinIn,
+  PublishedOut,
   SeatIn,
   ShiftExplanationOut,
   ShiftFitOut,
@@ -3558,7 +3559,7 @@ export const useRestoreVersion = <TError = ErrorOut,
       return useMutation(getRestoreVersionMutationOptions(options), queryClient);
     }
     export type publishScheduleResponse200 = {
-  data: VersionSummaryOut
+  data: PublishedOut
   status: 200
 }
 
@@ -3600,7 +3601,8 @@ export const getPublishScheduleUrl = (versionId: string,) => {
 }
 
 /**
- * Publish the newest draft: employees see it in "Mój grafik"; the previous version stays as history.
+ * Publish the newest draft: employees see it in "Mój grafik"; the previous version stays as history. The answer
+ * says how many people see it now and who does not.
  * @summary Publish Schedule
  */
 export const publishSchedule = async (versionId: string, options?: Parameters<typeof apiFetch>[1]): Promise<publishScheduleResponse> => {
@@ -3653,7 +3655,8 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type PublishScheduleMutationVariables = {versionId: string}
 
     /**
- * Publish the newest draft: employees see it in "Mój grafik"; the previous version stays as history.
+ * Publish the newest draft: employees see it in "Mój grafik"; the previous version stays as history. The answer
+ * says how many people see it now and who does not.
  * @summary Publish Schedule
  */
 export const usePublishSchedule = <TError = ErrorOut,
