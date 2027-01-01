@@ -3244,7 +3244,7 @@ Spec: „Asystent kierownika”, „Wpisanie na zmianę i zamiana”. Testy: `te
    sprawdzi aplikacja i gdzie się to zapisze (`services._without_app_claims`), bo mówi to plan. Znika też zdanie, które
    coś proponuje i ma nazwisko osoby z lokalu albo piszącego kierownika, a tej osoby nie ma ani w planie, ani
    w wiadomości (`services._about_the_planned`, każdy plan ze zmianami). Zostaje odpowiedź, kto mógłby przyjść („od
-   razu można wpisać Olgę Dudę”, `_COULD`), bo niczego nie obiecuje.
+   razu można wpisać Olgę Dudę”, „do wpisania: …”, `_COULD`), bo niczego nie obiecuje.
 5. **Zapis** (`apply` w `apply_command`). Najpierw blokady: firma, okresy po kolei, potem osoby ([61](#s61)). Potem dyspozycje,
    obsada, a reszta planu na końcu. Inna wersja, inna osoba na miejscu albo przeszkoda, której plan nie wymienił, daje 409
    i nie zapisuje nic. Gdy ten sam plan układa okres od nowa, wpisane osoby są przypięte.
@@ -4290,7 +4290,9 @@ a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierowni
    dniem albo zakresem, a gdy model podał sam miesiąc, aplikacja czyta dni ze słów kierownika (`_the_one`: „na 4–10
    stycznia”, „6 stycznia”, „6.01”). Gdy i to nie wystarcza, pyta (`WHICH_PERIOD`), a odpowiedzią może być sam dzień.
    Przywracanie wybiera tak samo. `draft` wymaga szkicu jako najnowszej wersji i nigdy nie sięga po opublikowany grafik, także gdy model
-   poda `schedule` przy słowie „szkic”. `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim.
+   poda `schedule` przy słowie „szkic”. Gdy nad opublikowanym grafikiem jest szkic, a kierownik nie pisał o samym szkicu
+   („usuń wszystkie grafiki na styczeń”), zdanie mówi, jak potem usunąć opublikowany (`PUBLISHED_LATER`).
+   `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim.
 5. **Osoba.** Te same prawa co „Usuń z lokalu”: `removal.may_remove`, z niewysłaną odpowiedzią na zaproszenie liczoną
    jak w `remove_from_location`. Siebie nikt tu nie usuwa.
 6. **Zapis.** Wiersze `removals` i `restores` w `ACTIONS` mają `button`, więc „Zatwierdź zmiany” ich nie rusza.

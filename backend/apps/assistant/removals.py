@@ -96,6 +96,9 @@ _RESTORES = re.compile(r"przywr[oó]|cofn|odzyska|wr[oó][ćc]", re.I)
 _ABOUT_DRAFT = re.compile(r"\bszkic", re.I)
 _ABOUT_PUBLISHED = re.compile(r"opublikowan", re.I)
 
+# "Usuń wszystkie grafiki na styczeń" with a draft of corrections: one of them goes, and the other has to wait.
+PUBLISHED_LATER = " Żeby usunąć także jego, po usunięciu szkicu napisz „usuń opublikowany grafik”."
+
 WHAT_WORDS = {
     "position": "stanowisko",
     "shift_type": "rodzaj zmiany",
@@ -283,7 +286,8 @@ def _of_schedule(period: SchedulePeriod, row, text: str, out: Changes) -> dict[s
     drafted = newest.status == ScheduleVersion.Status.DRAFT
     out_now = period.status == SchedulePeriod.Status.PUBLISHED
     # "Usuń szkic" never takes the schedule people see, whatever the model made of it.
-    if row.what == "draft" or (_ABOUT_DRAFT.search(text) and not _ABOUT_PUBLISHED.search(text)):
+    only_draft = bool(_ABOUT_DRAFT.search(text)) and not _ABOUT_PUBLISHED.search(text)
+    if row.what == "draft" or only_draft:
         if not drafted:
             out.refuse(NO_DRAFT.format(span=days))
             return None
@@ -311,7 +315,7 @@ def _of_schedule(period: SchedulePeriod, row, text: str, out: Changes) -> dict[s
         line = f"Usunę szkic grafiku na {days} (wersja {version.number}): {shifts}{staffed}."
         others = ScheduleVersion.objects.for_company(company).filter(period=period).exclude(pk=version.pk).exists()
         if out_now:
-            line += " Opublikowany grafik zostaje bez zmian."
+            line += " Opublikowany grafik zostaje bez zmian." + ("" if only_draft else PUBLISHED_LATER)
         elif others:
             line += " Szkicem zostanie wcześniejsza wersja."
         else:

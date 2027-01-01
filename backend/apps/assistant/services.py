@@ -2171,9 +2171,13 @@ def _without_proposals(reply: str) -> str:
     return " ".join(x for x in readings.sentences(reply) if not re.search(announces, x, re.I))
 
 
-# "Od razu mogę wpisać tylko Annę", "Ewa może ją zastąpić": who could take a shift, not a change that is being made.
-_COULD = re.compile(r"\b(?:m[oó][żg]\w*|da się)\b", re.I)
-_TO_DO = re.compile(r"\b(?:wpisać|dopisać|zamienić|zastąpić|zdjąć)\b", re.I)
+# "Od razu mogę wpisać tylko Annę", "Ewa może ją zastąpić", "Do wpisania od razu: Ewa", "Bez przeszkód wpiszesz Ewę",
+# "Ewa jest już wpisana": who could take a shift or has it, not a change that is being made.
+_COULD = re.compile(
+    r"\b(?:wpisać|dopisać|zamienić|zastąpić|zdjąć|(?:wpisan|dopisan|zastąpien)i[aeu]"
+    r"|(?:wpisz|dopisz|zastąpi|zamieni|zdejmi)e?sz|(?:jest|są) (?:już )?wpisan\w+)\b",
+    re.I,
+)
 
 
 def _about_the_planned(reply: str, people: dict[str, str], writer: str, shown: str) -> str:
@@ -2189,8 +2193,9 @@ def _about_the_planned(reply: str, people: dict[str, str], writer: str, shown: s
     announces = r"\b(?:proponuj|przygotowa|zapi[sz]|wpis|dopis|zamieni|zastąpi|zdejm)"
 
     def is_about_others(sentence: str) -> bool:
-        said = _TO_DO.sub("", sentence) if _COULD.search(sentence) else sentence
-        return bool(re.search(announces, said, re.I)) and any(pattern.search(sentence) for pattern in others)
+        return bool(re.search(announces, _COULD.sub("", sentence), re.I)) and any(
+            pattern.search(sentence) for pattern in others
+        )
 
     return " ".join(sentence for sentence in readings.sentences(reply) if not is_about_others(sentence))
 

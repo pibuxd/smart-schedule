@@ -324,6 +324,8 @@ class TestSchedules:
         assert entry["line"] == (
             f"Usunę szkic grafiku na {days} (wersja 2): 0 zmian. Opublikowany grafik zostaje bez zmian."
         )
+        every = say("Usuń wszystkie grafiki", gone("draft", month=month))  # the other one has to wait, and it says so
+        assert every["to_confirm"][0]["line"] == entry["line"] + removals.PUBLISHED_LATER
         answer = confirm(api, body)
         assert answer.status_code == 200, answer.json()
         assert not ScheduleVersion.objects.filter(pk=draft.pk).exists()
