@@ -3,6 +3,7 @@
 import 'assistant_command_out_shifts_in.dart';
 import 'assistant_command_out_status.dart';
 import 'other_location_out.dart';
+import 'plan_change_out.dart';
 import 'to_confirm_out.dart';
 
 class AssistantCommandOut {
@@ -13,8 +14,12 @@ class AssistantCommandOut {
     required this.status,
     required this.reply,
     required this.question,
-    required this.lines,
+    required this.changes,
     required this.effects,
+    required this.already,
+    required this.warnings,
+    required this.info,
+    required this.lines,
     required this.notes,
     required this.canApply,
     required this.toConfirm,
@@ -72,8 +77,14 @@ class AssistantCommandOut {
       status: AssistantCommandOutStatus.fromJson(json["status"]),
       reply: json["reply"] as String?,
       question: json["question"] as String?,
-      lines: (json["lines"] as List<Object?>).map((item) => item as String).toList(),
+      changes: (json["changes"] as List<Object?>)
+          .map((item) => PlanChangeOut.fromJson(item as Map<String, Object?>))
+          .toList(),
       effects: (json["effects"] as List<Object?>).map((item) => item as String).toList(),
+      already: (json["already"] as List<Object?>).map((item) => item as String).toList(),
+      warnings: (json["warnings"] as List<Object?>).map((item) => item as String).toList(),
+      info: (json["info"] as List<Object?>).map((item) => item as String).toList(),
+      lines: (json["lines"] as List<Object?>).map((item) => item as String).toList(),
       notes: (json["notes"] as List<Object?>).map((item) => item as String).toList(),
       canApply: json["can_apply"] as bool,
       toConfirm: (json["to_confirm"] as List<Object?>)
@@ -124,9 +135,17 @@ class AssistantCommandOut {
 
   final String? question;
 
-  final List<String> lines;
+  final List<PlanChangeOut> changes;
 
   final List<String> effects;
+
+  final List<String> already;
+
+  final List<String> warnings;
+
+  final List<String> info;
+
+  final List<String> lines;
 
   final List<String> notes;
 
@@ -185,8 +204,12 @@ class AssistantCommandOut {
     "status",
     "reply",
     "question",
-    "lines",
+    "changes",
     "effects",
+    "already",
+    "warnings",
+    "info",
+    "lines",
     "notes",
     "can_apply",
     "to_confirm",
@@ -225,8 +248,12 @@ class AssistantCommandOut {
     "status": this.status.toJson(),
     "reply": this.reply,
     "question": this.question,
-    "lines": this.lines.map((item) => item).toList(),
+    "changes": this.changes.map((item) => item.toJson()).toList(),
     "effects": this.effects.map((item) => item).toList(),
+    "already": this.already.map((item) => item).toList(),
+    "warnings": this.warnings.map((item) => item).toList(),
+    "info": this.info.map((item) => item).toList(),
+    "lines": this.lines.map((item) => item).toList(),
     "notes": this.notes.map((item) => item).toList(),
     "can_apply": this.canApply,
     "to_confirm": this.toConfirm.map((item) => item.toJson()).toList(),

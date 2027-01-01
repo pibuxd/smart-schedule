@@ -220,6 +220,7 @@ export * from './personAvailabilityOut';
 export * from './personAvailabilityParams';
 export * from './personOut';
 export * from './pinIn';
+export * from './planChangeOut';
 export * from './positionIn';
 export * from './positionLevel';
 export * from './positionLevelExperience';

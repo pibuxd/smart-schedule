@@ -648,7 +648,7 @@ class _Exchange extends StatelessWidget {
 }
 
 /// The assistant's answer to one command (the website's `CommandReply`): the reply, a question, a proposal to approve
-/// or reject, what happened after approving, notes and the comparison from when it was prepared.
+/// or reject, what happened after approving, warnings and the comparison from when it was prepared.
 class CommandReply extends ConsumerStatefulWidget {
   const CommandReply({
     super.key,
@@ -747,12 +747,13 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
     final ready = status == AssistantCommandOutStatus.ready;
     // Hours and invitations do not depend on the period's agreements: publishing does not close such a plan.
     final closedProposal = ready && row.consumedAt != null && !row.outsideAgreements;
-    final needsRefresh = ready && row.lines.isNotEmpty && widget.expired && !closedProposal;
+    final needsRefresh = ready && row.changes.isNotEmpty && widget.expired && !closedProposal;
     final disabled = widget.readOnly || _busy;
     final alone = row.toConfirm;
     final waits = !widget.expired && alone.any((change) => change.state == ToConfirmOutState.waiting);
     final children = <Widget>[
       if (row.reply != null && row.reply!.isNotEmpty) AnswerText(row.reply!),
+      for (final sentence in row.already) Text(sentence),
       if (row.question != null && row.question!.isNotEmpty)
         Text(row.question!, style: const TextStyle(fontWeight: FontWeight.w600)),
       // The message is about another location of this manager: its chat opens with the same words in the field.
@@ -767,7 +768,8 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
             child: Text('Przejdź do rozmowy: ${widget.places[row.otherLocation!.id]}'),
           ),
         ),
-      if (row.lines.isNotEmpty)
+      if (row.warnings.isNotEmpty && row.changes.isEmpty) _Warnings(row.warnings),
+      if (row.changes.isNotEmpty)
         _Proposal(
           row: row,
           label: applied
@@ -824,6 +826,7 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
           // With other lines above, "Odrzuć" is next to "Zatwierdź zmiany".
           onDismiss: waits && ready && !row.canApply ? () => _decide(apply: false) : null,
         ),
+      if (row.info.isNotEmpty && !widget.expired && !closedProposal) _Info(row.info),
       // The app's own sentences about what was saved and where to find it: the server words them for the phone,
       // one for each action of the plan.
       if (applied)
@@ -832,18 +835,6 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
       if (applied && row.runId != null) RunProgress(runId: row.runId!, locationId: widget.locationId),
       if (dismissed)
         for (final sentence in row.outcome) Text(sentence, style: _muted),
-      if (row.notes.isNotEmpty)
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(color: AppColors.preferNotSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final note in row.notes)
-                Text(note, style: const TextStyle(fontSize: 14, color: AppColors.preferNot)),
-            ],
-          ),
-        ),
       if (row.effects.isNotEmpty)
         InlineFold(
           helper: true,
@@ -855,7 +846,7 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
         ),
       if ((row.reply ?? '').isEmpty &&
           (row.question ?? '').isEmpty &&
-          row.lines.isEmpty &&
+          row.changes.isEmpty &&
           alone.isEmpty &&
           !applied &&
           !dismissed)
@@ -871,7 +862,7 @@ class _CommandReplyState extends ConsumerState<CommandReply> {
   }
 }
 
-/// "Propozycja zmian": the numbered lines and whether they were approved.
+/// "Propozycja zmian": the numbered changes, what to watch out for and whether they were approved.
 class _Proposal extends StatelessWidget {
   const _Proposal({
     required this.row,
@@ -939,7 +930,7 @@ class _Proposal extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                for (final (i, line) in row.lines.indexed) ...[
+                for (final (i, change) in row.changes.indexed) ...[
                   if (i > 0) const SizedBox(height: 12),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -958,10 +949,30 @@ class _Proposal extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      Expanded(child: Text(line)),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  if (change.title.isNotEmpty)
+                                    TextSpan(
+                                      text: '${change.title}: ',
+                                      style: const TextStyle(fontWeight: FontWeight.w600),
+                                    ),
+                                  TextSpan(text: change.text),
+                                ],
+                              ),
+                            ),
+                            if (change.before.isNotEmpty) Text(change.before, style: _muted),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ],
+                if (row.warnings.isNotEmpty) ...[const SizedBox(height: 16), _Warnings(row.warnings)],
               ],
             ),
           ),
@@ -977,6 +988,73 @@ class _Proposal extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// What was left out, will not work or has a cost: the only thing in the chat on yellow (docs/plan.md 105).
+class _Warnings extends StatelessWidget {
+  const _Warnings(this.warnings);
+
+  final List<String> warnings;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: AppColors.preferNotSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 1),
+            child: Icon(Icons.warning_amber_rounded, size: 18, color: AppColors.preferNot, semanticLabel: 'Uwaga'),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, warning) in warnings.indexed) ...[
+                  if (i > 0) const SizedBox(height: 8),
+                  Text(warning, style: const TextStyle(fontSize: 14, color: AppColors.preferNot)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How the proposal will be saved and who will hear about it.
+class _Info extends StatelessWidget {
+  const _Info(this.info);
+
+  final List<String> info;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Po zatwierdzeniu', style: _muted.copyWith(fontWeight: FontWeight.w600)),
+        for (final sentence in info)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(
+                  width: 16,
+                  child: ExcludeSemantics(child: Text('•', style: _muted)),
+                ),
+                Expanded(child: Text(sentence, style: _muted)),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

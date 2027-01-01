@@ -11,6 +11,7 @@ export 'assistant/models/instruction_order_in.dart';
 export 'assistant/models/instruction_out.dart';
 export 'assistant/models/instructions_out.dart';
 export 'assistant/models/other_location_out.dart';
+export 'assistant/models/plan_change_out.dart';
 export 'assistant/models/previous_agreements_out.dart';
 export 'assistant/models/send_assistant_file_request.dart';
 export 'assistant/models/to_confirm_out.dart';

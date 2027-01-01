@@ -2826,6 +2826,24 @@ if PART in ("", "18"):
     )
     as_manager("J6 godziny każdego", [], "Ile godzin ma każdy w styczniu?", check=looks(5))
 
+    # A proposal (docs/plan.md 105): the plan under the reply lists the changes, warns and says what happens next.
+    def short(message, reply, *_):
+        """One or two short sentences that leave the rest to the plan."""
+        if re.search(r"Sprawdzisz|Zobaczysz|powiadomieni|wyjątek|nie wysłał|blokuj", reply):
+            return "odpowiedź powtarza to, co aplikacja pisze pod propozycją"
+        if re.search(r"^- ", reply, re.M) or len(reply) > 200:
+            return f"odpowiedź wylicza zmiany albo jest za długa ({len(reply)} znaków)"
+        return ""
+
+    as_manager("J7 pierwszy grafik", [], "Ułóż grafik na luty", check=short)
+    as_manager(
+        "J8 zasada, wolne i dyspozycje",
+        [],
+        "Marta nie może 15 i 16 lutego, Ewa ma mieć wolne soboty, a dni pod rząd niech będzie najwyżej 5",
+        check=short,
+    )
+    as_manager("J9 przypomnienie", [], "Przypomnij o dyspozycjach na luty", check=short)
+
 after = fingerprint()
 print(
     f"\nPO {after}",

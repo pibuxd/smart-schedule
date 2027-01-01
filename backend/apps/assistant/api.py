@@ -21,6 +21,7 @@ from apps.assistant import (
     leaves,
     llm,
     location_days,
+    proposal,
     reminders,
     services,
     shifts,
@@ -61,6 +62,16 @@ class ToConfirmOut(Schema):
     saved: str
 
 
+class PlanChangeOut(Schema):
+    """One line of a plan as the chat draws it: "Tomasz Wójcik" in bold, then what changes, then what there is now."""
+
+    # The person or the thing the change is about; "" when the sentence has no such start.
+    title: str
+    text: str
+    # "Teraz: „chętnie”", once the plan is accepted "Było: „chętnie”"; "" when there is nothing to compare.
+    before: str
+
+
 class OtherLocationOut(Schema):
     id: UUID
     name: str
@@ -75,9 +86,18 @@ class AssistantCommandOut(Schema):
     # The assistant's short answer and, when it could not act, its question.
     reply: str | None
     question: str | None
-    # What accepting the plan will do, what it would mean on the last schedule, and warnings.
-    lines: list[str]
+    # What accepting the plan will do, and what it would mean on the last schedule.
+    changes: list[PlanChangeOut]
     effects: list[str]
+    # What was asked for and is so already: a part of the answer.
+    already: list[str]
+    # What was left out, will not work or has a cost.
+    warnings: list[str]
+    # How the plan is saved and who hears about it, only while it waits.
+    info: list[str]
+    # `changes` as whole sentences, and `already`, `warnings` and `info` in one list: phones with an older app read
+    # these two.
+    lines: list[str]
     notes: list[str]
     # Something "Zatwierdź zmiany" saves; the changes of `to_confirm` are not part of it.
     can_apply: bool
@@ -250,6 +270,8 @@ def _command_out(command: AssistantCommand, request) -> AssistantCommandOut:
     if to_confirm and not native.app_shows(request, "confirm"):
         waiting = [change.line for change in to_confirm if change.state == "waiting"]
         reply, notes = _without_buttons(reply, notes, waiting, can_apply)
+    changes, problems = proposal.changes(seen["lines"], saved=command.status == AssistantCommand.Status.APPLIED)
+    sorted_notes = proposal.sorted_notes(notes)
     return AssistantCommandOut(
         id=command.pk,
         text=command.text,
@@ -257,8 +279,12 @@ def _command_out(command: AssistantCommand, request) -> AssistantCommandOut:
         status=command.status,
         reply=reply,
         question=seen["question"],
-        lines=seen["lines"],
+        changes=[PlanChangeOut(**change._asdict()) for change in changes],
         effects=plan.get("effects") or [],
+        already=sorted_notes.already,
+        warnings=[*problems, *sorted_notes.warnings],
+        info=sorted_notes.info if command.status == AssistantCommand.Status.READY else [],
+        lines=seen["lines"],
         notes=notes,
         can_apply=can_apply,
         to_confirm=to_confirm,
