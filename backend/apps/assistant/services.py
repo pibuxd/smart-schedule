@@ -1917,7 +1917,17 @@ def screen_line(period: SchedulePeriod | None) -> str:
 
 def run_command(command_id: str, today: date | None = None) -> str:
     """Worker: ask the assistant, check its plan and save it for the manager to accept. Safe to run twice."""
-    from apps.assistant import claims, companywide, leaves, location_days, own, rates, removals, supplements
+    from apps.assistant import (
+        claims,
+        companywide,
+        draft_button,
+        leaves,
+        location_days,
+        own,
+        rates,
+        removals,
+        supplements,
+    )
 
     command = (
         AssistantCommand.objects.select_related(
@@ -1987,6 +1997,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
         if toolbox is not None:
             toolbox.check = lambda plan: (
                 tools.check_answer(toolbox, plan.answer_source, plan.reply, command.text, context).problem
+                or draft_button.problem(command.location, plan.reply, command.text, command.screen_period, today)
                 if _only_replies(plan)
                 else ""
             )
@@ -2078,6 +2089,12 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 )
         if plan.get("informational") and plan.get("reply") and toolbox and _only_replies(answer):
             plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text, context)
+        if plan.get("reply"):
+            if toolbox is not None:
+                plan["reply"] = tools.right_requests(toolbox, plan["reply"], command.text)
+            plan["reply"] = draft_button.without(
+                command.location, plan["reply"], command.text, command.screen_period, today
+            )
         for key in ("reply", "question"):
             if plan.get(key):
                 plan[key] = right_words(tools.right_weekdays(plan[key], today))
@@ -2930,6 +2947,9 @@ def check_plan(
         )
     skipped = marks.skipped
     switched_off = _people(location, active=False) if answer.new_instructions else {}
+    # "Ułóż grafik na marzec, Anna i Kasia osobno": the month is that of the schedule, which has its own check.
+    dated = answer.arrange != "no" or any(new.dates for new in answer.new_instructions)
+    month, about = ([], "") if dated else _month_as_written(text, period, today)
     for new in answer.new_instructions[:MAX_ACTIONS]:
         employee = readings.find_person(new.person, people)
         off = [
@@ -2955,6 +2975,9 @@ def check_plan(
             .values_list("name", "pk")
         )
         if new.type != "wolne_weekendy":
+            if month and (not about or tools._is_about(new.person, about)):
+                new.dates = [day for day in month if not new.weekdays or _weekday_of(day) in new.weekdays]
+                new.weekdays = []
             new.dates, new.weekdays = readings.weekdays_in_ranges(
                 new.dates, new.weekdays, (period.start, period.end) if period is not None else None
             )
@@ -3304,6 +3327,9 @@ def check_plan(
                 else " Dyspozycje i gotowy grafik zostaną bez zmian."
             ),
         )
+        if period is not None and not arrange and not period.versions.exists():
+            # The effect next to it is counted on the newest schedule, which is of other months.
+            notes.insert(1, COUNTS_IN.format(period=_period_label(period)))
     if hours_changes or hours_decisions:
         notes.insert(0, HOURS_NOTE)
     if not asks:
@@ -3445,6 +3471,30 @@ def _places_of_removed(instructions: list[ManagerInstruction], removed: list[str
             places.setdefault(str(row.employee_id), []).append(number - gone)
             gone += 1
     return places
+
+
+def _month_as_written(text: str, period: SchedulePeriod | None, today: date) -> tuple[list[str], str]:
+    """(the days of the one month the manager names for an instruction, the sentence that names it when there are
+    more). "Uwzględnij prośbę Anny o ranne zmiany w lutym" came back without days, and the plan changed the schedule of
+    December and January (try-out of 1.01.2027). Nothing when the agreements are of that month anyway."""
+    from apps.assistant import calendars
+
+    named = _months_named(text)
+    if len({month for _, month in named}) != 1 or LASTING_WORDS.search(text):
+        return [], ""
+    if any(word not in ("w", "we", "na") for word, _ in named):
+        return [], ""
+    first, last = calendars._month(today, named[0][1])
+    inside = period is not None and first.replace(day=1) <= period.start and period.end <= last
+    if inside or first > today + timedelta(days=270):
+        return [], ""
+    parts = readings.sentences(text)
+    about = next((part for part in parts if tools.MONTH_WORD.search(part)), "")
+    return readings.day_range(first, last), about if len(parts) > 1 else ""
+
+
+def _weekday_of(day: str) -> int:
+    return date.fromisoformat(day).isoweekday()
 
 
 def _what_is_unknown(new: llm.NewInstruction, others: dict[str, str], shift_types: dict[str, str]) -> str:
@@ -3711,6 +3761,7 @@ def _personal_effects(sc, location, additions, removed, names, shift_names, peri
 ALREADY_SET = "To już jest ustawione: {what}."
 NOT_REMINDED = "Bez przypomnienia: {why}."
 PREFERENCES_NOTE = "Polecenia o osobach są preferencjami: generator spróbuje je spełnić, ale nie gwarantują przydziału."
+COUNTS_IN = "Polecenia z tego planu liczą się tylko przy układaniu grafiku na okres {period}."
 ORDER_NOTE = (
     "Polecenia mają kolejność: to wyżej wygrywa, gdy nie da się spełnić wszystkich. Kolejność możesz zmienić na "
     "liście poleceń."

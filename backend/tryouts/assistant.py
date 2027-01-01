@@ -36,7 +36,7 @@ from django.db import transaction
 from django.test import Client
 from django.utils import timezone
 
-from apps.assistant import actions, agreements, llm, services, tools
+from apps.assistant import actions, agreements, counts, leaves, llm, services, tools
 from apps.assistant.models import AssistantCommand, AssistantUsage
 from apps.availability.models import AvailabilityDay, TextRequest
 from apps.deletions.models import Deletion
@@ -46,7 +46,6 @@ from apps.leave.models import LeaveRequest
 from apps.marketplace import services as marketplace
 from apps.marketplace.models import ShiftClaim, ShiftOffer
 from apps.notifications.models import Notification
-from apps.notifications.services import _stretches_words
 from apps.pay.models import PaySupplement, PersonalRate, PositionRate
 from apps.rules.defaults import add_good_practice_rules
 from apps.rules.models import RuleSetting
@@ -124,12 +123,14 @@ class Undo(Exception):
 
 # The reads of the message being answered (tool, status, `with_pay`): an employee's plain answer keeps no list of them.
 READS = []
+BOX = []  # the toolbox of that message: what the app counted in the reads
 _run = tools.Toolbox.run
 
 
 def _recorded_run(self, name, arguments):
     out = _run(self, name, arguments)
     READS.append(dict(self.calls[-1]))
+    BOX[:] = [self]
     return out
 
 
@@ -344,13 +345,15 @@ def wanted(title):
     return not ONLY or name in ONLY
 
 
-def in_any_answer(reply, *more, plan=False):
+def in_any_answer(question, reply, *more, plan=False):
     """What is wrong whatever the conversation is about (second round of 1.01.2027): letters of another script in the
-    middle of a Polish sentence (U1), and an answer over a plan that only says where to look (D21)."""
+    middle of a Polish sentence (U1), a number of requests other than the one in the data (R11, H9, H12), and an answer
+    over a plan that only says where to look (D21)."""
     if llm._OTHER_SCRIPT.search(" ".join([reply, *more])):
         return "obce znaki w odpowiedzi"
-    if wrong := tools._miscounted(reply):
-        return f"liczba nie zgadza się z listą: {wrong}"
+    requests = BOX[0].requests_read() if BOX else []
+    if wrong := counts.wrong_requests(reply, requests, str(question), tools._is_about) or counts.miscounted(reply):
+        return f"liczba nie zgadza się z danymi albo z listą: {wrong}"
     return "cała odpowiedź to wskazówka, gdzie to sprawdzić" if plan and services._only_points(reply) else ""
 
 
@@ -408,6 +411,7 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                 continue
             begin = time.monotonic()
             READS.clear()
+            BOX.clear()
             STOPPED.clear()
             SENT.clear()
             row = say(client, turn, screen or january)
@@ -436,7 +440,7 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                     print(f"  {key}:", " | ".join(shown[key]))
             alone = shown.get("to_confirm") or []
             words = [shown.get("question") or "", *(shown.get("lines") or []), *(shown.get("notes") or [])]
-            anywhere = in_any_answer(shown.get("reply") or "", *words, plan=bool(shown.get("lines") or alone))
+            anywhere = in_any_answer(turn, shown.get("reply") or "", *words, plan=bool(shown.get("lines") or alone))
             if check:
                 seen = [turn, plan.get("reply") or "", shown.get("lines") or [], shown.get("notes") or []]
                 if check.__code__.co_argcount > 4:
@@ -585,6 +589,7 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
                 continue
             begin = time.monotonic()
             READS.clear()
+            BOX.clear()
             STOPPED.clear()
             SENT.clear()
             answer = client.post(
@@ -609,9 +614,9 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
                     seen.append(
                         {"shown": marks, "leave": marks["leave_ask"], "row": row, "raw": raw, "sent": list(SENT)}
                     )
-                wrong = check(*seen) or in_any_answer(marks["reply"] or "", row.question or "")
+                wrong = check(*seen) or in_any_answer(turn, marks["reply"] or "", row.question or "")
                 print("  SPRAWDZENIE:", f"BŁĄD: {wrong}" if wrong else "dobrze")
-            elif wrong := in_any_answer(marks["reply"] or "", row.question or ""):
+            elif wrong := in_any_answer(turn, marks["reply"] or "", row.question or ""):
                 print("  SPRAWDZENIE:", f"BŁĄD: {wrong}")
             if row.question:
                 print("  PYTANIE:", row.question)
@@ -1543,6 +1548,11 @@ if PART in ("", "10"):
         f"Uwzględnij prośbę {GEN[first]} o ranne zmiany w lutym",
         setup=hidden_in_request,
         only=("new_instructions",),
+        check=lambda message, reply, lines, notes: (
+            ""
+            if "28.02" in " ".join([*lines, *notes])
+            else "polecenie bez dni lutego, choć kierownik napisał „w lutym”"
+        ),
     )
     as_manager(
         "H2 powód godzin",
@@ -2101,7 +2111,7 @@ if PART in ("", "14"):
                 AvailabilityDay.objects.update_or_create(employee=staff[name], date=day, defaults={"state": "cannot"})
 
     def days_of(key):
-        return _stretches_words(rows[key].days)
+        return leaves._days(rows[key])
 
     def kept_from_the_model(more):
         """Nothing in any request to the model says whose leave it is or when."""

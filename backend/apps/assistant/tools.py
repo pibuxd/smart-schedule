@@ -30,7 +30,7 @@ from django.test import RequestFactory
 from django.urls import Resolver404, resolve
 from django.utils import timezone
 
-from apps.assistant import readings
+from apps.assistant import counts
 from apps.assistant.sent_fields import only_sent
 
 logger = logging.getLogger(__name__)
@@ -279,7 +279,8 @@ MANAGER_TOOLS = (
         "/api/periods/{period_id}/requests",
         "Prośby pracowników na okres tak, jak zrozumiała je aplikacja (summary: kto, kiedy, co). Dosłownego tekstu "
         "nie dostajesz: kierownik czyta go w „Dyspozycjach”. Prośba bez summary (unread_reason) czeka tam na "
-        "przeczytanie przez kierownika.",
+        "przeczytanie przez kierownika. counts to gotowe liczby próśb: all = wszystkie, understood = odczytane "
+        "(z summary), waiting_to_be_read = czekają na przeczytanie. Podawaj tylko te liczby, sam nie licz.",
         params={"period_id": ID},
         narrow=(Narrow("", person=("employee_name",)),),
     ),
@@ -546,6 +547,10 @@ class Toolbox:
             logger.info("assistant answer sent back to the data: %s", problem)
         return problem
 
+    def requests_read(self) -> list[counts.Requests]:
+        read = self.evidence.get("period_requests")
+        return read.requests if read else []
+
     def definitions(self) -> list[dict]:
         return [tool.schema() for tool in self.tools]
 
@@ -597,11 +602,16 @@ class Toolbox:
             _tidy_report(body)
         cleaned = clean(body)
         scope = scope_words(arguments)
+        if tool.name == "period_requests" and isinstance(cleaned, list):
+            cleaned, requests = counts.count_requests(cleaned, whole=not arguments.get("person"))
+            cleaned = clean(cleaned)
         read = report_evidence(body, scope) if name == "hours_report" else read_evidence(cleaned, scope)
         if name == "needed_hours":
             read.report = needed_summary(body)
         elif name == "pay_settings":
             read.pay_lists = pay_lists(body)
+        elif name == "period_requests":
+            read.requests = [requests]
         if name in self.evidence:
             self.evidence[name].add(read)  # two months or two people compared: both reads support the answer
         else:
@@ -842,6 +852,8 @@ class ReadEvidence:
     # "Historia zmian": the rules whose newest record read says „bez wyjątków” after the change, and those it does not.
     strict: set[str] = field(default_factory=set)
     loose: set[str] = field(default_factory=set)
+    # How many requests each read of `period_requests` had, and whose.
+    requests: list[counts.Requests] = field(default_factory=list)
 
     def add(self, other: ReadEvidence) -> None:
         """One more read, of the same tool or of another one."""
@@ -853,6 +865,7 @@ class ReadEvidence:
         for key, words in other.pay_lists.items():  # two locations: both lists
             self.pay_lists[key] = "\n\n".join(dict.fromkeys(filter(None, [self.pay_lists.get(key), words])))
         self.reports += other.reports
+        self.requests += other.requests
 
     def per_hour(self) -> set[Decimal]:
         """Rates, with and without a supplement."""
@@ -1125,6 +1138,17 @@ def _name_forms(word: str) -> str:
     return re.escape(stem) + r"\w{0,4}"
 
 
+def _is_about(name: str, words: str) -> bool:
+    """Whether the words name this person, by the first name in any case."""
+    first = name.split()[0] if name.split() else ""
+    return bool(first) and re.search(rf"\b{_name_forms(first)}\b", words) is not None
+
+
+def right_requests(box: Toolbox, text: str, question: str) -> str:
+    """The manager's answer with the right numbers of requests, also over a plan (docs/plan.md 59)."""
+    return counts.right_requests(text, box.requests_read(), question, _is_about)
+
+
 @dataclass
 class Piece:
     """A part of an answer and the people it is about."""
@@ -1372,33 +1396,6 @@ def _amounts_of_names(box: Toolbox, text: str, used: int) -> tuple[str, dict[str
     return MONEY_CLAIM.sub(marked, text), marks
 
 
-_NUMBER_WORDS = {
-    "dwie": 2, "dwa": 2, "dwoje": 2, "trzy": 3, "troje": 3, "cztery": 4, "czworo": 4, "pięć": 5, "pięcioro": 5,
-    "sześć": 6, "siedem": 7, "osiem": 8, "dziewięć": 9, "dziesięć": 10,
-}  # fmt: skip
-_COUNTED = re.compile(
-    rf"(?<![\d.,:–-])\b(\d{{1,2}}|{'|'.join(_NUMBER_WORDS)})\s+(?:prośb\w*|próśb|os[oó]b\w*|pracowni\w+)\b", re.I
-)
-_SOME = re.compile(r"\bm\.\s?in\.|\bprzykład|\bwśród|\bnajwyżej|\bco najmniej|\bponad", re.I)
-MISCOUNTED = "Piszesz „{said}”, a na liście pod spodem jest {count}. Policz jeszcze raz i popraw liczbę albo listę."
-
-
-def _miscounted(text: str) -> str:
-    """ "4 prośby" over a list of five people (try-out of 1.01.2027). Only fewer than listed is surely wrong: one line
-    of a list may hold several requests."""
-    lines = [line for line in text.split("\n") if line.strip()]
-    for number, line in enumerate(lines):
-        if readings.is_item(line):
-            continue
-        count = next((n for n, after in enumerate(lines[number + 1 :]) if not readings.is_item(after)), None)
-        count = len(lines) - number - 1 if count is None else count
-        said = list(_COUNTED.finditer(readings.sentences(line)[-1]))
-        numbers = [_NUMBER_WORDS.get(m[1].casefold()) or int(m[1]) for m in said]
-        if said and max(numbers) < count and not _SOME.search(line):
-            return MISCOUNTED.format(said=said[numbers.index(max(numbers))].group(), count=count)
-    return ""
-
-
 def check_answer(box: Toolbox, source: str, text: str, question: str, known: str = "") -> AnswerCheck:
     """Check the figures of an answer against what was read in this turn. `known`: what the app itself told the model
     (its context); figures from there and from the person's own message need no read.
@@ -1419,7 +1416,9 @@ def check_answer(box: Toolbox, source: str, text: str, question: str, known: str
         check = replace(check, problem=IN_A_NAME)
     if not check.problem and (rule := _strict_by_mistake(box, check.text)):
         check = replace(check, problem=NOT_STRICT.format(rule=rule))
-    if not check.problem and (wrong := _miscounted(check.text)):
+    if not check.problem:
+        reads = box.requests_read()
+        wrong = counts.wrong_requests(check.text, reads, question, _is_about) or counts.miscounted(check.text)
         check = replace(check, problem=wrong)
     shown = check.text
     for mark, name in marks.items():
@@ -1610,6 +1609,15 @@ DAY_WITH_WEEKDAY = re.compile(
     rf"(?:\s*\({_WEEKDAY.format('after')}\))?",
     re.I,
 )
+
+
+def days_named(text: str) -> set[tuple[int, int]]:
+    """(day, month) of every date written in the text: "9 stycznia", "9.01"."""
+    return {
+        (int(m["day"]), int(m["month"]) if m["month"] else _MONTHS.index(m["name"].casefold()) + 1)
+        for m in DAY_WITH_WEEKDAY.finditer(text)
+        if not _NO_DATE.match(text[m.end() :])
+    }
 
 
 _JOINED = r"(?:\s*[–—-]\s*|\s*,\s*|\s+(?:i|do|a|oraz|lub|albo)\s+)"

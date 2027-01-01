@@ -649,7 +649,8 @@ class NewInstruction(BaseModel):
     shift_hours: float = Field(default=0, description="dlugosc_zmiany: the shortest shift in hours; else 0.")
     dates: list[str] = Field(
         description="Concrete days as YYYY-MM-DD, inside the period of the agreements. A range (a whole week, a "
-        "leave) is one item, 'YYYY-MM-DD..YYYY-MM-DD'; never only its first and last day."
+        "leave, a month the manager names when the agreements are of another period or of none yet) is one item, "
+        "'YYYY-MM-DD..YYYY-MM-DD'; never only its first and last day."
     )
     weekdays: list[int] = Field(
         description="Repeating weekdays, 1 = Monday … 7 = Sunday; in wolne_weekendy [6] or [7] when only that day of "

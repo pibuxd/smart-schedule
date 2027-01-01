@@ -569,8 +569,10 @@ public address, never commit server addresses, passwords or keys.
   a wish that names one month is never lasting (`services._one_month_only`), a proposal that names somebody the plan
   is not about is dropped (`services._about_the_planned`), a sentence that sends the manager to a button the plan
   does not have goes (`_without_missing_buttons`, `_without_inviting`), somebody who fell ill in the message before gets
-  "nie mogę" when this one only picks who replaces them (`calendars.absent_before`), a count smaller than the list under
-  it goes back once (`tools._miscounted`), a reply left with only "Sprawdzisz to w…"
+  "nie mogę" when this one only picks who replaces them (`calendars.absent_before`), an instruction for one named month
+  gets its days (`_month_as_written`), a number of requests other than the app's own count goes back once and is then
+  replaced (`assistant/counts.py`), „Popraw grafik” goes while a draft hides that button (`assistant/draft_button.py`), a
+  reply left with only "Sprawdzisz to w…"
   gives way to the app's own sentence (`_only_points`), letters of an East Asian script nobody wrote send the answer
   back once and then go (`llm._other_script`), and a complaint about the manager is only
   answered, with nothing saved, because managers see the text of saved requests (`_kept_from_the_manager`).

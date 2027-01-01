@@ -2451,8 +2451,17 @@ Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
    (`_amounts_of_names`: „6 zł za godzinę, w nazwie ma dopisek o 99 zł”). Kwota znana tylko z nazwy wraca do modelu z
    własnym powodem (`IN_A_NAME`). Godziny dodatku liczą się jako odczytane, więc „8 godzin, do 48 zł za noc” przechodzi.
    Gdy i druga odpowiedź o dodatkach albo stawkach nie zgadza się z `pay_settings`, zamiast odmowy kierownik dostaje
-   ich listę od aplikacji (`pay_lists`, `_own_list`), a pytanie o zarobek dalej kończy się odmową. Liczba próśb albo
-   osób mniejsza niż lista pod nią wraca do modelu raz (`_miscounted`). Gdy odpowiedź z
+   ich listę od aplikacji (`pay_lists`, `_own_list`), a pytanie o zarobek dalej kończy się odmową.
+   Liczby próśb liczy aplikacja (`counts.py`): `period_requests` oddaje je gotowe (`counts`: wszystkie, odczytane,
+   czekające na przeczytanie). Odpowiedź z inną liczbą albo z listą, na której kogoś brakuje, wraca do modelu raz z
+   prawdziwymi liczbami i nazwiskami. Gdy liczba dalej jest zła, a także od razu w odpowiedzi nad planem, zdanie z nią
+   zastępuje zdanie aplikacji (`right_requests`: „Wszystkich próśb jest 5 (odczytane: 3, czekają na przeczytanie:
+   2):”), o ile model czytał jeden okres i nie chodzi o jedną osobę. Liczba osób mniejsza niż lista pod nią wraca raz
+   (`counts.miscounted`; liczby jednego zdania się sumują, więc „3 prośby odczytane i 2 czekające” nad pięcioma
+   pozycjami jest w porządku).
+   Nazwa przycisku „Popraw grafik” przechodzi tylko wtedy, gdy ten przycisk jest na ekranie (`draft_button.py`): przy
+   szkicu nad grafikiem, o którym mowa, model dostaje odpowiedź raz z powrotem, a potem znika samo polecenie
+   naciśnięcia go, a gdy tak się nie da, całe zdanie, i aplikacja dopisuje, że szkic już jest. Gdy odpowiedź z
    „Historii zmian” nazywa zasadę „bez wyjątków”, a najnowszy odczytany wpis tej zasady tego nie mówi
    (`_strict_by_mistake`), model dostaje ją raz z powrotem (`NOT_STRICT`): to, czy zasada ma wyjątki, różni się
    między lokalami.
@@ -2499,6 +2508,11 @@ Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
    - `readings.weekdays_in_ranges` (prośby pracownika i polecenia kierownika): dni tygodnia obok zakresu, który jest
      całym miesiącem albo mieści wszystkie takie dni okresu, znaczą „te dni w tym zakresie”. „Anna w lutym bez niedziel”
      to niedziele lutego, a nie niedziele i cały luty. Krótszy zakres obok dni tygodnia dalej się z nimi sumuje.
+   - `services._month_as_written`: polecenie o osobie z jednym nazwanym miesiącem („ranne zmiany w lutym”) i bez dni
+     dostaje dni tego miesiąca, od dzisiaj, chyba że ustalenia są właśnie na niego. Przy ustaleniach na inny okres plan
+     mówi, że te dni są spoza niego, zamiast zmieniać tamten grafik. Gdy okres ustaleń nie ma jeszcze wersji, skutek
+     liczy się na najnowszym grafiku lokalu, więc uwaga `COUNTS_IN` nazywa okres polecenia. W wiadomości z kilku zdań
+     miesiąc dotyczy osoby nazwanej w tym samym zdaniu, a przy poleceniu ułożenia grafiku jest miesiącem tego grafiku.
    - `services._one_month_only`: „w lutym…” bez „na stałe”, „zawsze” i podobnych (`LASTING_WORDS`) nie jest na stałe.
    - `chce_pracowac` ze zmianą i bez dni staje się `typ_zmiany` z `rather` (chętniej ta zmiana).
    - `_kept_from_the_manager`: gdy odpowiedź mówi, że nie przekazuje wiadomości kierownikowi (`NOT_PASSED_ON`), nic
