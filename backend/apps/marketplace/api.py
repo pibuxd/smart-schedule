@@ -20,7 +20,7 @@ from apps.staffing.me import employee_context
 from apps.staffing.models import EmployeeProfile
 from apps.tenancy.context import TenantContext, context_for, tenant_context
 from apps.tenancy.models import Location
-from apps.worktime.schemas import WaitingHoursOut, WorkedOut, report_out, worked_out
+from apps.worktime.schemas import ChangedFromOut, WaitingHoursOut, changed_from, report_out
 from apps.worktime.services import pending_reports, worked_hours
 
 router = Router(tags=["marketplace"])
@@ -316,8 +316,8 @@ class ManagerShiftOut(Schema):
     started: bool
     # An active offer of this shift ("Oddane zmiany").
     offer_id: UUID | None = None
-    # Hours that count for the person instead of the schedule's ("Zmień godziny sam"); None: as planned.
-    worked: WorkedOut | None = None
+    # The hours before a change that counts as overtime or a shorter shift; None: as planned.
+    changed_from: ChangedFromOut | None = None
     # The person's report of other hours, waiting for a decision.
     hours_report: WaitingHoursOut | None = None
 
@@ -398,7 +398,7 @@ def handover_shifts(request, location_id: UUID, month: str | None = None):
             employee_name=services.person_name(a.employee) if a.employee else "",
             started=a.shift.start_at <= now,
             offer_id=offers.get(a.pk),
-            worked=worked_out(worked.get(a.pk), a.shift),
+            changed_from=changed_from(worked.get(a.pk), a.shift),
             hours_report=report_out(waiting.get(a.pk), a.shift),
         )
         for a in rows

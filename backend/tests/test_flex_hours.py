@@ -122,6 +122,29 @@ def test_hours_changed_by_hand_are_the_managers_own(bakery):
     assert "notes" in version.scores  # rewriting the scores keeps both
 
 
+def test_hours_changed_in_the_published_schedule_are_the_managers_own_too(api, bakery):
+    """Also in the draft opened before: unpinning the place later must not bring the usual hours back."""
+    version = arrange(bakery, LIMITS)
+    editing.publish(version, bakery["manager"], notify=False)
+    draft = editing.start_draft(version, bakery["manager"])
+    evening = version.shifts.get(shift_type__name="Popołudnie")
+    api.login(bakery["manager"])
+
+    saved = api.post(
+        f"/api/assignments/{evening.assignment.pk}/hours",
+        {"employee_id": str(evening.assignment.employee_id), "start_time": "16:00", "end_time": "20:00"},
+    )
+
+    assert saved.status_code == 200, saved.json()
+    for one in (version, draft):
+        one.refresh_from_db()
+        assert one.scores["moved"] == [one.shifts.get(shift_type__name="Rano").slot_key]
+    rows = {r["shift_type_name"]: r for r in api.get(f"/api/versions/{version.id}").json()["shifts"]}
+    assert (rows["Popołudnie"]["own_hours"], rows["Popołudnie"]["moved_hours"]) == (True, False)
+    Assignment.objects.filter(shift__version=draft).update(pinned=False)
+    assert hours(arrange(bakery))["Popołudnie"] == ("16:00", "20:00", True)
+
+
 def test_nothing_moves_when_the_usual_hours_are_enough(bakery):
     AvailabilityDay.objects.all().delete()
 

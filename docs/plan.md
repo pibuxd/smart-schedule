@@ -17,7 +17,7 @@ angielsku, teksty interfejsu po polsku.
 | Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
@@ -62,7 +62,7 @@ backend/
     rules/           zasady lokalu i grupy, profil wag
     scheduling/      okresy, układanie, wersje grafiku, edycja, publikacja
     marketplace/     oddawanie i zamiany zmian
-    worktime/        inne godziny zmiany niż w grafiku
+    worktime/        zmiany godzin w opublikowanym grafiku, nadgodziny
     pay/             stawki, dodatki, wypłata
     deletions/       usunięte rzeczy przez 24 godziny i ich przywracanie
     reports/         „Godziny” i CSV (grafik do Excela: scheduling/export.py)
@@ -213,7 +213,7 @@ się z kodem. Z `DJANGO_DEBUG=1` dokumentacja jest też pod `/api/docs`. Nazwa w
 | `rules` | zasady lokalu i grupy, podgląd skutku |
 | `scheduling` | okresy, układanie, wersje, edycja, publikacja, `GET /me/schedule` |
 | `marketplace` | oddawanie, branie, decyzje, zamiany w opublikowanym grafiku |
-| `worktime` | zgłoszenia innych godzin i decyzje |
+| `worktime` | zgłoszenia innych godzin, decyzje i godziny sprzed zmiany |
 | `leave` | urlopy: prośba pracownika, decyzja kierownika |
 | `pay` | stawki stanowisk i osób, dodatki |
 | `deletions` | lista „Usunięte” i przywracanie |
@@ -1047,6 +1047,9 @@ OpenRouter z DeepSeek V4.1 Flash. Identyfikator sprawdzony 21.11.2026 w `GET htt
 ## 31. Nadgodziny i krótsza zmiana (20.11.2026)
 
 Zakres produktu: spec.md, „Nadgodziny i krótsza zmiana”.
+
+> Od 1.01.2027 ([98](#s98)) godziny zmienia się w samym opublikowanym grafiku. Nieaktualne są niżej: godziny nakładane
+> obok grafiku (`worked_hours` jako drugi zestaw, `WorkedOut`), `hours_conflicts`, `person_got_shift` i `overlap`.
 
 - Nowa aplikacja `apps/worktime`. Model `HoursChange` (firma, lokal, okres, `slot_key`, pracownik, `date`, godziny z
   grafiku w chwili zapisu `planned_start_at`/`planned_end_at`, godziny naprawdę `start_at`/`end_at`, `reason`,
@@ -3187,7 +3190,8 @@ Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test
    `preferred_shift_type_for_position`, `same_shift_type_in_week`, `SAME_SHIFT_TYPE`), tak samo w walidatorze i solverze.
 6. **Publikacja.** Oddanie zmiany wygasa, gdy zmieniły się jej godziny (`marketplace.refresh_after_publish`), a zgłoszone
    i zatwierdzone inne godziny, gdy zmienił się plan (`worktime.refresh_after_publish`, powiadomienie `hours_lost`
-   z `replanned`). `changed_people` liczy też zmianę godzin. Przed tą sekcją godziny opublikowanej zmiany mogły się zmienić
+   z `replanned`). `changed_people` liczy też zmianę godzin. Od 1.01.2027 godziny zmienia się też wprost
+   w opublikowanym grafiku ([98](#s98)). Przed tą sekcją godziny opublikowanej zmiany mogły się zmienić
    tylko przez ustawienia lokalu i ponowne układanie, i wtedy te trzy rzeczy były pomijane.
 7. **Strona.** `features/manager/OwnHours.tsx` (okno „Dodaj zmianę”, „Zmień godziny” w karcie zmiany szkicu), kolumna
    `OWN_HOURS_COLUMN` w `schedule-grid.ts` (w szkicu zawsze, w opublikowanym tylko gdy są takie zmiany). Szkic bez zmian
@@ -3196,8 +3200,8 @@ Spec: „Edycja i publikacja”, punkt „Dowolne godziny”. Testy: `tests/test
 8. **Aplikacja Flutter.** Tylko nowy wygenerowany klient: ekrany pracownika pokazują zmianę bez nazwy godzinami
    i stanowiskiem.
 
-Założenia: stanowisko nadal musi być wśród stanowisk osoby (jak przy każdej zmianie w szkicu), a opublikowany grafik
-zmienia się przez „Popraw grafik”. Zmianę w dowolnych godzinach może też przygotować asystent ([76](#s76)).
+Założenia: stanowisko nadal musi być wśród stanowisk osoby (jak przy każdej zmianie w szkicu). „Dodaj zmianę” działa tylko
+w szkicu, więc w opublikowanym grafiku przez „Popraw grafik”. Zmianę w dowolnych godzinach może też przygotować asystent ([76](#s76)).
 
 <a id="s76"></a>
 
@@ -3783,3 +3787,52 @@ pomogły: 75 → 69 i 128 → 111 naruszeń). Próbna wersja bez tego ograniczen
 dokładała za krótkie odpoczynki (289 → 315) i zmiany do 9,5 godz. mimo zasady 8 godzin. Cena trzymania się zasad jest
 więc taka: przy domyślnych zasadach widełki pomagają rzadko, bo styk 12:30 może się przesunąć najdalej na 13:30, zanim
 zmiana przekroczy 8 godzin.
+
+<a id="s98"></a>
+
+## 98. Godziny zmieniane w opublikowanym grafiku (1.01.2027)
+
+Spec: „Nadgodziny i krótsza zmiana”. Do tej pory „Zmień godziny sam” i zatwierdzone zgłoszenie zapisywały godziny obok
+grafiku ([31](#s31)): siatka i zespół widzieli 9:00–16:00, a godziny i wypłata liczyły 11:00–18:00. Teraz jest jeden zestaw
+godzin: ten w `Shift.start_at/end_at` opublikowanej wersji. Czytają go siatka, współpracownicy, walidator, generator, oceny,
+raporty i wypłata.
+
+1. **Zapis.** Jedyne miejsce to `worktime.services._write`, wołane przez `set_hours` (kierownik) i `decide` (zatwierdzenie),
+   także z rozmowy z asystentem. Pod blokadą okresu i osoby: zmienia godziny zmiany, ustawia `Shift.own_hours` (chyba że to
+   godziny z ustawień lokalu), przypina osobę, kończy otwarte oddanie, liczy oceny wersji. Nowsze szkice okresu dostają to
+   samo, jeśli ta osoba ma tam tę zmianę w tych samych godzinach co dotąd; szkic z innymi godzinami zostaje przy swoich.
+   Zmiana przesunięta widełkami ([97](#s97)) staje się wtedy godzinami kierownika (`editing.hours_by_manager`).
+2. **`HoursChange`** mówi już tylko, kto zmienił godziny i co było przedtem (`planned_start_at`/`planned_end_at`). Z tego
+   są „Nadgodziny” i „Krótsze zmiany”. Zatwierdzone zgłoszenie i zmiana kierownika po rozpoczęciu mają status `approved`
+   i różnicę względem planu. Zmiana kierownika przed rozpoczęciem ma nowy status `plan`: różnica 0, a następna zmiana liczy
+   się już od nowych godzin. W API to `status: approved` z `in_advance: true`, bo starsza aplikacja nie zna nowego statusu.
+   Powrót do godzin sprzed zmiany nie zostawia wiersza `approved`.
+3. **Zasady.** `check_rules` porównuje raport walidatora przed zmianą i po niej (`editing.problems_with_hours`), więc mówi
+   tylko o nowych problemach. `POST /assignments/{id}/hours/check` zwraca je bez zapisu; `force: false` przy problemach daje
+   409, `force: true` zapisuje i oznacza zmianę jako wpisaną mimo przeszkód (`Assignment.forced`), więc poprawkę grafiku
+   nadal da się opublikować. Brak `force` (aplikacja do 1.0.7) zapisuje bez pytania, jak dawniej. Zmiana na godziny już
+   zaczętej zmiany nie pyta o to, co dotyczy tylko przeszłości. Plan asystenta wymienia problemy w swoim punkcie („Zapiszę
+   to mimo przeszkód: …”), a nowy problem przy zatwierdzaniu planu daje 409.
+4. **Dzień.** `resolve` bierze początek z dnia zmiany. Dzień wcześniej albo później tylko wtedy, gdy ta godzina jest
+   najwyżej 4 godziny od obecnego początku (nocna zmiana tuż przed północą albo po niej). Dawniej najbliższa godzina
+   wygrywała zawsze, więc 19:00 przy zmianie od 6:00 trafiało na poprzedni wieczór.
+5. **Zmiana osoby.** Godziny zostają przy zmianie, a zgłoszenie i nadgodziny poprzedniej osoby wygasają. Odpadły
+   `hours_conflicts`, `person_got_shift` i wygasanie przez nachodzenie: walidator widzi prawdziwe godziny, więc nachodzenie
+   to zwykły problem. Gdy kierownik je wymusi, liczą się obie zmiany, jak zawsze przy dwóch zmianach naraz.
+6. **API odczytu.** Przy zmianach zamiast `worked` jest `changed_from` (godziny sprzed zmiany, różnica, `by_manager`), tylko
+   dla statusu `approved`.
+7. **Dane.** Migracja `worktime.0002` wpisuje do grafiku godziny zatwierdzone do tej pory (opublikowana wersja i szkice
+   z niej), a w `HoursChange` zapisuje plan. Sumy i wypłaty się nie zmieniają. Jest odwracalna. Grafik usunięty przed tą
+   zmianą dostaje te godziny przy „Przywróć” (`hours_came_back`).
+8. **Ekrany.** Strona: `WorkedHours.tsx` („Teraz w grafiku … Wcześniej było …”, pytanie „Zapisać mimo to?”, „Przywróć
+   6:00–14:00”), karta zmiany i „Mój grafik”. Aplikacja: to samo w `worked_hours.dart`, `hours_sheet.dart`
+   i `my_schedule_screen.dart`.
+9. **Co o nadgodzinach mówi asystent** (próba z 1.01.2027: „15:00–23:00 (dłużej o 2 h)” obok zmiany, która też miała 8
+   godzin, i nadgodziny obiecane przy zmianie, która się jeszcze nie zaczęła). Instrukcja mówi, kiedy różnica się liczy,
+   a kiedy to nowy plan. Przy planie z godzinami `services._without_the_difference` usuwa z odpowiedzi różnicę policzoną
+   przez model, a gdy żadna ze zmian się nie zaczęła, także zdania o nadgodzinach; zaprzeczenia zostają. Różnicę, gdy się
+   liczy, podaje punkt planu. Rozmowy O10–O12 próby same piszą, czy tak wyszło; O11 ustawia odpoczynek „bez wyjątków”
+   i wybiera osobę, która następnego dnia zaczyna rano.
+
+Testy: `tests/test_published_hours.py`, `tests/test_worktime.py`, `tests/test_assistant_hours.py`, `HoursScreen.test.tsx`,
+`mobile/test/manager/hours_test.dart`.

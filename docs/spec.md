@@ -510,7 +510,7 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
   Gdy poprawka zmienia godziny zmiany, którą ktoś właśnie oddaje, oddanie się kończy, z powiadomieniem.
 - **Pobierz do Excela** nad tabelą zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję (Piotr,
   28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu i ich
-  sumę. Na górze stoi, czy to szkic i z kiedy. Są w nim godziny z grafiku, bez nadgodzin; te są w pliku z „Godzin”. Plik
+  sumę. Na górze stoi, czy to szkic i z kiedy. W opublikowanym są też zmienione później godziny. Plik
   można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje.
 
 ### Godziny osób pod grafikiem
@@ -579,13 +579,23 @@ Zwykłe układanie nigdy nie zmienia godzin zmian. Bywa, że zmiana zostaje bez 
   będzie pracował, i powód, jeśli chce. „Wychodzę teraz” wpisuje bieżącą godzinę. Zgłosić można najwyżej 14 dni wstecz.
   Czekające zgłoszenie można zmienić albo wycofać.
 - **Kierownik** zatwierdza albo odrzuca na ekranie „Godziny”. Może też sam zmienić godziny osoby na dowolnej opublikowanej
-  zmianie swojego lokalu, także po fakcie. Pracownik dostaje powiadomienie.
-- **Liczą się tylko zatwierdzone godziny**: na ekranie „Godziny”, w pliku CSV, w „Mój grafik”, w wypłacie i w odpowiedziach
-  asystenta. Grafik jako plan się nie zmienia, a generator i oceny liczą godziny z grafiku.
-- Zmiana trwa najdłużej 24 godziny i nie może nachodzić na inną zmianę tej osoby.
-- Gdy zmianę dostaje ktoś inny, zgłoszenie i zatwierdzone godziny poprzedniej osoby wygasają na stałe, z powiadomieniem.
-  Tak żadna godzina nie liczy się dwa razy. Wygasają też, gdy kierownik zmieni w grafiku godziny tej zmiany, bo dotyczyły
-  starego planu.
+  zmianie swojego lokalu („Zmień godziny sam” i karta zmiany w „Grafiku”), także po fakcie. Pracownik dostaje
+  powiadomienie.
+- **Nowe godziny są od razu w opublikowanym grafiku** (Piotr, 1.01.2027: „najlepiej zawsze zmiany w opublikowanym grafiku po
+  prostu”), i te od kierownika, i te zatwierdzone. Widzi je cały zespół, liczą się z nich godziny, wypłata i oceny,
+  a generator układa resztę wokół nich. Nie ma drugich godzin „obok grafiku”. Zgłoszenie, które czeka, niczego nie zmienia.
+- **Zasady są sprawdzane.** Gdy nowe godziny łamią odpoczynek, „nie mogę” albo inną zasadę „bez wyjątków”, aplikacja mówi
+  którą i pyta „Zapisać mimo to?”. Tak samo przy zatwierdzaniu zgłoszenia. Bez pytania odmawia tylko wtedy, gdy zmiana
+  miałaby ponad 24 godziny albo nachodziłaby na inną zmianę tej osoby.
+- **Nadgodziny i krótsza zmiana** to różnica względem wcześniejszych godzin z grafiku. Liczy się przy zatwierdzonym
+  zgłoszeniu i przy zmianie po rozpoczęciu zmiany. Gdy kierownik zmienia godziny, zanim zmiana się zacznie, to po prostu
+  nowy plan, bez nadgodzin: nadgodziny są wtedy, gdy ktoś został dłużej, niż miał wpisane w grafiku (Piotr, 1.01.2027).
+  „Przywróć 6:00–14:00” cofa zmianę.
+- Zmiana z nowymi godzinami zostaje na swoim miejscu (np. dalej jest „Ranna”) i jest przypięta, więc „Ułóż od nowa” jej nie
+  ruszy. Zaczęty szkic dostaje te same godziny, chyba że kierownik wpisał w nim inne. Jeśli ktoś chciał oddać tę
+  zmianę, oddanie wygasa, bo chętny zgadzał się na inne godziny.
+- Gdy zmianę dostaje ktoś inny, godziny zostają przy zmianie, a zgłoszenie i nadgodziny poprzedniej osoby wygasają na
+  stałe, z powiadomieniem. Wygasają też, gdy kierownik opublikuje poprawkę z innymi godzinami tej zmiany.
 - „Nadgodziny” to godziny ponad grafik, a nie nadgodziny z Kodeksu pracy. Ekran i plik CSV to mówią.
 - Pracownik może napisać asystentowi „zostałem godzinę dłużej” i dostaje gotowe zgłoszenie z przyciskiem „Wyślij
   kierownikowi”. Kierownik może napisać „zatwierdź nadgodziny Kasi” i zatwierdza plan jak każdy inny.

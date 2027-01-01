@@ -333,7 +333,7 @@ class SchedulingClient {
   /// My Schedule
   ///
   /// My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month
-  /// (approved other hours count instead of the schedule's) with the pay. Works in read-only mode.
+  /// with the pay. Works in read-only mode.
   Future<models.MyScheduleOut> mySchedule({
     Map<String, Object?> extra = const {
       "openapi.security": [

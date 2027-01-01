@@ -103,8 +103,8 @@ class HoursReports extends ConsumerWidget {
                                 TextSpan(
                                   text:
                                       ', ${shortDay(change.date)}: ${timeRange(change.startTime, change.endTime)} '
-                                      'zamiast ${timeRange(change.plannedStartTime, change.plannedEndTime)} '
-                                      '(${differenceText(change.differenceMinutes)})',
+                                      'zamiast ${timeRange(change.plannedStartTime, change.plannedEndTime)}'
+                                      '${change.inAdvance ? '' : ' (${differenceText(change.differenceMinutes)})'}',
                                 ),
                               ],
                             ),
@@ -163,7 +163,32 @@ class _PendingReportState extends ConsumerState<_PendingReport> {
   bool _busy = false;
   Object? _error;
 
-  Future<void> _decide(Future<void> Function() call) async {
+  /// What the reported hours break; asked about before they go into the schedule.
+  List<String> _problems = const [];
+
+  Future<void> _approve({required bool force}) => _decide(() async {
+    final change = widget.change;
+    final worktime = ref.read(apiProvider).worktime;
+    final assignmentId = change.assignmentId;
+    if (!force && assignmentId != null) {
+      final check = await worktime.checkPublishedHours(
+        assignmentId: assignmentId,
+        body: CheckHoursIn(startTime: normalTime(change.startTime), endTime: normalTime(change.endTime)),
+      );
+      if (check.problems.isNotEmpty) {
+        if (mounted) setState(() => _problems = check.problems);
+        return false;
+      }
+    }
+    await worktime.approveHoursChange(
+      changeId: change.id,
+      body: ApproveHoursIn(force: force),
+    );
+    return true;
+  });
+
+  /// [call] says whether it decided anything.
+  Future<void> _decide(Future<bool> Function() call) async {
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
     setState(() {
@@ -171,8 +196,7 @@ class _PendingReportState extends ConsumerState<_PendingReport> {
       _error = null;
     });
     try {
-      await call();
-      refreshManager(container);
+      if (await call()) refreshManager(container);
     } catch (error) {
       if (mounted) setState(() => _error = error);
       unawaited(
@@ -221,21 +245,37 @@ class _PendingReportState extends ConsumerState<_PendingReport> {
           ),
           if (change.reason.isNotEmpty) Text('Powód: ${change.reason}', style: const TextStyle(fontSize: 14)),
           const SizedBox(height: 8),
+          if (_problems.isNotEmpty) ...[
+            _BrokenRules(
+              title: 'Zatwierdzić mimo to?',
+              problems: _problems,
+              yes: 'Zatwierdź mimo to',
+              onYes: disabled ? null : () => _approve(force: true),
+              onCancel: _busy ? null : () => setState(() => _problems = const []),
+            ),
+            const SizedBox(height: 8),
+          ],
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
-              FilledButton.icon(
-                onPressed: disabled ? null : () => _decide(() => api.worktime.approveHoursChange(changeId: change.id)),
-                icon: const Icon(Icons.check, size: 18),
-                label: Semantics(
-                  label: 'Zatwierdź: ${change.employeeName}',
-                  excludeSemantics: true,
-                  child: const Text('Zatwierdź'),
+              if (_problems.isEmpty)
+                FilledButton.icon(
+                  onPressed: disabled ? null : () => _approve(force: false),
+                  icon: const Icon(Icons.check, size: 18),
+                  label: Semantics(
+                    label: 'Zatwierdź: ${change.employeeName}',
+                    excludeSemantics: true,
+                    child: const Text('Zatwierdź'),
+                  ),
                 ),
-              ),
               OutlinedButton.icon(
-                onPressed: disabled ? null : () => _decide(() => api.worktime.rejectHoursChange(changeId: change.id)),
+                onPressed: disabled
+                    ? null
+                    : () => _decide(() async {
+                        await api.worktime.rejectHoursChange(changeId: change.id);
+                        return true;
+                      }),
                 icon: const Icon(Icons.close, size: 18),
                 label: Semantics(
                   label: 'Odrzuć: ${change.employeeName}',
@@ -252,16 +292,60 @@ class _PendingReportState extends ConsumerState<_PendingReport> {
   }
 }
 
-/// One person on one published shift: what the schedule says, what counts, a waiting report.
+/// What hours break, and the manager's last word (the website's `BrokenRules`).
+class _BrokenRules extends StatelessWidget {
+  const _BrokenRules({
+    required this.title,
+    required this.problems,
+    required this.yes,
+    required this.onYes,
+    required this.onCancel,
+  });
+
+  final String title;
+  final List<String> problems;
+  final String yes;
+  final VoidCallback? onYes;
+  final VoidCallback? onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: AppColors.ink, width: 2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+          ),
+          for (final problem in problems) ...[const SizedBox(height: 8), InlineError(problem)],
+          const SizedBox(height: 12),
+          FilledButton(onPressed: onYes, child: Text(yes)),
+          const SizedBox(height: 8),
+          OutlinedButton(onPressed: onCancel, child: const Text('Anuluj')),
+        ],
+      ),
+    );
+  }
+}
+
+/// One person on one published shift: its hours, what they were before a change, a waiting report.
 class HoursTarget {
   HoursTarget.of(ManagerShiftOut row)
     : assignmentId = row.id,
       employeeId = row.employeeId!,
       name = row.employeeName,
       date = row.shift.date,
-      plannedStart = row.shift.startTime,
-      plannedEnd = row.shift.endTime,
-      worked = row.worked,
+      start = row.shift.startTime,
+      end = row.shift.endTime,
+      started = row.started,
+      changedFrom = row.changedFrom,
       report = row.hoursReport;
 
   final String assignmentId;
@@ -270,14 +354,17 @@ class HoursTarget {
   final String employeeId;
   final String name;
   final String date;
-  final String plannedStart;
-  final String plannedEnd;
-  final WorkedOut? worked;
+  final String start;
+  final String end;
+
+  /// Before it starts, other hours are a new plan; afterwards the difference counts as overtime or a shorter shift.
+  final bool started;
+  final ChangedFromOut? changedFrom;
   final WaitingHoursOut? report;
 }
 
 /// "Zmień godziny sam" (folded): pick a location, a month, a day and a person on a published shift, and set the
-/// hours they really worked. Also after the fact, with no time limit.
+/// other hours in the published schedule. Also after the fact, with no time limit.
 class ChangeHours extends StatelessWidget {
   const ChangeHours({super.key, required this.companyId, required this.readOnly});
 
@@ -288,7 +375,9 @@ class ChangeHours extends StatelessWidget {
   Widget build(BuildContext context) {
     return Fold(
       title: 'Zmień godziny sam',
-      description: 'Ktoś został dłużej albo wyszedł wcześniej i nic nie zgłosił? Wpisz prawdziwe godziny pracy. Także po fakcie.',
+      description:
+          'Zmieniasz godziny w opublikowanym grafiku, od razu i także po fakcie. Widzi je cały zespół i z nich liczą '
+          'się godziny i wypłata.',
       child: LocationChoice(
         companyId: companyId,
         builder: (locationId) => _LocationMonths(locationId: locationId, readOnly: readOnly),
@@ -467,8 +556,8 @@ class _MonthShiftsState extends ConsumerState<_MonthShifts> {
                   children: [
                     Text(s.employeeName, style: const TextStyle(fontWeight: FontWeight.w700)),
                     Text(
-                      '${s.worked != null ? '${timeRange(s.worked!.startTime, s.worked!.endTime)} '
-                                '(w grafiku ${timeRange(s.shift.startTime, s.shift.endTime)})' : timeRange(s.shift.startTime, s.shift.endTime)}'
+                      '${timeRange(s.shift.startTime, s.shift.endTime)}'
+                      '${s.changedFrom == null ? '' : ' (wcześniej ${timeRange(s.changedFrom!.startTime, s.changedFrom!.endTime)})'}'
                       ', ${s.shift.positionName}',
                       style: _small,
                     ),
@@ -489,8 +578,8 @@ class _MonthShiftsState extends ConsumerState<_MonthShifts> {
   }
 }
 
-/// "Godziny: Anna Wróbel": the hours a person really works on a published shift, saved at once (also after the
-/// fact). The schedule's own hours bring the plan back. A waiting report of the shift is answered by this.
+/// "Godziny: Anna Wróbel": other hours of a published shift, saved in the schedule at once (also after the fact).
+/// What they break is asked about first. A waiting report of the shift is answered by this.
 Future<void> showWorkedHoursSheet(BuildContext context, HoursTarget target) => showAppSheet<void>(
   context,
   title: 'Godziny: ${target.name}',
@@ -509,13 +598,15 @@ class _WorkedHoursForm extends ConsumerStatefulWidget {
 
 class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
   HoursTarget get _target => widget.target;
-  String get _countedStart => normalTime(_target.worked?.startTime ?? _target.plannedStart);
-  String get _countedEnd => normalTime(_target.worked?.endTime ?? _target.plannedEnd);
-  late final _start = TextEditingController(text: _countedStart);
-  late final _end = TextEditingController(text: _countedEnd);
+  late final _start = TextEditingController(text: normalTime(_target.start));
+  late final _end = TextEditingController(text: normalTime(_target.end));
   final _reason = TextEditingController();
   bool _busy = false;
   Object? _error;
+
+  /// Hours that break something, waiting for "Zapisz mimo to".
+  ({String from, String to, List<String> problems})? _question;
+  late String _typed = '${_start.text}-${_end.text}';
 
   @override
   void initState() {
@@ -524,7 +615,15 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
     _end.addListener(_changed);
   }
 
-  void _changed() => setState(() {});
+  /// The controllers also speak up when only the cursor moves; only other hours take the question back.
+  void _changed() {
+    final typed = '${_start.text}-${_end.text}';
+    if (typed == _typed) return;
+    setState(() {
+      _typed = typed;
+      _question = null;
+    });
+  }
 
   @override
   void dispose() {
@@ -534,29 +633,47 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
     super.dispose();
   }
 
-  Future<void> _save(String from, String to) async {
+  Future<void> _save(String from, String to, {bool force = false}) async {
     final container = ProviderScope.containerOf(context, listen: false);
+    final worktime = ref.read(apiProvider).worktime;
+    final startTime = normalTime(from);
+    final endTime = normalTime(to);
+    final typed = _typed;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await ref
-          .read(apiProvider)
-          .worktime
-          .setShiftHours(
-            assignmentId: _target.assignmentId,
-            body: SetHoursIn(
-              employeeId: _target.employeeId,
-              startTime: normalTime(from),
-              endTime: normalTime(to),
-              reason: _reason.text.trim(),
-            ),
-          );
+      if (!force) {
+        final check = await worktime.checkPublishedHours(
+          assignmentId: _target.assignmentId,
+          body: CheckHoursIn(startTime: startTime, endTime: endTime),
+        );
+        if (check.problems.isNotEmpty) {
+          // Other hours typed meanwhile are asked about on their own.
+          if (mounted && typed == _typed) setState(() => _question = (from: from, to: to, problems: check.problems));
+          return;
+        }
+      }
+      await worktime.setShiftHours(
+        assignmentId: _target.assignmentId,
+        body: SetHoursIn(
+          employeeId: _target.employeeId,
+          startTime: startTime,
+          endTime: endTime,
+          reason: _reason.text.trim(),
+          force: force,
+        ),
+      );
       refreshManager(container);
       if (mounted) closeSheet(context);
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) {
+        setState(() {
+          _error = error;
+          _question = null;
+        });
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -568,17 +685,26 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
     final start = _start.text;
     final end = _end.text;
     final valid = isTime(start) && isTime(end);
-    final planned = minutesBetween(shortTimeOf(target.plannedStart), shortTimeOf(target.plannedEnd));
+    final before = target.changedFrom;
+    final compared = target.started ? before : null;
+    final planned = minutesBetween(
+      shortTimeOf(compared?.startTime ?? target.start),
+      shortTimeOf(compared?.endTime ?? target.end),
+    );
     final difference = valid ? minutesBetween(start, end) - planned : 0;
-    final same = valid && normalTime(start) == _countedStart && normalTime(end) == _countedEnd && target.report == null;
-    final worked = target.worked;
+    final same =
+        valid &&
+        normalTime(start) == normalTime(target.start) &&
+        normalTime(end) == normalTime(target.end) &&
+        target.report == null;
     final report = target.report;
+    final question = _question;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(
-          'W grafiku ${timeRange(target.plannedStart, target.plannedEnd)}.'
-          '${worked != null ? ' Liczą się ${timeRange(worked.startTime, worked.endTime)}.' : ''}',
+          'Teraz w grafiku ${timeRange(target.start, target.end)}.'
+          '${before != null ? ' Wcześniej było ${timeRange(before.startTime, before.endTime)}.' : ''}',
         ),
         if (report != null) ...[
           const SizedBox(height: 12),
@@ -609,26 +735,41 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
             !valid
                 ? 'Wpisz godziny od i do.'
                 : same
-                ? 'To te same godziny, które liczą się teraz.'
-                : differenceSentence(difference),
+                ? 'To te same godziny, które są w grafiku.'
+                : target.started
+                ? differenceSentence(difference)
+                : planSentence(difference),
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
         ),
         if (_error != null) ...[const SizedBox(height: 12), InlineError(errorMessage(_error, networkProblem))],
         const SizedBox(height: 16),
-        FilledButton(
-          onPressed: _busy || !valid || same ? null : () => _save(start, end),
-          child: Text(_busy ? 'Zapisuję…' : 'Zapisz godziny'),
-        ),
-        if (worked != null) ...[
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: _busy ? null : () => _save(shortTimeOf(target.plannedStart), shortTimeOf(target.plannedEnd)),
-            child: const Text('Przywróć godziny z grafiku'),
+        if (question != null)
+          _BrokenRules(
+            title: 'Zapisać mimo to?',
+            problems: question.problems,
+            yes: 'Zapisz mimo to',
+            onYes: _busy ? null : () => _save(question.from, question.to, force: true),
+            onCancel: _busy ? null : () => setState(() => _question = null),
+          )
+        else ...[
+          FilledButton(
+            onPressed: _busy || !valid || same ? null : () => _save(start, end),
+            child: Text(_busy ? 'Zapisuję…' : 'Zapisz godziny'),
           ),
+          if (before != null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: _busy ? null : () => _save(before.startTime, before.endTime),
+              child: Text('Przywróć ${timeRange(before.startTime, before.endTime)}'),
+            ),
+          ],
         ],
         const SizedBox(height: 12),
-        Text('Zapisane godziny liczą się od razu. ${target.name} dostanie powiadomienie.', style: _small),
+        Text(
+          'Godziny zmienią się od razu w opublikowanym grafiku. ${target.name} dostanie powiadomienie.',
+          style: _small,
+        ),
       ],
     );
   }

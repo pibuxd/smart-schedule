@@ -4,6 +4,9 @@ import 'dart:convert' as convert;
 
 import 'package:dio/dio.dart' show Dio, Options, ResponseType, CancelToken;
 
+import 'models/approve_hours_in.dart' as models show ApproveHoursIn;
+import 'models/check_hours_in.dart' as models show CheckHoursIn;
+import 'models/check_hours_out.dart' as models show CheckHoursOut;
 import 'models/hours_change_out.dart' as models show HoursChangeOut;
 import 'models/manager_hours_changes_out.dart' as models show ManagerHoursChangesOut;
 import 'models/report_hours_in.dart' as models show ReportHoursIn;
@@ -120,7 +123,7 @@ class WorktimeClient {
 
   /// Approve Hours Change
   ///
-  /// The reported hours count instead of the schedule's; the employee is told.
+  /// The reported hours become the shift's hours in the published schedule; the employee is told.
   Future<models.HoursChangeOut> approveHoursChange({
     Map<String, Object?> extra = const {
       "openapi.security": [
@@ -133,6 +136,8 @@ class WorktimeClient {
     CancelToken? cancelToken,
     Options? options,
     required String changeId,
+    models.ApproveHoursIn? body,
+    bool sendNullBody = false,
   }) async {
     if (const {'', '.', '..'}.contains(Uri.encodeComponent(changeId))) {
       throw ArgumentError('Invalid path segment.');
@@ -141,12 +146,18 @@ class WorktimeClient {
       method: "POST",
       responseType: ResponseType.json,
       extra: {...?options?.extra, ...extra},
-      headers: {...?options?.headers, 'Accept': "application/json"},
+      contentType: "application/json",
+      headers: {
+        for (final entry in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
       validateStatus: (status) => status != null && (status == 200),
     );
     final response = await _transport.request<dynamic>(
       "/api/hours-changes/" + Uri.encodeComponent(changeId) + "/approve",
       options: _options,
+      data: body == null && !sendNullBody ? null : convert.jsonEncode(body),
       cancelToken: cancelToken,
     );
     return models.HoursChangeOut.fromJson(response.data as Map<String, Object?>);
@@ -186,10 +197,51 @@ class WorktimeClient {
     return models.HoursChangeOut.fromJson(response.data as Map<String, Object?>);
   }
 
+  /// Check Published Hours
+  ///
+  /// What other hours of this published shift would break; nothing is saved.
+  Future<models.CheckHoursOut> checkPublishedHours({
+    Map<String, Object?> extra = const {
+      "openapi.security": [
+        {"SessionAuth": []},
+      ],
+      "openapi.securitySchemes": {
+        "SessionAuth": {"type": "apiKey", "name": "sessionid", "in": "cookie"},
+      },
+    },
+    CancelToken? cancelToken,
+    Options? options,
+    required String assignmentId,
+    required models.CheckHoursIn body,
+  }) async {
+    if (const {'', '.', '..'}.contains(Uri.encodeComponent(assignmentId))) {
+      throw ArgumentError('Invalid path segment.');
+    }
+    final _options = (options ?? Options()).copyWith(
+      method: "POST",
+      responseType: ResponseType.json,
+      extra: {...?options?.extra, ...extra},
+      contentType: "application/json",
+      headers: {
+        for (final entry in (options?.headers ?? const <String, Object?>{}).entries)
+          if (entry.key.toLowerCase() != 'content-type') entry.key: entry.value,
+        'Accept': "application/json",
+      },
+      validateStatus: (status) => status != null && (status == 200),
+    );
+    final response = await _transport.request<dynamic>(
+      "/api/assignments/" + Uri.encodeComponent(assignmentId) + "/hours/check",
+      options: _options,
+      data: convert.jsonEncode(body),
+      cancelToken: cancelToken,
+    );
+    return models.CheckHoursOut.fromJson(response.data as Map<String, Object?>);
+  }
+
   /// Set Shift Hours
   ///
-  /// The manager sets the hours one person really works on a published shift, at once (also after the fact).
-  /// The schedule's own hours bring the plan back; a waiting report of the shift is answered by this.
+  /// The manager gives one person's shift other hours in the published schedule, at once (also after the fact).
+  /// A waiting report of the shift is answered by this.
   Future<models.ShiftHoursOut> setShiftHours({
     Map<String, Object?> extra = const {
       "openapi.security": [

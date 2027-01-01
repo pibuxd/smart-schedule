@@ -2723,7 +2723,7 @@
             }
           }
         },
-        "description": "My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month\n(approved other hours count instead of the schedule's) with the pay. Works in read-only mode.",
+        "description": "My published shifts from today on, who works with me, my shifts of the last two weeks, and my hours per month\nwith the pay. Works in read-only mode.",
         "tags": [
           "scheduling"
         ],
@@ -7445,7 +7445,7 @@
             }
           }
         },
-        "description": "Hours of published shifts in a month, per person and location (the locations this manager runs). Approved\nother hours of a shift (overtime, a shorter shift) count instead of the schedule's; `longer`/`shorter` show them.\n`pay` is what to pay before tax (hours × the shift's rate on its day, plus supplements, `supplements_pay` of it);\nhours without a rate are `unpriced_hours`.",
+        "description": "Hours of published shifts in a month, per person and location (the locations this manager runs). Approved\nother hours of a shift (overtime, a shorter shift) are in the schedule; `longer`/`shorter` show them.\n`pay` is what to pay before tax (hours × the shift's rate on its day, plus supplements, `supplements_pay` of it);\nhours without a rate are `unpriced_hours`.",
         "tags": [
           "reports"
         ],
@@ -10229,10 +10229,27 @@
             }
           }
         },
-        "description": "The reported hours count instead of the schedule's; the employee is told.",
+        "description": "The reported hours become the shift's hours in the published schedule; the employee is told.",
         "tags": [
           "worktime"
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ApproveHoursIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "required": false
+        },
         "security": [
           {
             "SessionAuth": []
@@ -10329,6 +10346,105 @@
         ]
       }
     },
+    "/api/assignments/{assignment_id}/hours/check": {
+      "post": {
+        "operationId": "check_published_hours",
+        "summary": "Check Published Hours",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "assignment_id",
+            "schema": {
+              "format": "uuid",
+              "title": "Assignment Id",
+              "type": "string"
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckHoursOut"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment Required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            }
+          }
+        },
+        "description": "What other hours of this published shift would break; nothing is saved.",
+        "tags": [
+          "worktime"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckHoursIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "SessionAuth": []
+          }
+        ]
+      }
+    },
     "/api/assignments/{assignment_id}/hours": {
       "post": {
         "operationId": "set_shift_hours",
@@ -10407,7 +10523,7 @@
             }
           }
         },
-        "description": "The manager sets the hours one person really works on a published shift, at once (also after the fact).\nThe schedule's own hours bring the plan back; a waiting report of the shift is answered by this.",
+        "description": "The manager gives one person's shift other hours in the published schedule, at once (also after the fact).\nA waiting report of the shift is answered by this.",
         "tags": [
           "worktime"
         ],
@@ -14054,6 +14170,35 @@
         "title": "GenerateIn",
         "type": "object"
       },
+      "ChangedFromOut": {
+        "description": "What the schedule said before the hours of this shift were changed (approved overtime, a shorter shift).",
+        "properties": {
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "string"
+          },
+          "difference_minutes": {
+            "title": "Difference Minutes",
+            "type": "integer"
+          },
+          "by_manager": {
+            "title": "By Manager",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "start_time",
+          "end_time",
+          "difference_minutes",
+          "by_manager"
+        ],
+        "title": "ChangedFromOut",
+        "type": "object"
+      },
       "CoworkerOut": {
         "description": "Someone whose published shift in the same location overlaps mine: \"Z Tobą\" opens the whole list.",
         "properties": {
@@ -14306,10 +14451,10 @@
             "title": "Handover At Once",
             "type": "boolean"
           },
-          "worked": {
+          "changed_from": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/WorkedOut"
+                "$ref": "#/components/schemas/ChangedFromOut"
               },
               {
                 "type": "null"
@@ -14476,52 +14621,6 @@
           "reason"
         ],
         "title": "WaitingHoursOut",
-        "type": "object"
-      },
-      "WorkedOut": {
-        "description": "Hours that count instead of the schedule's (approved overtime or a shorter shift).",
-        "properties": {
-          "start_at": {
-            "format": "date-time",
-            "title": "Start At",
-            "type": "string"
-          },
-          "end_at": {
-            "format": "date-time",
-            "title": "End At",
-            "type": "string"
-          },
-          "start_time": {
-            "title": "Start Time",
-            "type": "string"
-          },
-          "end_time": {
-            "title": "End Time",
-            "type": "string"
-          },
-          "hours": {
-            "title": "Hours",
-            "type": "number"
-          },
-          "difference_minutes": {
-            "title": "Difference Minutes",
-            "type": "integer"
-          },
-          "by_manager": {
-            "title": "By Manager",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "start_at",
-          "end_at",
-          "start_time",
-          "end_time",
-          "hours",
-          "difference_minutes",
-          "by_manager"
-        ],
-        "title": "WorkedOut",
         "type": "object"
       },
       "PositionNameOut": {
@@ -15065,10 +15164,10 @@
             ],
             "title": "Assignment Id"
           },
-          "worked": {
+          "changed_from": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/WorkedOut"
+                "$ref": "#/components/schemas/ChangedFromOut"
               },
               {
                 "type": "null"
@@ -19712,10 +19811,10 @@
             ],
             "title": "Offer Id"
           },
-          "worked": {
+          "changed_from": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/WorkedOut"
+                "$ref": "#/components/schemas/ChangedFromOut"
               },
               {
                 "type": "null"
@@ -20589,6 +20688,11 @@
             "title": "By Manager",
             "type": "boolean"
           },
+          "in_advance": {
+            "default": false,
+            "title": "In Advance",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -20726,12 +20830,87 @@
         "title": "ManagerHoursChangesOut",
         "type": "object"
       },
+      "ApproveHoursIn": {
+        "properties": {
+          "force": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Force"
+          }
+        },
+        "title": "ApproveHoursIn",
+        "type": "object"
+      },
+      "CheckHoursOut": {
+        "properties": {
+          "problems": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Problems",
+            "type": "array"
+          }
+        },
+        "required": [
+          "problems"
+        ],
+        "title": "CheckHoursOut",
+        "type": "object"
+      },
+      "CheckHoursIn": {
+        "properties": {
+          "start_time": {
+            "description": "GG:MM w czasie lokalu, np. 14:30",
+            "maxLength": 5,
+            "minLength": 3,
+            "title": "Start Time",
+            "type": "string"
+          },
+          "end_time": {
+            "description": "GG:MM w czasie lokalu, np. 14:30",
+            "maxLength": 5,
+            "minLength": 3,
+            "title": "End Time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_time",
+          "end_time"
+        ],
+        "title": "CheckHoursIn",
+        "type": "object"
+      },
       "ShiftHoursOut": {
         "properties": {
           "assignment_id": {
             "format": "uuid",
             "title": "Assignment Id",
             "type": "string"
+          },
+          "start_time": {
+            "title": "Start Time",
+            "type": "string"
+          },
+          "end_time": {
+            "title": "End Time",
+            "type": "string"
+          },
+          "changed_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChangedFromOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "planned_start_time": {
             "title": "Planned Start Time",
@@ -20740,23 +20919,15 @@
           "planned_end_time": {
             "title": "Planned End Time",
             "type": "string"
-          },
-          "worked": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/WorkedOut"
-              },
-              {
-                "type": "null"
-              }
-            ]
           }
         },
         "required": [
           "assignment_id",
+          "start_time",
+          "end_time",
+          "changed_from",
           "planned_start_time",
-          "planned_end_time",
-          "worked"
+          "planned_end_time"
         ],
         "title": "ShiftHoursOut",
         "type": "object"
@@ -20787,6 +20958,17 @@
             "maxLength": 300,
             "title": "Reason",
             "type": "string"
+          },
+          "force": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Force"
           }
         },
         "required": [

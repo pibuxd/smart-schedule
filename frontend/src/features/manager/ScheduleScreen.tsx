@@ -1074,7 +1074,7 @@ function ScheduleGrid({ data }: { data: VersionOut }) {
             />
           )}
         </div>
-        <Legend person={!!personId} hours={data.shifts.some((s) => s.worked || s.hours_report)} />
+        <Legend person={!!personId} hours={data.shifts.some((s) => s.changed_from || s.hours_report)} />
       </div>
       <DayStrip
         days={days}
@@ -1332,7 +1332,7 @@ function ShiftChip({
     shift.pinned ? 'przypięta' : '',
     shift.manual ? 'zmieniona ręcznie' : '',
     shift.forced ? 'wpisana mimo przeszkód' : '',
-    shift.worked ? `naprawdę ${shift.worked.start_time}–${shift.worked.end_time}` : '',
+    shift.changed_from ? `wcześniej ${shift.changed_from.start_time}–${shift.changed_from.end_time}` : '',
     shift.hours_report ? 'czeka zgłoszenie innych godzin' : '',
     bad ? 'łamie regułę' : '',
     fit ? FIT_WORDS[fit.fit] : '',
@@ -1342,7 +1342,7 @@ function ShiftChip({
 
   const marks = (
     <>
-      {(shift.worked || shift.hours_report) && (
+      {(shift.changed_from || shift.hours_report) && (
         <Clock
           aria-hidden="true"
           size={16}
@@ -1470,8 +1470,8 @@ function PeopleHours({ data }: { data: VersionOut }) {
     <Section
       title="Godziny osób w tym grafiku"
       description={
-        'Suma to godziny z tego grafiku i z opublikowanych grafików innych lokali w tych samych dniach, bez nadgodzin ' +
-        'i innych zmian wpisanych w „Godziny”. Cel i maksimum są na dni tego grafiku. Etat to 8 godzin za każdy dzień ' +
+        'Suma to godziny z tego grafiku i z opublikowanych grafików innych lokali w tych samych dniach, także zmienione ' +
+        'później (np. nadgodziny). Cel i maksimum są na dni tego grafiku. Etat to 8 godzin za każdy dzień ' +
         'od poniedziałku do piątku, minus 8 za każde święto poza niedzielą (Kodeks pracy, art. 130). Urlop i zwolnienie ' +
         'lekarskie zmniejszają te godziny, ale aplikacja ich nie odejmuje. Jeśli okres rozliczeniowy jest dłuższy niż ' +
         'ten grafik, brakujące godziny można zaplanować później w tym okresie.'

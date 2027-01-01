@@ -281,15 +281,17 @@ def run_generation(
 
 def _decided(periods: Sequence[SchedulePeriod]) -> list[tuple]:
     """What the new schedule is built around: the people of the published version, who is pinned or put there anyway in
-    the newest one, and the hours written there by hand. Handing a shift over or publishing goes on while a schedule is
-    being arranged, so this is read before building the problem and again (periods locked) before saving the result."""
+    the newest one, and the hours written by hand in both. Handing a shift over, changing its hours or publishing goes
+    on while a schedule is being arranged, so this is read before building the problem and again (periods locked)
+    before saving the result."""
     versions = ScheduleVersion.objects.filter(period__in=periods)  # the run's own periods
     newest = versions.order_by("period_id", "-number").distinct("period_id").values("pk")
     rows = Assignment.objects.filter(
         Q(shift__version__in=versions.filter(status=ScheduleVersion.Status.PUBLISHED))
         | Q(Q(pinned=True) | Q(forced=True), shift__version__in=newest)
     )
-    by_hand = Shift.objects.filter(own_hours=True, version__in=newest)
+    current = Q(version__in=newest) | Q(version__in=versions.filter(status=ScheduleVersion.Status.PUBLISHED))
+    by_hand = Shift.objects.filter(current, own_hours=True)
     return [
         *sorted(rows.values_list("shift", "employee", "pinned", "forced"), key=str),
         *sorted(by_hand.values_list("pk", "start_at", "end_at"), key=str),

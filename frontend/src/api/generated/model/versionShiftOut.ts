@@ -4,9 +4,9 @@
  * Grafikomat API
  * OpenAPI spec version: 0.1.0
  */
+import type { ChangedFromOut } from './changedFromOut';
 import type { VersionShiftOutWish } from './versionShiftOutWish';
 import type { WaitingHoursOut } from './waitingHoursOut';
-import type { WorkedOut } from './workedOut';
 
 export interface VersionShiftOut {
   id: string;
@@ -29,7 +29,7 @@ export interface VersionShiftOut {
   forced: boolean;
   overridden: string[];
   assignment_id?: string | null;
-  worked?: WorkedOut | null;
+  changed_from?: ChangedFromOut | null;
   hours_report?: WaitingHoursOut | null;
   own_hours?: boolean;
   moved_hours?: boolean;

@@ -35,9 +35,9 @@ export function HoursSheet({ shift, now, onClose }: { shift: MyShiftOut | null; 
 }
 
 function ReportHours({ shift, now, onClose }: { shift: MyShiftOut; now: Date; onClose: () => void }) {
-  const counted = shift.worked ?? shift
-  const [start, setStart] = useState(counted.start_time)
-  const [end, setEnd] = useState(counted.end_time)
+  const before = shift.changed_from ?? shift
+  const [start, setStart] = useState(shift.start_time)
+  const [end, setEnd] = useState(shift.end_time)
   const [reason, setReason] = useState('')
   const [sent, setSent] = useState(false)
   const send = useReportMyHours()
@@ -59,11 +59,11 @@ function ReportHours({ shift, now, onClose }: { shift: MyShiftOut; now: Date; on
     )
   }
 
-  const running = Date.parse(counted.start_at) <= now.getTime() && now.getTime() < Date.parse(counted.end_at)
+  const running = Date.parse(shift.start_at) <= now.getTime() && now.getTime() < Date.parse(shift.end_at)
   const valid = isTime(start) && isTime(end)
-  const planned = minutesBetween(shift.start_time, shift.end_time)
+  const planned = minutesBetween(before.start_time, before.end_time)
   const difference = valid ? minutesBetween(start, end) - planned : 0
-  const same = valid && start === counted.start_time && end === counted.end_time
+  const same = valid && start === shift.start_time && end === shift.end_time
   const waiting = shift.report
   const alreadyWaiting = valid && waiting != null && start === waiting.start_time && end === waiting.end_time
   const busy = send.isPending || cancel.isPending
@@ -85,10 +85,10 @@ function ReportHours({ shift, now, onClose }: { shift: MyShiftOut; now: Date; on
         )
       }}
     >
-      {shift.worked && (
+      {shift.changed_from && (
         <p className="m-0">
-          Liczą się {shortTime(shift.worked.start_time)}–{shortTime(shift.worked.end_time)} (
-          {shift.worked.by_manager ? 'od kierownika' : 'zatwierdzone'}).
+          Wcześniej było {shortTime(before.start_time)}–{shortTime(before.end_time)} (
+          {shift.changed_from.by_manager ? 'zmienił kierownik' : 'nowe godziny zatwierdzone'}).
         </p>
       )}
       {waiting && (
@@ -121,7 +121,7 @@ function ReportHours({ shift, now, onClose }: { shift: MyShiftOut; now: Date; on
             variant="secondary"
             size="normal"
             // The clock at the click: the screen's `now` only moves at the edges of shifts.
-            onClick={() => setEnd(clockTime(new Date(), counted))}
+            onClick={() => setEnd(clockTime(new Date(), shift))}
           >
             Wychodzę teraz
           </Button>
@@ -138,7 +138,7 @@ function ReportHours({ shift, now, onClose }: { shift: MyShiftOut; now: Date; on
         {!valid
           ? 'Wpisz godziny od i do.'
           : same
-            ? 'To te same godziny, które liczą się teraz.'
+            ? 'To te same godziny, które są w grafiku.'
             : alreadyWaiting
               ? 'Takie zgłoszenie już czeka na kierownika.'
               : differenceSentence(difference)}
