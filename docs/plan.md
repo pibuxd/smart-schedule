@@ -4074,7 +4074,8 @@ z `kept_back`.
 
 Krok 11 planu kontekstu i dostępów: asystent usuwa tylko to, co lista „Usunięte” ([87](#s87), [96](#s96)) umie przywrócić,
 a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierownika”, „Cofanie usunięć”. Kod:
-`apps/assistant/removals.py`. Testy: `tests/test_assistant_removals.py`. Próba na modelu: `PART=15` (rozmowy R1–R14).
+`apps/assistant/removals.py`. Testy: `tests/test_assistant_removals.py` (prawa: `TestRights`). Próba na modelu:
+`PART=15` (rozmowy R1–R14).
 
 1. **Która część.** Usunięcia i przywrócenia przygotowuje część „ludzie i pieniądze” ([93](#s93)): `PeoplePlan.removals`
    (`what`: `position`, `shift_type`, `person`, `draft`, `schedule`, `period`; `name`; `month`) i `restores` (to samo

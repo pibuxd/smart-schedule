@@ -254,6 +254,58 @@ class TestDeleting:
         assert now(api, body)["to_confirm"][0]["state"] == "waiting"
 
 
+class TestRights:
+    def test_what_was_deleted_in_another_location_is_not_offered_here(self, api, bakery, say):
+        from apps.staffing import deleting
+
+        b = bakery
+        deleting.delete_position(Position.objects.create(location=b["rynek"], name="Kasjer"), b["rynek_manager"])
+        adam = manager_of(b, b["location"])
+
+        for user in (adam.user, b["manager"]):  # a manager of this location, and the owner in this location's chat
+            body = say("Przywróć stanowisko Kasjer", back("position", "Kasjer"), user=user)
+            assert blocked(body) and removals.NOTHING_DELETED in body["notes"]
+
+    def test_a_manager_who_lost_the_location_deletes_and_restores_nothing(self, api, bakery, say):
+        from apps.staffing import deleting
+
+        b = bakery
+        adam = manager_of(b, b["location"])
+        position = cashier(b)
+        waiting = deleting.delete_position(Position.objects.create(location=b["location"], name="Barista"), adam.user)
+        delete = say("Usuń stanowisko Kasjer", gone(name="Kasjer"), user=adam.user)
+        restore = say("Cofnij to", back(), user=adam.user)
+        assert len(delete["to_confirm"]) == len(restore["to_confirm"]) == 1
+
+        adam.locations.set([b["rynek"]])  # still a manager, of another location
+
+        assert confirm(api, delete).status_code in (403, 404)
+        assert confirm(api, restore).status_code in (403, 404)
+        assert Position.objects.filter(pk=position.pk).exists()
+        waiting.refresh_from_db()
+        assert waiting.restored_at is None and Deletion.objects.count() == 1
+
+    def test_without_access_nothing_is_deleted(self, api, bakery, say, subscribe):
+        position = cashier(bakery)
+        body = say("Usuń stanowisko Kasjer", gone(name="Kasjer"))
+        subscribe(bakery["company"], days=-1)
+
+        assert confirm(api, body).status_code == 402
+        assert Position.objects.filter(pk=position.pk).exists() and not Deletion.objects.exists()
+
+    def test_the_part_that_prepares_deletions_gets_names_and_nothing_of_the_list(self, api, bakery, say):
+        from apps.staffing import deleting
+
+        b = bakery
+        deleting.delete_position(cashier(b), b["manager"])
+
+        say("Cofnij to", back())
+
+        context = say.seen["context"]
+        assert "Rodzaje zmian: " in context and "Sprzedawca" in context
+        assert "Kasjer" not in context and "Usunięte" not in context
+
+
 class TestSchedules:
     def test_a_draft_never_takes_the_published_schedule(self, api, bakery, say):
         b, month = bakery, month_of(bakery["today"])
