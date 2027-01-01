@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-15, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-16, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -309,6 +309,12 @@ public address, never commit server addresses, passwords or keys.
   `deletions.services.restore`; `confirm_command` takes the `Deletion` row before the plan's own locks
   (`removals.lock_first`). The model reads "Usunięte" only through the tool `deleted` (titles without amounts). A new
   kind the assistant may delete is a branch of `removals.check` and `_carry_out`, never a delete of its own.
+  A manager who works on shifts writes about themselves in the same chat (`assistant/own.py`, docs/plan.md 100): the
+  context names them (`own.context_line`), so their own days, shifts and hours are ordinary changes. Their own wish
+  about the schedule is an employee's request, never a manager's instruction: the model copies it into
+  `CommandPlan.own_request`, the app takes it only as a fragment of the manager's own message (`own.as_written`; the
+  whole message when nothing else is proposed) and an accepted plan sends it through `availability.api.send_request`,
+  the function behind `POST /me/requests`; the employee's part reads it in the worker. The two chats share no history.
 - "Historia zmian" (`apps/history`, docs/plan.md 91): a change of rules, pay, rights, a publication or a deletion is
   written with `history.services.record` in the same transaction, with the old and the new value; `ChangeRecord` rows are
   only ever added. Rules go through `history.rules.tracked` (it also notifies the location's managers when the owner or

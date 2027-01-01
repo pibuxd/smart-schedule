@@ -786,6 +786,18 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   z grafiku i osobę, której nie można zaprosić.
 - **Polecenie o osobie** („Ania nie zamyka w piątki”) jest ważniejsze niż prośby pracowników. To dalej życzenie: plan nie obiecuje,
   że na pewno się uda.
+- **Kierownik, który sam pracuje na zmianach** (1.01.2027), może pisać o sobie w rozmowie kierownika, bez przechodzenia
+  do rozmowy pracownika. Asystent wie wtedy, kto pisze.
+  - „Nie mogę w piątek”, „zdejmij mnie z soboty”, „wyszedłem dziś o 12” to zwykłe zmiany planu, takie same jak o każdej
+    innej osobie: dyspozycje, grafik, godziny.
+  - Własne życzenie co do grafiku („wolę ranne zmiany”, „nie stawiaj mnie z Zuzanną”) i oddanie swojej zmiany chętnym
+    („oddaj moją zmianę w piątek”) to **prośba pracownika**, a nie polecenie kierownika: liczy się tak samo jak prośby
+    innych osób. Plan pokazuje ją dosłownie, słowami kierownika. Po „Zatwierdź zmiany” trafia do jego rozmowy pracownika
+    i do „Twoje prośby”; tam odpowiada na nią asystent pracownika, tam też są przyciski („Oddaj zmianę”).
+  - Prośba to zawsze słowa samego kierownika, nigdy tekst ułożony przez asystenta. Gdy asystent nie umie wskazać ich
+    w wiadomości obok innych zmian, zostawia prośbę poza planem i prosi, żeby napisać ją osobno.
+  - Gdy kierownik nie pracuje w tym lokalu na zmianach, asystent mówi, że nie ma tu jego próśb jako pracownika.
+  - Rozmowy kierownika i pracownika zostają osobne: żadna nie czyta historii drugiej.
 - **Dyspozycje a polecenie o osobie**: „nie może”, „ma urlop”, „jest chora”, „może tylko rano” zmieniają kalendarz tej osoby,
   więc generator nie da jej wtedy zmiany. „Daj jej wolne wtorki”, „niech nie zamyka” to życzenie kierownika na okres.
 - **Wpisanie na zmianę, zamiana i zdjęcie** („wpisz Anię jutro na 5–13”, „zamień Anię z Basią w piątek”, „zdejmij Anię

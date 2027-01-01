@@ -34,6 +34,7 @@ from apps.assistant import (
     companywide,
     leaves,
     location_days,
+    own,
     positions,
     rates,
     reminders,
@@ -286,7 +287,15 @@ ACTIONS = (
         lambda s: claims.apply(s.ctx, s.location, s.plan),
         after=After("Decyzja zapisana. Osoby z tej zmiany dostały powiadomienie."),
     ),
-    # Each decision takes the person's lock, so with the calendars at the end.
+    # From here on the people's locks, so at the end: the manager's own request as an employee (docs/plan.md 100),
+    # the leave decisions and the calendars.
+    Action(
+        "own_request",
+        ("own_request",),
+        ("own_request",),
+        lambda s: own.apply(s.ctx, s.location, s.plan),
+        after=After(own.AFTER),
+    ),
     Action(
         "leaves",
         ("leave_decisions",),
@@ -297,7 +306,6 @@ ACTIONS = (
             "Decyzja o urlopie zapisana. Zobaczysz ją na stronie, w „Urlopach”.",
         ),
     ),
-    # Last, because it locks people.
     Action(
         "availability",
         ("availability_changes",),

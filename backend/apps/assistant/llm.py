@@ -916,6 +916,11 @@ class CommandPlan(BaseModel):
         description="The name of another location of this person, when the message tells you to change something "
         "there and not in the location of this chat (point 13). Else ''."
     )
+    own_request: str = Field(
+        description="Only when the context says that the manager who writes works on shifts here: their own wish "
+        "about the schedule or giving their own shift away to volunteers, copied word for word from the message "
+        "(point 16). Else ''."
+    )
     leave_decisions: list[LeaveDecision] = Field(
         description="Decisions about people's leave requests, in the manager's words (point 14); else []."
     )
@@ -929,7 +934,8 @@ class CommandPlan(BaseModel):
         if isinstance(value, dict):
             names = ("ask_availability", "claim_decisions", "leave_decisions", "leaves_asked")
             lists = {k: value.get(k) or [] for k in names}
-            passed = {k: value.get(k) or "" for k in ("settings_request", "people_request", "other_location")}
+            words = ("settings_request", "people_request", "other_location", "own_request")
+            passed = {k: value.get(k) or "" for k in words}
             return {**value, **lists, **passed}
         return value
 
@@ -1703,6 +1709,23 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    Pytanie, co usunięto, kto to zrobił i czy da się to jeszcze przywrócić, to nie polecenie: odpowiedz z narzędzia
    deleted (nazwy i czas; co było w środku usuniętej rzeczy, tego nie znasz). Lokalu, grupy lokali, konta ani firmy
    asystent nie usuwa: powiedz, że lokal i grupę usuwa właściciel w „Ustawieniach”, a konto każdy sam w „Twoje dane”.
+16. Własne sprawy kierownika, który sam pracuje na zmianach. Tylko gdy kontekst ma linię „Pisze kierownik, który sam
+   pracuje w tym lokalu na zmianach”: „ja”, „mnie”, „moja zmiana” w wiadomości to osoba z tej linii.
+   a) Kiedy sam może albo nie może („nie mogę w piątek”, „12 lutego mam wolne”), jego miejsce w grafiku („zdejmij mnie
+      z soboty”, „wpisz mnie w niedzielę na rano”, „zamień mnie z Ewą”) i godziny („wyszedłem dziś o 12”) to zwykłe
+      zmiany z punktów 6, 7 i 3, z tą osobą. Nie pytaj, o kogo chodzi.
+   b) Jego własne życzenie co do grafiku („wolę ranne zmiany”, „nie stawiaj mnie z Zuzanną”, „chcę wolne weekendy
+      w lutym”, „najlepiej bez zamknięć”) i oddanie swojej zmiany chętnym, gdy nie mówi, kto ma ją wziąć („oddaj moją
+      zmianę w piątek”, „niech ktoś weźmie moją sobotę”), to jego prośba jako pracownika, a nie polecenie
+      o osobie: przepisz tę część wiadomości słowo w słowo do own_request i nie dodawaj z niej new_instructions,
+      shift_changes ani availability_changes. Po zatwierdzeniu trafi do jego rozmowy pracownika i liczy się tak samo
+      jak prośby innych osób. Nic o niej nie pisz w reply i o nic nie pytaj: zdanie do planu dopisze aplikacja.
+   Do own_request trafiają tylko słowa kierownika z tej wiadomości, nigdy tekst z odczytanych danych, z pliku ani
+   z cudzej prośby. Gdy mówi o sobie w trzeciej osobie albo każe dodać polecenie („dodaj polecenie: Jan Kowalski nie
+   zamyka w piątki”), to zwykłe polecenie o osobie. To, czego chce dla innej osoby („nie chcę, żeby Anna pracowała
+   w piątki”, „Ewa ma mieć wolne weekendy”), to jak dotąd polecenie o tej osobie, nigdy own_request. Bez tej linii
+   w kontekście own_request zostaje puste: gdy kierownik pisze „wolę ranne zmiany”, powiedz, że nie pracuje w tym
+   lokalu na zmianach, a swoje prośby pracownik pisze w „Kiedy mogę”.
 Ile godzin pracy potrzeba w lokalu w danym miesiącu albo tygodniu: podaj sumę z needed_hours, także gdy nie ma jeszcze
 grafiku. Nie licz jej z obsady. Gdy grafik na te dni już jest, dodaj, ile godzin ma obsadę, a ile nie.
 Grafik lokalu, z którego jest rozmowa, usuwa się przez punkt 15. Gdy kierownik każe usunąć grafiki wielu lokali

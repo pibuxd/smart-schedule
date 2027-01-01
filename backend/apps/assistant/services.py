@@ -623,7 +623,7 @@ def _only_replies(plan: llm.CommandPlan) -> bool:
         plan.topic == "app"
         and plan.reply.strip()
         and not (plan.question or plan.settings_request.strip() or plan.people_request.strip())
-        and not actions.asked_for(plan)
+        and not actions.asked_for(plan)  # the manager's own request too (`own_request`)
     )
 
 
@@ -1903,7 +1903,7 @@ def screen_line(period: SchedulePeriod | None) -> str:
 
 def run_command(command_id: str, today: date | None = None) -> str:
     """Worker: ask the assistant, check its plan and save it for the manager to accept. Safe to run twice."""
-    from apps.assistant import claims, companywide, leaves, location_days, rates, removals, supplements
+    from apps.assistant import claims, companywide, leaves, location_days, own, rates, removals, supplements
 
     command = (
         AssistantCommand.objects.select_related(
@@ -1962,6 +1962,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
                     command.location, sc, today, instructions, reports, managed, command.created_at, volunteers
                 ),
                 *companywide.context_lines(inviter),
+                own.context_line(inviter, command.location),
                 facts.command_history(command),
             ]
         )
@@ -2706,6 +2707,7 @@ def check_plan(
         elsewhere,
         leaves,
         location_days,
+        own,
         rates,
         reminders,
         removals,
@@ -3017,12 +3019,20 @@ def check_plan(
     pay = rates.check(inviter, location, rate_answer, own_words, day, answering, spots.adding())
     extra = supplements.check(inviter, location, rate_answer, own_words, day, answering, spots.adding())
     gone = removals.check(inviter, location, rate_answer, own_words, screen, removals.is_ours(asked_before))
-    lines += everywhere.lines + dates.lines + spots.lines
+    # The manager's own request as an employee (docs/plan.md 100): only their own words are ever passed on.
+    nothing_else = not (
+        actions.asked_for(answer.model_copy(update={"own_request": ""}))
+        or answer.settings_request.strip()
+        or answer.people_request.strip()
+    )
+    mine = own.check(inviter, location, answer, text, period, day, nothing_else)
+    lines += everywhere.lines + dates.lines + spots.lines + mine.lines
     already += everywhere.already + dates.already + spots.already + pay.already + extra.already
     company_rules = everywhere.entries
     closed_days, staffing_days = dates.closed, dates.staffing
     position_entries, rate_entries, supplement_entries = spots.entries, pay.entries, extra.entries
     removal_entries, restore_entries = gone.removals, gone.restores
+    own_entry = mine.entry
     rejected = rejected or any(
         part.rejected
         for part in (
@@ -3039,6 +3049,7 @@ def check_plan(
             pay,
             extra,
             gone,
+            mine,
         )
     )
     # A list of people is not one instruction: whoever cannot be invited is left out with a note, the rest stays.
@@ -3072,6 +3083,7 @@ def check_plan(
             "supplements": supplement_entries,
             "removals": removal_entries,
             "restores": restore_entries,
+            "own_request": own_entry,
         }
 
     effects: list[str] = []
@@ -3139,6 +3151,7 @@ def check_plan(
         arrange, arrange_note, remind, ask, decided = None, "", None, None, []
         company_rules, closed_days, staffing_days, rate_entries, supplement_entries = [], [], [], [], []
         position_entries, leave_entries, removal_entries, restore_entries = [], [], [], []
+        own_entry = None
         invites, manager_invites, invite_notes = [], [], invite_notes if only_arrange else []
     if asks:
         notes, already = [], []
@@ -3189,6 +3202,7 @@ def check_plan(
         notes.insert(0, HOURS_NOTE)
     if not asks:
         parts = (marks, reminder, first_ask, handovers, vacation, moves, everywhere, dates, spots, pay, extra, gone)
+        parts += (mine,)
         for part in parts:
             notes[:0] = part.reasons if rejected else part.notes
     notes += invite_notes

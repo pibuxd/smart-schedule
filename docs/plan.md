@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) nadgodziny · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [97](#s97) urlopy bez danych w modelu · [98](#s98) usuwanie i przywracanie z rozmowy · [99](#s99) zdania po zatwierdzeniu z serwera |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [97](#s97) urlopy bez danych w modelu · [98](#s98) usuwanie i przywracanie z rozmowy · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -3288,7 +3288,7 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść). Skrypt zapisuje też każde zapytanie do
    modelu w całości (`SENT`), więc rozmowa może sama sprawdzić, czego w nim nie było ([97](#s97)). `ONLY` wybiera rozmowę
    po pierwszym słowie nazwy, więc dwie rozmowy z tą samą nazwą przerywają skrypt.
-4. **Uruchomienie.** Piętnaście części (`PART=1`…`15`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+4. **Uruchomienie.** Szesnaście części (`PART=1`…`16`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy na bazie serwisu,
    więc próbuje się ją na osobnej, pustej bazie: `migrate` i `review_account` z kodu gałęzi budują w niej firmę pokazową
@@ -4140,3 +4140,37 @@ nowego pola, zmiany strony i nowej wersji aplikacji w sklepach. Testy: `tests/te
 5. **Starsza aplikacja** na telefonie czyta dalej dawne pola, więc zostają w odpowiedzi, z tymi samymi wartościami.
    Nowych pól tego rodzaju nie dodajemy: nowe działanie to wiersz w `ACTIONS` z `after`, a test pilnuje, żeby każde
    zwykłe działanie je miało.
+
+<a id="s100"></a>
+
+## 100. Własne sprawy kierownika, który sam pracuje na zmianach (1.01.2027)
+
+Krok 12 planu kontekstu i dostępów. Spec: „Asystent kierownika”. Kod: `apps/assistant/own.py`. Testy:
+`tests/test_assistant_own.py`. Próba na modelu: `PART=16` (rozmowy W1–W8) i H12 w `PART=10` (cudza prośba, która chce
+zostać prośbą kierownika), [79](#s79). Kierownik z danych próbnych sam pracuje na zmianach, więc zdanie z punktu 1
+dostaje każda rozmowa kierownika w próbie.
+
+1. **Kto pisze.** Gdy autor wiadomości ma w lokalu rozmowy profil pracownika (`own.profile_of`: nieusunięty, włączony,
+   `works_in`), kontekst części codziennej dostaje jedno zdanie z jego imieniem i nazwiskiem, tak jak stoi na liście
+   osób (`own.context_line`). Bez profilu tego zdania nie ma i nic się nie zmienia.
+2. **Co jest zwykłą zmianą.** Własne dyspozycje, zmiany w grafiku i godziny kierownika model proponuje tak jak o każdej
+   osobie (`availability_changes`, `shift_changes`, `hours_changes`): kierownik ma do nich te same prawa na ekranach.
+3. **Co jest prośbą pracownika.** Własne życzenie co do grafiku i oddanie swojej zmiany chętnym model przepisuje do
+   `CommandPlan.own_request`. Nie robi z nich polecenia o osobie, bo to byłoby ważniejsze niż prośby innych
+   ([50](#s50)). Założenie: tak czytam „przekazać części pracownika” z planu.
+4. **Tylko słowa kierownika.** `own.check` bierze `own_request` wtedy, gdy to dosłowny fragment bieżącej wiadomości
+   (co najmniej dwa słowa w tej samej kolejności; wielkość liter, polskie znaki i interpunkcja nie liczą się), i
+   pokazuje go literami kierownika. Gdy nie jest, a wiadomość nie proponuje nic innego, prośbą jest cała wiadomość;
+   inaczej prośba zostaje poza planem z uwagą, żeby napisać ją osobno, a reszta planu stoi. Część codzienna czyta
+   cudzy tekst, więc treść prośby nigdy nie pochodzi od niej. Wiadomość kierownika ma najwyżej tyle znaków, ile
+   prośba pracownika (1000).
+5. **Plan.** Zdanie aplikacji z prośbą w cudzysłowie i z miesiącem albo okresem, do którego trafi: okres ustaleń, gdy
+   zbiera dyspozycje, a lokal jest lokalem tej osoby; inaczej miesiąc rozmowy pracownika (`services.chat_month`).
+6. **Zapis** (wiersz `own_request` w `ACTIONS`, zwykła zmiana): `availability.api.send_request`, ta sama funkcja co
+   `POST /me/requests`, z tymi samymi limitami i tym samym 409 dla okresu, który przestał zbierać dyspozycje. Prośbę
+   czyta potem asystent pracownika w zadaniu workera, jak każdą inną. Odpowiedź i przyciski są w rozmowie pracownika
+   i w „Twoje prośby”; rozmowa kierownika mówi, gdzie ich szukać (`after`, [99](#s99)).
+7. **Historie osobno.** Rozmowa kierownika pamięta tylko swoje zdanie planu. Rozmowa pracownika dostaje prośbę jak
+   napisaną u siebie i nie czyta niczego z rozmowy kierownika.
+8. **Bez profilu.** `own_request` od kierownika, który nie pracuje tu na zmianach, nie proponuje nic: plan mówi, że nie
+   ma tu jego próśb jako pracownika.
