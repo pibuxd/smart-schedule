@@ -32,7 +32,7 @@ To odróżnia Grafikomat od innych aplikacji. Pracownicy piszą prośby słownie
 
 DLA PRACOWNIKA
 • Mój grafik: Twoje zmiany, godziny i wypłata brutto w jednym miejscu.
-• Kiedy mogę: zaznacz dni, w które możesz pracować, i wyślij kierownikowi.
+• Kiedy mogę: zaznacz dni, w które możesz pracować, i wyślij kierownikowi. Tu też poprosisz o urlop.
 • Zmiany do wzięcia: oddaj zmianę, której nie dasz rady wziąć, albo weź zmianę kogoś z zespołu.
 • Inne godziny: zgłoś kierownikowi nadgodziny albo wcześniejsze wyjście.
 • AI: napisz prośbę zwykłymi słowami, a asystent zamieni ją na dyspozycję do grafiku. Zapytaj też, kiedy pracujesz albo ile godzin masz w tym miesiącu.
@@ -42,7 +42,7 @@ DLA KIEROWNIKA
 • Automatyczny grafik: na stronie Grafikomatu grafik powstaje sam, jednym przyciskiem, z dyspozycji zespołu i Twoich zasad. Poprawisz go przeciąganiem.
 • AI: ustal zasady grafiku w rozmowie, na przykład „Ania nie może być sama na zamknięciu”, i zapytaj, kto jeszcze nie wysłał dyspozycji.
 • Oddane zmiany: zatwierdzaj zamiany i przejęcia zmian jednym dotknięciem.
-• Urlopy: zatwierdzaj prośby o urlop jednym dotknięciem.
+• Urlopy: zatwierdzaj prośby o urlop jednym dotknięciem albo automatycznie.
 • Godziny: sprawdzaj przepracowane godziny i decyduj o nadgodzinach.
 
 PROSTO I BEZPIECZNIE
@@ -75,10 +75,9 @@ zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodz
 ### Co nowego w tej wersji (1.0.7)
 
 <!-- release_notes -->
-• Urlop: zaznacz „nie mogę” na dni, o które kierownik jeszcze nie pytał, albo napisz do asystenta, i jednym przyciskiem poproś o urlop. Kierownik decyduje w „Urlopach”.
-• Asystent przygotuje też dni do zaznaczenia i zmianę do oddania lub wzięcia. Ty potwierdzasz przyciskiem.
-• Kierownik w czacie wpisze kogoś na zmianę, poprosi o dyspozycje, zmieni stawkę i zasady swoich lokali.
-• Lokal do rozmowy z asystentem wybierasz z listy.
+• Urlop: zaznacz „nie mogę” na dni, o które kierownik jeszcze nie pytał, albo napisz do asystenta, i jednym przyciskiem poproś o urlop. Kierownik decyduje w „Urlopach”. Może też włączyć automatyczną zgodę.
+• Asystent przygotuje dni do zaznaczenia i zmianę do oddania lub wzięcia. Ty potwierdzasz przyciskiem. Dłuższe odpowiedzi są listą.
+• Kierownik w czacie wpisze kogoś na zmianę, poprosi o dyspozycje, zmieni stawkę i zasady.
 • W „Godzinach” zobaczysz też każdy tydzień osobno.
 <!-- /release_notes -->
 
