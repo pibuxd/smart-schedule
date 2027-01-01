@@ -116,6 +116,7 @@ class _PushEventsState extends ConsumerState<PushEvents> {
     ref.invalidate(myCalendarProvider);
     ref.invalidate(myRequestsProvider);
     ref.invalidate(managerOffersProvider);
+    ref.invalidate(managerLeavesProvider);
     ref.invalidate(managerHoursProvider);
     ref.invalidate(managerOverviewProvider);
     ref.invalidate(handoverShiftsProvider);

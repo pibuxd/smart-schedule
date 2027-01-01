@@ -35,9 +35,12 @@ def app_platform(request: HttpRequest) -> str | None:
 def app_shows(request: HttpRequest, what: str) -> bool:
     """Whether the screen that asks can show `what`. The website can: it is as new as the server. A phone keeps an
     older app for a while, and that version names nothing it does not know, so the answer is worded for what it has."""
-    if app_platform(request) is None:
-        return True
-    return what in request.headers.get(SHOWS_HEADER, "").split()
+    return app_platform(request) is None or what in named_by_app(request)
+
+
+def named_by_app(request: HttpRequest) -> frozenset[str]:
+    """What the app that asks names in `SHOWS_HEADER`; nothing for a browser."""
+    return frozenset(request.headers.get(SHOWS_HEADER, "").split())
 
 
 class NativeAppMiddleware:

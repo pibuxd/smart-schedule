@@ -58,8 +58,7 @@ class NotificationsTab extends ConsumerWidget {
     ),
     NotificationOutLinkValue.offers => (to: '/kierownik/oddane-zmiany', label: 'Otwórz „Oddane zmiany”'),
     NotificationOutLinkValue.hours => (to: '/kierownik/godziny', label: 'Otwórz „Godziny”'),
-    // The app has no "Urlopy" of the manager: it opens on the website.
-    NotificationOutLinkValue.leaves => (to: websiteRoute('/kierownik/urlopy'), label: 'Otwórz „Urlopy”'),
+    NotificationOutLinkValue.leaves => (to: '/kierownik/urlopy', label: 'Otwórz „Urlopy”'),
     NotificationOutLinkValue.changes => (to: '/kierownik/historia', label: 'Otwórz „Historia zmian”'),
     NotificationOutLinkValue.none => null,
   };
