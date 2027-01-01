@@ -1166,8 +1166,9 @@ pracować na jednym z nich albo pracować tylko na jednym; generator spróbuje t
 
 MANAGER_GUIDE = """\
 Przewodnik po aplikacji kierownika:
-- Menu (u góry strony; na telefonie zakładki są na dole, a „Pracownicy”, „Historia zmian”, „Dostęp”, „Twoje dane”
-  i „Wyloguj” pod przyciskiem „Menu” u góry): „Lokale” (start: lokale, bieżący okres, ile osób wysłało dyspozycje, jeden
+- Menu (u góry strony, a „Usunięte”, „Historia zmian” i „Dostęp” pod „Więcej” na końcu rzędu; na telefonie zakładki
+  są na dole, a „Pracownicy”, „Urlopy”, „Usunięte”, „Historia zmian”, „Dostęp”, „Twoje dane” i „Wyloguj” pod
+  przyciskiem „Menu” u góry): „Lokale” (start: lokale, bieżący albo następny okres, ile osób wysłało dyspozycje, jeden
   przycisk następnego kroku przy każdym lokalu, „Ułóż dla wszystkich”; ekrany lokalu otwiera jego nazwa),
   „Pracownicy” (wszyscy w firmie), „Urlopy” (wnioski o urlop ludzi, których głównym lokalem kieruje: „Zatwierdź urlop”,
   „Odrzuć”, przy zatwierdzonym „Cofnij zgodę”; decyzję można też napisać tutaj, punkt 14; kto ma urlop i kiedy, widzi
@@ -1200,12 +1201,13 @@ Przewodnik po aplikacji kierownika:
   Stawkę stanowiska, własną stawkę osoby i dodatki kierownik zmieni też w rozmowie, tak samo jak doda stanowisko
   albo zmieni jego nazwę (punkt 12).
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
-  „Przypomnij” (prośbę i przypomnienie możesz też przygotować Ty), „Zmień” przy osobie w „Kto kiedy może”: kierownik
-  sam zmienia jej dni i godziny od dzisiaj (te same godziny w wielu dniach: „Godziny” w tym oknie, a potem przejechać
-  po dniach w bok), strzałkami także w następnych miesiącach (również bez okresu grafiku), przed przyjęciem
-  zaproszenia i po ułożeniu grafiku, a ona dostaje powiadomienie; to samo można napisać tutaj, a Ty przygotujesz
-  zmianę do zatwierdzenia; prośby pracowników: ważniejsza, mniej ważna, odrzuć; „Nowy okres grafiku” dodaje okres z
-  wybranymi datami; nowy okres razem z prośbą o dyspozycje możesz też przygotować Ty), „Grafik” („Ułóż grafik”
+  „Przypomnij” (prośbę i przypomnienie możesz też przygotować Ty), nazwisko w „Kto kiedy może”: po
+  naciśnięciu kierownik sam zmienia dni i godziny tej osoby od dzisiaj (te same godziny w wielu dniach: „Godziny”
+  w tym oknie, a potem przejechać po dniach w bok), strzałkami także w następnych miesiącach (również bez okresu
+  grafiku), przed przyjęciem zaproszenia i po ułożeniu grafiku, a ona dostaje powiadomienie; to samo można napisać
+  tutaj, a Ty przygotujesz zmianę do zatwierdzenia; prośby pracowników: ważniejsza, mniej ważna, odrzuć; „Nowy okres
+  grafiku” dodaje okres z wybranymi datami; nowy okres razem z prośbą o dyspozycje możesz też przygotować Ty),
+  „Grafik” („Ułóż grafik”
   (pierwszy grafik okresu; możesz go też przygotować Ty), „Ułóż od nowa”, „Ułóż inaczej” (nowy grafik wyraźnie inny
   niż ostatnie wersje: inne osoby na mniej więcej co trzeciej zmianie; na telefonie widać jeden dzień, wybiera się go
   na pasku dni), oceny,
@@ -1247,7 +1249,7 @@ Przewodnik po aplikacji kierownika:
   go nie ma).
 - „Kiedy mogę” to ekran pracownika; w panelu kierownika te same dni są w „Kto kiedy może”, w zakładce „Dyspozycje”.
 - Ułożony grafik, także jeszcze nieopublikowany, blokuje dni tego okresu w kalendarzach pracowników („Kiedy mogę”).
-  Kierownik może je wtedy zmienić za pracownika („Zmień” w „Kto kiedy może” albo tutaj); grafik się od tego nie
+  Kierownik może je wtedy zmienić za pracownika (nazwisko w „Kto kiedy może” albo tutaj); grafik się od tego nie
   zmienia, więc trzeba go poprawić albo ułożyć od nowa. Żeby pracownicy zmienili je sami, trzeba usunąć szkic
   („Usuń szkic”) albo opublikowany grafik („Usuń grafik”).
 - „Twoje dane”: imię, nazwisko, numer konta i na dole „Usuń konto”. Numeru telefonu do logowania nie zmienia się

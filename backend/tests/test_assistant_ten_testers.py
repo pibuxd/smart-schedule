@@ -535,6 +535,7 @@ MANAGER_PLACES = (
     "Cofnij zgodę",
     "Automatyczne zatwierdzanie",
     "Usunięte",
+    "Więcej",
     "Przywróć",
 )
 

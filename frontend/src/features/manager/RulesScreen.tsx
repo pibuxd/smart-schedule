@@ -77,12 +77,7 @@ export function RulesScreen({ scope, scopeId }: { scope: Scope; scopeId: string 
   const data = rules.data.data as RulesOut
   return (
     <div className="grid gap-8">
-      {scope === 'location' && (
-        <>
-          <AssistantRulesTable locationId={scopeId} compact />
-          <SectionTitle>Domyślne zasady lokalu</SectionTitle>
-        </>
-      )}
+      {scope === 'location' && <AssistantRulesTable locationId={scopeId} compact />}
       <RulesEditor key={JSON.stringify(data.items)} data={data} scope={scope} scopeId={scopeId} />
       {scope === 'location' && <HandoverRule locationId={scopeId} />}
     </div>
@@ -241,7 +236,7 @@ function RulesEditor({ data, scope, scopeId }: { data: RulesOut; scope: Scope; s
           {scope === 'group' ? (
             <PageTitle>{`Zasady wspólne: ${data.name}`}</PageTitle>
           ) : (
-            <SectionTitle>Zasady lokalu</SectionTitle>
+            <SectionTitle>Domyślne zasady lokalu</SectionTitle>
           )}
           <button
             type="button"
@@ -439,8 +434,8 @@ function RuleCard({
         </button>
       </div>
       <div className="grid gap-2">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="grid min-w-0 gap-0.5 wrap-anywhere">
+        <div className="flex flex-wrap items-start justify-end gap-2">
+          <div className="grid min-w-0 flex-1 basis-60 gap-0.5 wrap-anywhere">
             <span className="flex flex-wrap items-center gap-2">
               <b className="text-lg">{item.label}</b>
               {source && <Tag>{source}</Tag>}
