@@ -1,15 +1,12 @@
 import { createContext, useContext } from 'react'
 
+import type { StepScreen } from '../manager/first-steps'
+
 /** A screen of a company's panel that the team's panel opens (always after choosing that company). */
 export type CompanyPlace =
   | { to: '/kierownik' }
-  | {
-      to:
-        | '/kierownik/lokal/$locationId/ustawienia'
-        | '/kierownik/lokal/$locationId/pracownicy'
-        | '/kierownik/lokal/$locationId/dyspozycje'
-      locationId: string
-    }
+  /** `hash`: the part of the screen to open at (`Anchor`). */
+  | { to: StepScreen; locationId: string; hash?: string }
 
 export type TeamContextValue = {
   /** Choose the company in the manager's panel and go to one of its screens. */

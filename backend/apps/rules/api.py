@@ -6,7 +6,6 @@ in the location stores the location's own setting, which the generator uses inst
 """
 
 from dataclasses import replace
-from datetime import date
 from typing import Any, Literal
 from uuid import UUID
 
@@ -15,6 +14,7 @@ from django.db.models import Q
 from ninja import Field, Router, Schema
 from ninja.errors import HttpError
 
+from apps.core.months import period_name
 from apps.core.schemas import ErrorOut
 from apps.history.rules import tracked
 from apps.rules.models import RuleSetting
@@ -102,7 +102,7 @@ class RulesIn(Schema):
 class PreviewOut(Schema):
     # Plain sentences for the manager; empty when nothing would change.
     lines: list[str]
-    # The schedule the preview was checked on, e.g. "1–30 listopada" (None: no schedule yet).
+    # The schedule the preview was checked on, e.g. "listopad 2026" (None: no schedule yet).
     period: str | None
     manager_rules_before: float | None
     manager_rules_after: float | None
@@ -378,10 +378,6 @@ def _times(n: int) -> str:
     return "1 raz" if n == 1 else f"{n} razy"
 
 
-def _period_words(start: date, end: date) -> str:
-    return f"{start:%d.%m}–{end:%d.%m.%Y}"
-
-
 def preview_version(sc: _Scope, location: Location, period: SchedulePeriod | None = None) -> ScheduleVersion | None:
     """The schedule a change is compared on: the one of `period` (published, else its newest draft) when it has
     one, otherwise the newest published schedule of the location (the newest draft when nothing is published)."""
@@ -429,8 +425,8 @@ def _location_preview(
     )
     before = validate(before_problem, schedule)
     after = validate(after_problem, schedule)
-    when = _period_words(version.period.start, version.period.end)
-    lines = _differences(before, after, location_id, when)
+    when = period_name(version.period.start, version.period.end)
+    lines = _differences(before, after, location_id, f"na {when}")
     scores = (
         round(score(before_problem, before, location_id).manager_rules, 1),
         round(score(after_problem, after, location_id).manager_rules, 1),

@@ -36,7 +36,7 @@ export function hoursWords(e: EmployeeOut): string {
   if (e.target_hours_month) {
     return most ? `cel ${e.target_hours_month} godz., ${most}` : `cel ${e.target_hours_month} godz. w miesiącu`
   }
-  return most || 'bez limitu godzin'
+  return most
 }
 
 const SHOWN_MONTHS = 3

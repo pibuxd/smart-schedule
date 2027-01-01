@@ -132,7 +132,7 @@ function AgreementForm({
       <p className="m-0">
         {previous
           ? `Umowa ma nową wersję, z ${agreementDate(DATA_AGREEMENT_VERSION)}. Do jej akceptacji obowiązuje poprzednia.`
-          : `Przechowujemy dane Twoich pracowników, więc RODO wymaga umowy między ${companyName ? `firmą „${companyName}”` : 'firmą'} a Grafikomatem.`}
+          : `Grafikomat przechowuje dane Twoich pracowników, więc RODO wymaga umowy między ${companyName ? `firmą „${companyName}”` : 'firmą'} a Grafikomatem.`}
       </p>
       <ReadLink />
       {accept.isError && <InlineError>{errorMessage(accept.error, NETWORK_PROBLEM)}</InlineError>}

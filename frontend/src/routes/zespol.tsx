@@ -39,7 +39,7 @@ function TeamLayout() {
 
   const openCompany = (companyId: string, place: CompanyPlace = { to: '/kierownik' }) => {
     session.chooseCompany(companyId)
-    if ('locationId' in place) void navigate({ to: place.to, params: { locationId: place.locationId } })
+    if ('locationId' in place) void navigate({ to: place.to, params: { locationId: place.locationId }, hash: place.hash })
     else void navigate({ to: place.to })
   }
 

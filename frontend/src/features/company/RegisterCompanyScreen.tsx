@@ -6,13 +6,12 @@ import { getMeQueryKey } from '../../api/generated/auth/auth'
 import type { CompanyOut, MeOut } from '../../api/generated/model'
 import { useCreateCompany } from '../../api/generated/tenancy/tenancy'
 import { Button } from '../../components/ui/button'
-import { buttonLook } from '../../components/ui/button-look'
+import { Disclosure } from '../../components/ui/disclosure'
 import { CheckField, TextField } from '../../components/ui/field'
 import { PageTitle } from '../../components/ui/heading'
 import { InlineError } from '../../components/ui/status'
 import { Wordmark } from '../../components/Wordmark'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
-import { cn } from '../../lib/cn'
 import { SignOutButton } from '../auth/SignOutButton'
 import { DATA_AGREEMENT_VERSION } from '../legal/operator'
 
@@ -52,6 +51,23 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
     )
   }
 
+  const codeField = (
+    <TextField
+      label="Kod dostępu (jeśli masz)"
+      value={code}
+      onChange={(e) => setCode(e.target.value.toUpperCase())}
+      placeholder="ABCD-EFGH-JKMN"
+      maxLength={40}
+      autoComplete="off"
+      spellCheck={false}
+      hint={
+        firstCompany
+          ? 'Kod możesz wpisać też później, w zakładce „Dostęp”.'
+          : 'Okres próbny ma tylko pierwsza firma. W tej bez kodu niczego nie zmienisz, dopóki go nie wpiszesz.'
+      }
+    />
+  )
+
   return (
     <main className="mx-auto flex min-h-dvh max-w-(--column) flex-col gap-6 px-4 pt-6 pb-8">
       <div className="flex items-center justify-between gap-3">
@@ -62,7 +78,7 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
         <div className="grid gap-2">
           <PageTitle>Załóż firmę</PageTitle>
           <p className="m-0 text-ink-muted">
-            Firma to wszystkie Twoje lokale razem. Lokale i pracowników dodasz w następnym kroku.
+            Firma to wszystkie Twoje lokale razem.{firstCompany && ' Masz 30 dni na wypróbowanie wszystkiego.'}
           </p>
         </div>
         <TextField
@@ -90,20 +106,12 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
             maxLength={120}
           />
         </div>
-        <TextField
-          label="Kod dostępu (jeśli masz)"
-          value={code}
-          onChange={(e) => setCode(e.target.value.toUpperCase())}
-          placeholder="ABCD-EFGH-JKMN"
-          maxLength={40}
-          autoComplete="off"
-          spellCheck={false}
-          hint={
-            firstCompany
-              ? 'Bez kodu masz 30 dni na wypróbowanie wszystkiego. Kod możesz wpisać też później, w panelu kierownika.'
-              : 'Okres próbny ma tylko pierwsza firma. W tej bez kodu niczego nie zmienisz, dopóki go nie wpiszesz.'
-          }
-        />
+        {firstCompany ? (
+          // Most people start without one.
+          <Disclosure helper summary="Mam kod dostępu">{codeField}</Disclosure>
+        ) : (
+          codeField
+        )}
         {!me.support && (
           <CheckField
             checked={agreed}
@@ -126,13 +134,14 @@ export function RegisterCompanyScreen({ me, onCreated }: { me: MeOut; onCreated:
           />
         )}
         {create.isError && <InlineError>{errorMessage(create.error, NETWORK_PROBLEM)}</InlineError>}
-        <div className="mt-auto grid gap-2">
+        {/* At the thumb on a phone; on a big screen right under the form, not at the far edge of the window. */}
+        <div className="mt-auto grid gap-2 md:mt-3">
           <Button type="submit" wide disabled={create.isPending || !name.trim()}>
             {create.isPending ? 'Zakładam firmę…' : 'Załóż firmę'}
           </Button>
           <Link
             to="/"
-            className={cn(buttonLook({ variant: 'quiet', size: 'normal' }), 'no-underline')}
+            className="inline-flex min-h-(--touch) items-center justify-center font-semibold text-accent underline underline-offset-4"
           >
             Nie teraz
           </Link>

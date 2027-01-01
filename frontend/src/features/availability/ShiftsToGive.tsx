@@ -60,7 +60,7 @@ function ShiftToGive({ shift }: { shift: ShiftToGiveOut }) {
       ) : (
         <>
           <p className="m-0 text-sm">
-            Damy znać osobom, które mogą ją wziąć. <b>{stillMine(shift.at_once)}</b>
+            Powiadomienie dostaną osoby, które mogą ją wziąć. <b>{stillMine(shift.at_once)}</b>
           </p>
           <div>
             <Button

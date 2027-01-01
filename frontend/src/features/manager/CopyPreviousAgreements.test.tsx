@@ -8,7 +8,7 @@ import { AsManager } from "./test-utils";
 afterEach(() => vi.unstubAllGlobals());
 
 const offer = {
-  period_label: "01.11.2026–30.11.2026",
+  period_label: "listopad 2026",
   rules: [
     {
       code: "max_shifts_per_week",

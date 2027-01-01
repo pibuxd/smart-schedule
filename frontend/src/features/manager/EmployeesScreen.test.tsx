@@ -180,7 +180,8 @@ describe('EmployeesScreen', () => {
     fireEvent.change(screen.getByLabelText('Imię (nieobowiązkowo)'), { target: { value: 'Olena' } })
     fireEvent.click(screen.getByRole('button', { name: 'Zaproś' }))
 
-    expect(await screen.findByText(/Zaproszenie czeka na numer \+380 501 234 567/)).toBeInTheDocument()
+    expect(await screen.findByText(/Zaproszenie na numer \+380 501 234 567 nie przychodzi SMS-em/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Skopiuj wiadomość dla pracowników' })).toBeInTheDocument()
     const post = calls.find((c) => c.method === 'POST')!
     expect((post.body as { phone: string }).phone).toBe('+380501234567')
     // The next person starts from Poland again.
@@ -562,7 +563,7 @@ describe('EmployeesScreen', () => {
 
       fireEvent.click(within(sheet).getByRole('button', { name: 'Anuluj zaproszenie' }))
       fireEvent.click(within(sheet).getByRole('button', { name: 'Tak, anuluj zaproszenie' }))
-      await vi.waitFor(() => expect(screen.queryByText(/Zaproszenie czeka na numer/)).not.toBeInTheDocument())
+      await vi.waitFor(() => expect(screen.queryByText(/Zaproszenie na numer/)).not.toBeInTheDocument())
     })
   })
 

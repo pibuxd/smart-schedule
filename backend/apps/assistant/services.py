@@ -726,7 +726,7 @@ _PROMISE = re.compile(
 )
 
 
-# "Nic więcej nie trzeba." above a button that still has to be pressed ("Zaznacz „nie mogę”").
+# "Nic więcej nie trzeba." above a button that still has to be pressed ("Zapisz w kalendarzu").
 NOTHING_MORE = re.compile(r"\s*\bnic więcej nie (?:trzeba|musisz|potrzeba)\b[^.!?,;–]*[.!?,;–]?\s*(?P<next>\w?)", re.I)
 
 
@@ -3657,7 +3657,7 @@ def _period_label(period: SchedulePeriod) -> str:
 def _personal_effects(sc, location, additions, removed, names, shift_names, period=None) -> list[str]:
     from dataclasses import replace
 
-    from apps.rules.api import _period_words, preview_version
+    from apps.rules.api import preview_version
     from apps.scheduling.problem_builder import build_problem_for_version, instruction_request
     from engine.validator import validate
 
@@ -3668,7 +3668,7 @@ def _personal_effects(sc, location, additions, removed, names, shift_names, peri
     problem = built.problem
     start, end = problem.period_start, problem.period_end
     status = "opublikowany" if version.published_at else "szkic"
-    when = f"{_period_words(start, end)} (wersja {version.number}, {status})"
+    when = f"{start:%d.%m}–{end:%d.%m.%Y} (wersja {version.number}, {status})"
     new_requests = []
     lines = []
     for i, entry in enumerate(additions):

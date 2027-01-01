@@ -13,11 +13,12 @@ import { Select } from '../../components/ui/select'
 import { EmptyState, ErrorState, InlineError, Loading, Note } from '../../components/ui/status'
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
+import { periodName } from '../../lib/dates'
 import { useChatPeriod } from './assistant-drawer'
 import { ArrangeButton, RunFailure } from './ArrangeSchedule'
 import { FlexBroken, FlexButton, FlexNotice } from './ArrangeWithFlex'
 import { useManager } from './ManagerContext'
-import { noteRuns, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
+import { noteRuns, periodTarget, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
 import { type Done, DoneSlip } from './PublishSchedule'
 import { ArrangeAgain, type Head, type LeadTo, PICKER, ScheduleCard, VersionCard } from './ScheduleCard'
 import { type GridHandle, ScheduleGrid } from './ScheduleGrid'
@@ -25,7 +26,7 @@ import { openFold } from './schedule-leading'
 import { ORDERS_LIST, PeopleHours, REQUESTS_LIST, RULES_LIST, RulesList, UnmetOrders, UnmetRequests } from './ScheduleResults'
 import { isOver } from './verdict'
 import { isDeleted } from './version-words'
-import { CORRECTION_WAITS, correctionWaits, daysUntil, PERIOD_STATUS, periodTitle, STATUS_TONE } from './words'
+import { CORRECTION_WAITS, correctionWaits, PERIOD_STATUS, STATUS_TONE } from './words'
 
 /** "Grafik" of one location: arrange it, look at the result with its scores, correct it and publish it. */
 export function ScheduleScreen({
@@ -55,7 +56,7 @@ export function ScheduleScreen({
   if (!period) {
     return (
       <EmptyState title="Nie ma jeszcze okresu grafiku">
-        <p className="m-0">Najpierw ustal daty grafiku i termin dyspozycji w zakładce „Dyspozycje”.</p>
+        <p className="m-0">Najpierw wybierz okres grafiku w zakładce „Dyspozycje”.</p>
         <Link
           to="/kierownik/lokal/$locationId/dyspozycje"
           params={{ locationId }}
@@ -89,7 +90,7 @@ export function ScheduleScreen({
               .sort((a, b) => b.start.localeCompare(a.start))
               .map((p) => ({
                 value: p.id,
-                label: `${periodTitle(p.start, p.end)} (${(correctionWaits(p) ? CORRECTION_WAITS : PERIOD_STATUS[p.status]).toLowerCase()})`,
+                label: `${periodName(p.start, p.end)} (${(correctionWaits(p) ? CORRECTION_WAITS : PERIOD_STATUS[p.status]).toLowerCase()})`,
               }))}
           />
         )
@@ -146,17 +147,7 @@ function PeriodSchedule({
   // Read by the location's layout already, so no extra request.
   const location = useLocationDetail(locationId)
   const locationName = location.data?.status === 200 ? (location.data.data as LocationOut).name : ''
-  const target = {
-    periodId: period.id,
-    locationId,
-    locationName,
-    missing: period.missing_availability,
-    deadlinePassed: daysUntil(period.deadline, today) < 0,
-    manualChanges: period.manual_changes,
-    hasVersion: period.latest_version_id !== null,
-    published: period.status === 'published',
-    experiencedShort: period.experienced_short,
-  }
+  const target = periodTarget(period, locationName, today)
 
   // What has just been done, until the slip is closed or another version comes on screen.
   const [done, setDone] = useState<Done | null>(null)

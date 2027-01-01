@@ -10,7 +10,7 @@ const TODAY = new Date(2026, 10, 13)
 const day = (n: number) => `2026-12-${String(n).padStart(2, '0')}`
 
 /** December, where nobody has asked about any day after the 7th. The server keeps marks and leaves. */
-function api(leaves: MyLeaveOut[] = [], refuse = false, manager = false) {
+function api(leaves: MyLeaveOut[] = [], refuse = false, manager = false, waits = !manager) {
   const marks: Record<string, string> = {}
   for (const leave of leaves) for (const date of leave.days) marks[date] = 'cannot'
   return mockApi((method, path, body) => {
@@ -23,7 +23,7 @@ function api(leaves: MyLeaveOut[] = [], refuse = false, manager = false) {
       if (refuse) return [400, { detail: 'Nie tym razem.' }]
       leaves = [...leaves, {
         id: 'u9',
-        status: manager ? 'approved' : 'pending',
+        status: waits ? 'pending' : 'approved',
         days: (body as { days: string[] }).days,
         own_decision: manager,
       }]
@@ -75,12 +75,14 @@ describe('leave in "Kiedy mogę"', () => {
     await tap('środa 9 grudnia: mogę')
     await tap('piątek 11 grudnia: mogę')
     expect(within(question()!).getByRole('status')).toHaveTextContent(
-      'Czy to urlop? Zaznaczasz „nie mogę”: 8–9 grudnia, 11 grudnia.',
+      '8–9 grudnia, 11 grudnia: czy to urlop?',
     )
-    const yes = screen.getByRole('button', { name: 'Tak, poproś o urlop' })
-    await waitFor(() => expect(yes).toBeEnabled())
-    fireEvent.click(yes)
+    // One tap is enough, also while the last day is still being saved.
+    fireEvent.click(screen.getByRole('button', { name: 'Poproś o urlop' }))
     await waitFor(() => expect(question()).not.toBeInTheDocument())
+    // What came of it stays where the question was, until the next tap.
+    const sent = 'Wysłane. Prośba o urlop 8–9 grudnia, 11 grudnia czeka na kierownika.'
+    expect(screen.getByText(/^Prośba o urlop/).closest('[role=status]')).toHaveTextContent(sent)
     expect(calls.find((c) => c.url === '/api/me/leaves')?.body).toEqual({
       company_id: 'c1',
       days: [day(8), day(9), day(11)],
@@ -88,7 +90,20 @@ describe('leave in "Kiedy mogę"', () => {
     const mine = within(await screen.findByRole('region', { name: 'Twoje urlopy' }))
     expect(mine.getByText('8–9 grudnia, 11 grudnia')).toBeInTheDocument()
     expect(mine.getByText('Czeka na kierownika')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'wtorek 8 grudnia: nie mogę, urlop' })).toBeInTheDocument()
+    const day8 = screen.getByRole('button', { name: 'wtorek 8 grudnia: nie mogę, urlop' })
+    fireEvent.click(day8)
+    expect(screen.queryByText(/^Prośba o urlop/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Na ten dzień masz urlop\. Żeby go zmienić, najpierw wycofaj urlop/)).toBeInTheDocument()
+  })
+
+  it('says that a leave waits also where leaves are approved automatically', async () => {
+    // A shift on those days or an earlier refusal: the server leaves it to the manager.
+    api([], false, true, true)
+    show()
+    await tap('wtorek 8 grudnia: mogę')
+    fireEvent.click(screen.getByRole('button', { name: 'Tak, urlop' }))
+    expect(await screen.findByText(/Urlop 8 grudnia musi zatwierdzić kierownik\./)).toHaveTextContent('Wysłane.')
+    expect(screen.queryByText(/jest zatwierdzony/)).not.toBeInTheDocument()
   })
 
   it('does not ask about days the manager has asked about, or about other marks', async () => {
@@ -108,7 +123,7 @@ describe('leave in "Kiedy mogę"', () => {
     await tap('środa 9 grudnia: mogę')
     fireEvent.click(screen.getByRole('button', { name: 'Mogę' }))
     await tap('wtorek 8 grudnia: nie mogę')
-    expect(question()).toHaveTextContent('„nie mogę”: 9 grudnia.')
+    expect(question()).toHaveTextContent('9 grudnia: czy to urlop?')
     fireEvent.click(screen.getByRole('button', { name: 'Nie' }))
     expect(question()).not.toBeInTheDocument()
     expect(calls.some((c) => c.url === '/api/me/leaves')).toBe(false)
@@ -118,9 +133,7 @@ describe('leave in "Kiedy mogę"', () => {
     api([], true)
     show()
     await tap('wtorek 8 grudnia: mogę')
-    const yes = screen.getByRole('button', { name: 'Tak, poproś o urlop' })
-    await waitFor(() => expect(yes).toBeEnabled())
-    fireEvent.click(yes)
+    fireEvent.click(screen.getByRole('button', { name: 'Poproś o urlop' }))
     expect(await screen.findByText('Nie tym razem.')).toBeInTheDocument()
     expect(question()).toBeInTheDocument()
   })
@@ -144,10 +157,9 @@ describe('leave in "Kiedy mogę"', () => {
     const calls = api([], false, true)
     show()
     await tap('wtorek 8 grudnia: mogę')
-    const yes = screen.getByRole('button', { name: 'Tak, to urlop' })
-    await waitFor(() => expect(yes).toBeEnabled())
-    fireEvent.click(yes)
+    fireEvent.click(screen.getByRole('button', { name: 'Tak, urlop' }))
     expect(await screen.findByText('Zatwierdzony')).toBeInTheDocument()
+    expect(screen.getByText(/Urlop 8 grudnia jest zatwierdzony\./)).toHaveTextContent('Zapisane.')
     // Nobody else agreed to it, so withdrawing needs no question.
     await tap('Wycofaj urlop')
     await waitFor(() => expect(calls.some((c) => c.url === '/api/leaves/u9/cancel')).toBe(true))

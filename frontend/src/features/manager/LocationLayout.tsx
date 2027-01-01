@@ -8,6 +8,7 @@ import { ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { useChatLocation } from './assistant-drawer'
 import { OpenAssistantButton } from './AssistantDrawer'
+import { FirstStepsStrip } from './FirstSteps'
 import { useManager } from './ManagerContext'
 
 const TABS = [
@@ -21,7 +22,8 @@ const TABS = [
 
 /**
  * One location: its tabs, and "Asystent" in its header. The chat (this button, the one in the corner or a
- * phone's last tab) talks about this location while it is open.
+ * phone's last tab) talks about this location while it is open. The browser tab is named by each screen's route
+ * (`useLocationTitle`): a title set here would run after the screen's and replace it.
  */
 export function LocationLayout({ locationId }: { locationId: string }) {
   const { readOnly } = useManager()
@@ -81,6 +83,7 @@ export function LocationLayout({ locationId }: { locationId: string }) {
           </Link>
         ))}
       </nav>
+      {live && <FirstStepsStrip locationId={locationId} />}
       <Outlet />
     </div>
   )

@@ -13,14 +13,14 @@ angielsku, teksty interfejsu po polsku.
 | Temat | Sekcje |
 |---|---|
 | Logowanie, numery, sesja, konto | [9](#s9) logowanie · [43](#s43) numery z innych krajów · [57](#s57) sesja · [52](#s52) usuwanie konta · [53](#s53) i [56](#s56) bramka SMS, testerzy, konto recenzenta |
-| Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia · [91](#s91) historia zmian |
-| Lokal i ludzie | [13](#s13) ekrany kierownika · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
-| Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
+| Firma, dostęp, zespół | [14](#s14) okres próbny · [58](#s58) konto zespołu · [62](#s62) panel zespołu · [85](#s85) panel admina · [71](#s71) środki na kontach usług · [66](#s66) umowa powierzenia · [91](#s91) historia zmian · [111](#s111) rejestracja i nowa firma |
+| Lokal i ludzie | [13](#s13) ekrany kierownika · [111](#s111) pierwsza godzina: pięć kroków, wiadomość dla pracowników, ustawienia lokalu · [26](#s26) obsada dnia · [83](#s83) zestawy zmian · [16](#s16) i [21](#s21) doświadczenie · [27](#s27) kilka lokali · [40](#s40) i [69](#s69) zaproszenia · [87](#s87) i [96](#s96) cofanie usunięć · [25](#s25) usuwanie · [84](#s84) awans, odebranie roli, zwalnianie zmian · [42](#s42) numer konta i stawki · [72](#s72) cel godzin z etatu |
+| Dyspozycje | [12](#s12), [15](#s15), [15a](#s15a) i [108](#s108) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
-| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [109](#s109) ekran „Grafik”: karta, droga do problemu, karta zmiany · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory · [106](#s106) kogo objęła publikacja, których zmian dotyczy złamana zasada |
+| Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [109](#s109) ekran „Grafik”: karta, droga do problemu, karta zmiany · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory · [108](#s108) „Mój grafik”: wiersze, kreska doby, „Z Tobą” · [106](#s106) kogo objęła publikacja, których zmian dotyczy złamana zasada |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy · [104](#s104) listy w odpowiedziach · [105](#s105) wygląd propozycji zmian |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
-| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [109](#s109) „Grafik” · [55](#s55) ikony · [67](#s67) strona główna · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
+| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [108](#s108) ekrany pracownika na stronie · [109](#s109) „Grafik” · [110](#s110) ekrany kierownika: siatka dyspozycji, „Lokale”, „Godziny”, menu, nazwy kart i okresów · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [55](#s55) ikony i tytuł karty przeglądarki · [67](#s67) strona główna · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
 | Przeglądy zbiorcze | [22](#s22) audyt · [41](#s41) test na telefonie · [44](#s44) i [45](#s45) raporty z testów |
 
@@ -452,7 +452,7 @@ Piotr z kolegą przetestowali wdrożoną aplikację. Zmiany w tej części:
     - zwracamy się na "ty", strona czynna, czasowniki zamiast rzeczowników ("Możesz układać grafik", nie "Można układać grafik");
     - przycisk to polecenie, które mówi, co się stanie: "Wyślij kierownikowi", "Weź zmianę", "Zrezygnuj", "Jednak nie oddaję", "Przyjmij zaproszenie", "Sprawdź i zapisz";
     - błąd mówi, co się stało i co zrobić; pusty ekran mówi, co tu będzie i co zrobić;
-    - jedno słowo na jedną rzecz. Zostają: "dyspozycje", "kierownik", "lokal", "obsada", "szkic", "przypięte", zakładka "Kiedy mogę". Znikają: "siatka dyspozycji" (teraz "Kto kiedy może"), "okres grafiku" w tekstach dla ludzi ("daty grafiku"), "generator" ("ułożone automatycznie");
+    - jedno słowo na jedną rzecz. Zostają: "dyspozycje", "kierownik", "lokal", "obsada", "szkic", "przypięte", zakładka "Kiedy mogę". Znikają: "siatka dyspozycji" (teraz "Kto kiedy może"), "daty grafiku" (teraz "okres grafiku", a gdy wiadomo, o którym mowa, "ten okres"), "generator" ("ułożone automatycznie");
     - bez form zależnych od płci tam, gdzie się da;
     - jeden głos (1.01.2027): gdy aplikacja pracuje, pierwsza osoba i wielokropek ("Układam grafik…", "Sprawdzam kod…"); gdy skończy, jedno słowo z kropką i najwyżej jeden fakt z liczbą ("Zapisane."); gdy to coś dla kogoś znaczy, jedno zdanie o skutku ("To nadal Twoja zmiana."). O sobie mówi "ja" albo bezosobowo ("Powiadomienie poszło do 3 osób"), nigdy "my".
     Nowe teksty piszemy według tych samych zasad.
@@ -493,7 +493,7 @@ Założenia:
 ## 18. Etap 9: oddawanie zmian, powiadomienia, historia przypisań
 
 - Logika: `apps/marketplace/services.py` (oddanie, "Biorę", wycofanie, zatwierdzenie, odrzucenie, oddania po nowej publikacji), `apps/notifications/services.py` (zapis powiadomień i polskie zdania budowane przy odczycie z rodzaju i danych, więc poprawka tekstu działa też dla starych powiadomień).
-- Ekrany: w "Mój grafik" przycisk "Oddaj" przy każdej zmianie (arkusz z wyjaśnieniem, że do decyzji kierownika to nadal moja zmiana, i "Zostaję na tej zmianie"), sekcja "Zmiany do wzięcia" z "Biorę" / "Jednak nie biorę" (od 14.11.2026 "Weź zmianę" / "Zrezygnuj", a "Zostaję na tej zmianie" to "Jednak nie oddaję", patrz 15a pkt 10); trzecia zakładka "Powiadomienia" z licznikiem nowych (`/powiadomienia`); u kierownika "Oddane zmiany" (`/kierownik/oddane-zmiany`) z licznikiem chętnych w nagłówku; w arkuszu zmiany na karcie "Grafik" "Historia tej zmiany".
+- Ekrany: w "Mój grafik" przycisk "Oddaj" przy każdej zmianie (arkusz z wyjaśnieniem, że do decyzji kierownika to nadal moja zmiana, i "Zostaję na tej zmianie"), sekcja "Zmiany do wzięcia" z "Biorę" / "Jednak nie biorę" (od 14.11.2026 "Weź zmianę" / "Zrezygnuj", a "Zostaję na tej zmianie" to "Jednak nie oddaję", patrz 15a pkt 10); trzecia zakładka "Powiadomienia" z licznikiem nowych (`/powiadomienia`); u kierownika "Oddane zmiany" (`/kierownik/oddane-zmiany`) z licznikiem chętnych w nagłówku; w arkuszu zmiany na karcie "Grafik" "Historia tej zmiany". Dzisiejszy układ strony: sekcja 108.
 - Licznik i listy odświeżają się co minutę (bez websocketów, jak w założeniu 8 z sekcji 7).
 
 Założenia:
@@ -650,7 +650,7 @@ Poprawki w czterech PR-ach (czwarty: dyspozycje w dwóch przedziałach dnia). Pi
 Drugi PR (ekrany pracownika, punkty 12–17):
 
 - „Kiedy mogę”: na niskim ekranie (do 800 px wysokości) pasek wyboru stanu jest niższy, a położony telefon
-  (do 500 px) nie ma przyklejonych pasków, bo zabierały cały kalendarz.
+  (do 500 px) nie ma przyklejonych pasków, bo zabierały cały kalendarz. Zostaje tam tylko zdanie o braku internetu (108).
 - Okno godzin dłuższe niż 12 h przez północ (np. 20:00–16:00) wymaga potwierdzenia i ma przycisk „Zamień”;
   zmiana w ustawieniach lokalu dłuższa niż 12 h wymaga zaznaczenia „Tak, ta zmiana trwa … godz.”.
 - Kto może wziąć oddaną zmianę, liczymy jak dotąd (stanowisko o tej samej nazwie w firmie + walidator). Audyt pokazał,
@@ -685,7 +685,8 @@ Trzeci PR (ekrany kierownika, punkty 18–32):
   nie: to login, więc zgodnie ze spec zmienia go superadmin (sesje wygasają, zaproszenia trzeba wysłać ponownie).
 - Lista pracowników podaje `draft_shifts` (zmiany od dziś w nieopublikowanym szkicu); wyłączenie osoby z takimi
   zmianami pokazuje ostrzeżenie.
-- Karta lokalu bez stanowisk, zmian, obsady lub pracowników (`setup_missing`) pokazuje kroki z linkami. Gdy firma ma jedną
+- Karta lokalu bez stanowisk, zmian, obsady, pracowników (`setup_missing`) lub okresu grafiku pokazuje pięć kroków
+  ([111](#s111)). Gdy firma ma jedną
   grupę, nowy lokal domyślnie do niej trafia, a pole mówi, że lokal w grupie używa jej zasad.
 - Menu kierownika: „Lokale” i „Pracownicy” (wszyscy z lokali kierownika, z wyszukiwarką; zmiany w lokalu osoby);
   „Mój grafik” tylko dla kierownika, który sam pracuje na zmianach (`works_shifts` w `/me`). Na telefonie menu to jeden
@@ -1224,7 +1225,7 @@ asystent dopytuje pracownika (od 22.11.2026 najwyżej trzy razy z rzędu, decyzj
 - API: `MyRequestOut.question` (tylko przy `answered`), `ManagerRequestOut.asked` (`text`, `question` wiadomości,
   na którą odpowiada prośba). Nowa treść prośby („Popraw”) czyści pytanie. `assistant_misses` pokazuje odpowiedź
   razem z pierwszą wiadomością i pytaniem.
-- Czat pracownika: pytanie pogrubione pod odpowiedzią, etykieta „Asystent dopytuje”, pod najnowszym „Odpowiedz niżej.
+- Czat pracownika: pytanie pogrubione pod odpowiedzią, etykieta „Asystent dopytuje” (na stronie już bez niej, sekcja 108), pod najnowszym „Odpowiedz niżej.
   Do tego czasu niczego nie zapisuję.”, pole pisania „Odpowiedz asystentowi…”. `MyRequestOut.waiting` (pytanie bez
   odpowiedzi) i `can_answer` (po niej mniej niż 10 wiadomości tej rozmowy): okienko „Twoje prośby” wypisuje takie
   wiadomości osobno („Nie jest zapisana. Asystent pyta: …”) z „Odpowiedz” przy `can_answer`, inaczej „Napisz ją od
@@ -1604,7 +1605,7 @@ Spec: „Twoje dane”, „Oczekiwana wypłata”.
   imię, nazwisko i numer są wyszarzone; powód dobiera `whyAccountLocked` w `EmployeesScreen`.
 - Asystent: `bank_account` jest w `sent_fields.KEPT_BACK`, więc żaden odczyt go nie niesie; przewodniki mówią, gdzie wpisać
   numer, i że asystent go nie zna.
-- UI pracownika: `features/auth/MyData.tsx`, przycisk „Twoje dane” obok „Wyloguj” w nagłówku ekranów pracownika
+- UI pracownika: `features/auth/MyData.tsx`, przycisk „Twoje dane” obok tytułu ekranu (na stronie jest w nim też „Wyloguj”, 108)
   otwiera `Sheet` z imieniem, nazwiskiem i „Numer konta do wypłaty” (podpis tylko „Nieobowiązkowy”; kto widzi numer,
   mówi polityka prywatności, Piotr 30.11.2026); numer wysyła się tylko, gdy się zmienił
   (spacje się nie liczą). Kierownik: pole „Numer konta do wypłaty” w formularzu osoby (`EmployeesScreen`).
@@ -1706,7 +1707,8 @@ Spec: „Kiedy mogę”, „Prośby pracownika”.
   godzinami jest `whole_day`, dzień z własnymi godzinami zostaje (od 26.11.2026 nieaktualne: zamiast `to_mark` jest
   `_Calendar.offer`, które przycina własne godziny, a `unmarked_days` wróciło przejściowo; sekcja 45). Ekran zapisuje
   tym samym `PUT /me/calendar`: bez godzin „nie mogę”, z godzinami „mogę” (dni z `prefer_days` „chętnie”) w `windows`;
-  przycisk „Zaznacz „Mogę” do 9:00 i od 11:00”. Uwaga o „Chętnie” nie pojawia się przy prośbie z godzinami, bo
+  przycisk „Zaznacz „Mogę” do 9:00 i od 11:00” (na stronie „Zapisz w kalendarzu” pod zdaniem, co
+  zaznaczy, 108). Uwaga o „Chętnie” nie pojawia się przy prośbie z godzinami, bo
   „Chętnie” zostaje.
 - Stanowisko: `Preference.rather` → `readings` `rather` (tylko przy `avoid=false`), opis „chętniej stanowisko …
   (inne też mogą być)”. Silnik bez zmian: kara jak przy „tylko”, mniejsza przez poziom `mile_widziane`.
@@ -2329,7 +2331,7 @@ Zakres: spec.md, „Wydanie w sklepach”. Instrukcja dla Piotra: docs/mobile.md
 
 <a id="s55"></a>
 
-## 55. Znak w karcie przeglądarki (1.12.2026)
+## 55. Znak i tytuł w karcie przeglądarki (1.12.2026)
 
 Zakres: spec.md, „UX i wygląd” (Piotr: karta przeglądarki pokazywała globus zamiast znaku).
 
@@ -2345,6 +2347,11 @@ Zakres: spec.md, „UX i wygląd” (Piotr: karta przeglądarki pokazywała glob
 3. **Założenia.** Manifest ma `"display": "browser"`: skrót z ekranu telefonu otwiera stronę w przeglądarce jak
    dotąd, bez trybu osobnej aplikacji (od tego są aplikacje ze sklepów). Folder `mobile/web/` (szablon Fluttera na
    stronę) zostaje bez zmian, bo aplikacji Fluttera nie budujemy na stronę.
+4. **Tytuł.** `<title>` w `index.html` to samo „Grafikomat”. Ekran z własną nazwą dopisuje ją na początku przez
+   `usePageTitle(nazwa, ile nowych)` (`src/lib/page-title.ts`), bo wąska karta ucina koniec: „(2) Mój grafik | Grafikomat”.
+   Woła się go raz na ekran, w układzie albo w samym ekranie: ekrany pracownika w układzie `_pracownik` ([108](#s108)),
+   ekrany kierownika i zespołu w plikach tras ([110](#s110)), strony prawne w `LegalPage`. Bez nazwy nic nie robi, a po
+   wyjściu z ekranu wraca samo „Grafikomat”.
 
 <a id="s56"></a>
 
@@ -2637,7 +2644,7 @@ Druga część rundy (testy zasad, awarii, dużego lokalu, małych telefonów, a
 13. **Stała liczba zapytań na listach**: okresy lokalu (`scheduling.api._periods_out`: 39 → 14 zapytań), oddane zmiany
     (`marketplace.services`: ok. 100 → 39). Nowa lista z danymi z kilku tabel ma je czytać razem, nie w pętli.
 14. **Szeroki grafik** (`ScheduleGrid`): kolumna ma najmniejszą szerokość (`COLUMN_WIDTH_REM`), a siatka przewija się w
-    swoim oknie, z przyklejonymi dniami i nagłówkiem. „Dyspozycje” tak samo (`AvailabilityGrid`).
+    swoim oknie, z przyklejonymi dniami i nagłówkiem. „Dyspozycje” i „Godziny” stoją na `TableSheet` ([110](#s110)).
 15. **Odmowa, gdy ktoś był pierwszy**: `useLostChange` (edycja szkicu, który ktoś właśnie opublikował albo usunął) i
     `useRefusal` + `GoneRefusal` (lista, z której znika wiersz razem ze swoim błędem: oddane zmiany, zgłoszone godziny,
     zaproszenia, także „Anuluj zaproszenie”, które dotąd przy każdym błędzie milczało); w aplikacji `ui/refusal.dart`.
@@ -2839,16 +2846,16 @@ napisem, a wszystkie inne niebieskie tła (pasek „Najbliższa zmiana”) zmien
 Zakres: spec.md, „Panel i lokale”, „UX i wygląd”. Sześć zmian, każda w osobnym PR; pierwsza (krawędź przycisków w aplikacji)
 jest w sekcji 64, punkt 7.
 
-1. **Menu kierownika** (`features/manager/ManagerMenu.tsx`). `ManagerTabs` to jedna `<nav>`: od `md` rząd zakładek pod
-   nagłówkiem, na telefonie pasek na dole (`fixed`, przy telefonie położonym poziomo u góry strony, jak u pracownika).
+1. **Menu kierownika** (`features/manager/ManagerMenu.tsx`). `ManagerTabs` to jedna `<nav>`: od `md` jeden rząd zakładek pod
+   nagłówkiem z „Więcej” na końcu ([110](#s110)), na telefonie pasek na dole (`fixed`, przy telefonie położonym poziomo u góry strony, jak u pracownika).
    Pasek rysuje `TabBar` (`components/ui/tab-bar.tsx`, wspólny z ekranami pracownika, [107](#s107)), a zakładkę
    `panel-tab.ts` (wspólne z `AssistantTab`). „Lokale” ma `aria-current="true"` na ekranach
    lokalu i grupy, a `page` tylko na samej liście. `ManagerAccount` (komputer) i `ManagerMenuButton` (telefon, okno
    „Menu”) otwierają „Twoje dane” przez `MyDataSheet`. Okrągły przycisk asystenta jest dopiero od `md`.
    Paski trzymające się dołu ekranu (zapis zasad, przeciąganie w grafiku) używają `ABOVE_BOTTOM_BAR`
    (`components/ui/bottom-bar.ts`), żeby stać nad zakładkami. Testy: `ManagerMenu.test.tsx` (cały panel pod adresem).
-2. **„Lokale”** (`OverviewScreen.tsx`). `NextStep` wybiera przycisk po etapie okresu (`latest_version_status === 'draft'`
-   ma pierwszeństwo, więc poprawka opublikowanego grafiku też prowadzi do publikacji). Wypełniony jest najwyżej jeden
+2. **„Lokale”** (`OverviewScreen.tsx`). `NextStep` wybiera przycisk po etapie lokalu (`overview-stage.ts`, [110](#s110);
+   szkic ma pierwszeństwo, więc poprawka opublikowanego grafiku też prowadzi do publikacji). Wypełniony jest najwyżej jeden
    przycisk na karcie (`AskAvailabilityButton` ma `secondary`, gdy obok jest „Ułóż grafik”). Usuwanie grupy przeniesione
    do `DeleteGroup.tsx` na `/kierownik/grupa/{id}/zasady`. Testy: „has one main button for a location”,
    `DeleteGroup.test.tsx`.
@@ -2859,7 +2866,8 @@ jest w sekcji 64, punkt 7.
 4. **Obsada** (`StaffingTable.tsx`, wydzielone z `SettingsScreen.tsx`). Jedna siatka CSS dla wszystkich wierszy (`ROW`);
    poniżej `lg` nazwa stanowiska stoi nad siedmioma polami, które mieszczą się obok siebie od 320 px. W danych
    przykładowych jest 63 pól zamiast 126, a ustawienia lokalu na telefonie mają ok. 4 000 px zamiast 10 400.
-   Zapis (`PUT /locations/{id}/staffing`) i zachowywanie wpisanych, a niezapisanych liczb bez zmian.
+   Zapis (`PUT /locations/{id}/staffing`) i zachowywanie wpisanych, a niezapisanych liczb bez zmian. Przycisk zapisu
+   stoi w `SaveBar` ([111](#s111)).
 5. **„Mój grafik”.** Na stronie `Coworkers brief`, w aplikacji `_Coworkers(brief: true)` z `InlineFold(brief: true)`
    (ramka tak szeroka jak słowa): `coworkersCount` zamiast `coworkersText`, który zawsze podaje trzy nazwiska. W
    aplikacji lista osób jest teraz pod przyciskiem „Oddaj”, jak na stronie, więc ma całą szerokość karty, a czytnik
@@ -2878,7 +2886,7 @@ jest w sekcji 64, punkt 7.
      liczbę przy dniu (`DayStrip`). Miesiąc ma zawsze sześć rzędów, żeby strzałki nie uciekały spod palca; gdy ani nad
      polem, ani pod nim nie ma miejsca na cały miesiąc, kalendarz zakrywa pole. Ukryty `<input type="date">` zostaje
      tylko po to, żeby przeglądarka sprawdzała `required`, `min` i `max` tak jak dotąd.
-   - Pola `type="time"` zostają: godzinę się wpisuje. Ekran logowania pobiera przez listę krajów ok. 42 kB więcej (gzip).
+   - Pola `type="time"` zostają: godzinę się wpisuje. Zegar w polu rysują tokeny ([111](#s111)). Ekran logowania pobiera przez listę krajów ok. 42 kB więcej (gzip).
    - Testy: `chooseDate` / `openCalendar` (`src/test/date.ts`), `date-picker.test.tsx`, `select.test.tsx`.
 
 <a id="s66"></a>
@@ -2939,7 +2947,8 @@ Zakres: spec.md, „Strona główna z logowaniem”.
 3. **`/grafik-pracy`**: `frontend/grafik-pracy.html`, drugie wejście Vite (`build.rollupOptions.input`), sam HTML z klasami
    Tailwinda i `src/public-page.css`. Caddy szuka `{path}.html`, zanim odda aplikację. Wybrane zamiast renderowania
    aplikacji na serwerze: nic nowego w stosie, a treść jest w źródle strony.
-4. **Dla wyszukiwarek**: `<title>`, opis, `og:*` i dane `WebSite` w `index.html`, `SoftwareApplication` w `grafik-pracy.html`,
+4. **Dla wyszukiwarek**: opis, `og:*` i dane `WebSite` w `index.html`, `<title>`, opis, `og:*` i `SoftwareApplication`
+   w `grafik-pracy.html`. Dłuższy tytuł strony głównej jest tylko w `og:title`, bo `<title>` widać w karcie (sekcja 55).
    `public/robots.txt`, `public/sitemap.xml`, `data-nosnippet` na formularzu. `robots.txt` nie blokuje `/api`, bo bez
    odpowiedzi `GET /me` strona główna się nie pokaże. Długości i zgodność tekstów sprawdza `src/index-html.test.ts`.
 
@@ -2965,7 +2974,7 @@ Zakres: spec.md, „Kierownik zmienia dyspozycje pracowników”.
    dalej liczba. Otwiera „Kiedy mogę” na miesiącu pierwszego dnia.
 5. **Strona**: okno `features/manager/PersonAvailabilitySheet.tsx`. Kalendarz, godziny i malowanie dni są wspólne z ekranem
    pracownika (`features/availability/painting.ts`, `BrushPicker.tsx`, `DaysWithHours.tsx`, `DayHoursSheet` z `about="person"`).
-   Na telefonie przycisk „Zmień” przy osobie to sam ołówek. Okno czyta od razu wszystkie dostępne miesiące, więc strzałki
+   Otwiera je nazwisko osoby albo jej dzień. Okno czyta od razu wszystkie dostępne miesiące, więc strzałki
    (`MonthPager`, wspólny z „Kiedy mogę”) nic nie wczytują, a zmiany z kilku miesięcy idą jednym zapisem. Odpowiedź zapisu
    wchodzi do siatki od razu (`setQueryData`), zanim reszta się odświeży.
 6. **Aplikacja Flutter**: „Kierownik wpisał Twoje dyspozycje…” w „Kiedy mogę” i „Zobacz „Kiedy mogę”” przy powiadomieniu.
@@ -3177,7 +3186,7 @@ Spec: „Kierownik zmienia dyspozycje pracowników” i „Asystent kierownika�
    przygotowaniu) i okres, dla którego zapisać komplet. Kierownik widzi linie „Zmienię dyspozycje: …”; ponad 7 równych dni
    tygodnia to jedno zdanie, także gdy brakuje w nich do 3 dni (`days_words`: „w środy od … do … (51 dni, bez śr. 20.01)”).
 4. **Zapis** (`calendars.apply`, na końcu transakcji `apply_command`) idzie przez `availability.api.change_person_days`,
-   tę samą funkcję co okno „Zmień”: te same prawa, blokada osoby, zamknięte dni, `source = "manager"` i jedno
+   tę samą funkcję co okno z dniami osoby: te same prawa, blokada osoby, zamknięte dni, `source = "manager"` i jedno
    powiadomienie. Dzień, który zmienił się od `seen` na coś innego niż w planie, daje 409 i nie zapisuje się nic z planu.
 5. **Plan bez ustaleń.** Sama zmiana dyspozycji nie zależy od okresu ustaleń (`outside_agreements`), więc działa też po
    publikacji. Strona i aplikacja pozwalają ją wtedy zatwierdzić (tak samo godziny i zaproszenia). Co ekrany piszą po
@@ -3585,14 +3594,16 @@ Zakres: spec.md, „Urlopy”.
    Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
 9. **Automatyczne zatwierdzanie** (1.01.2027): `Location.leave_without_approval` (domyślnie wyłączone; tak jak
    `handover_without_approval` nie jest zasadą z katalogu, więc nie ma go w grupie lokali), zapis przez
-   `PATCH /locations/{id}`, przełączniki w „Urlopach” (`features/manager/AutomaticLeaves.tsx`), stan lokali
-   w `GET /manager/leaves` (`locations`), historia i powiadomienie przez `history.rules.tracked`. Liczy się lokal główny
+   `PATCH /locations/{id}`, przełączniki w „Urlopach” (`features/manager/AutomaticLeaves.tsx` z `components/ui/switch.tsx`;
+   zapis od razu i bez „Zapisane.”: przełącznik zostaje tam, gdzie go ustawiono, albo wraca z powodem pod spodem), stan
+   lokali w `GET /manager/leaves` (`locations`), historia i powiadomienie przez `history.rules.tracked`. Liczy się lokal główny
    osoby. `request_leave` zapisuje wtedy urlop jako zatwierdzony z `LeaveRequest.auto_approved` i pustym `decided_by`
    (decyzja kierownika zeruje ten znacznik), chyba że `services.why_it_waits` znajdzie powód, by zdecydował człowiek:
    zmianę tej osoby w te dni (wersja opublikowana albo szkic, każdy lokal firmy) albo odrzucony wcześniej urlop na
    któryś z tych dni. Powód idzie w powiadomieniu (`waits`). Ekrany pytają `services.needs_approval`
    (`leave_needs_approval` w kalendarzu, `needs_approval` w karcie asystenta), więc przycisk mówi „Tak, to urlop” albo
-   „Tak, poproś o urlop” także w starszych aplikacjach. Obie nowe kolumny mają wartość domyślną w bazie (`db_default`),
+   „Tak, poproś o urlop” także w starszych aplikacjach (na stronie „Tak, urlop” albo
+   „Poproś o urlop”, sekcja 108). Obie nowe kolumny mają wartość domyślną w bazie (`db_default`),
    więc starszy kod na tej samej bazie nadal dodaje lokale i urlopy. Aplikacja ma te same przełączniki
    (`features/manager/automatic_leaves.dart`).
 
@@ -3680,8 +3691,9 @@ starszych niż 24 godziny i całe wpisy starsze niż rok (`KEEP_ENTRY`). Kopie b
 **API i ekrany.** `GET /companies/{id}/deletions` (`waiting`: co da się przywrócić, `earlier`: 30 dni historii),
 `POST /deletions/{id}/restore` (wpis i `notes`). Na stronie, w `features/manager/`: `UndoProvider` (`Undo.tsx`) w układzie
 panelu pokazuje po usunięciu pasek „Usunięto … Cofnij” na 30 sekund (`useUndo().offer(deletionId(response), zdanie)`
-z `undo.ts`; odmowa i uwagi zostają do zamknięcia), a `DeletedScreen` to lista „Usunięte” pod `/kierownik/usuniete`,
-w menu panelu i w „Menu” na telefonie. Potwierdzenia usuwania mówią, że przez 24 godziny da się to przywrócić
+z `undo.ts`; odmowa i uwagi zostają do zamknięcia). Czas pokazuje sześć kwadracików (`MarkSquares filled`): co 5 sekund
+gaśnie jeden, bez ruchu, a czytnik ekranu ich nie czyta. `DeletedScreen` to lista „Usunięte” pod `/kierownik/usuniete`,
+w menu panelu pod „Więcej” i w „Menu” na telefonie. Potwierdzenia usuwania mówią, że przez 24 godziny da się to przywrócić
 (`CAN_RESTORE`). Aplikacja Flutter nie ma tych ekranów (grafik i stawki kierownika są „Na stronie”).
 
 **Dla asystenta** (osobna gałąź): te same funkcje z `via="assistant"`, `effects` do pytania przed usunięciem,
@@ -4387,7 +4399,7 @@ modelu: `PART=17` (rozmowy Y1–Y8, [79](#s79)).
    wniosek złożony po tej wiadomości, który obejmuje któryś z tych dni), `closed` (o żaden z dni nie da się już
    poprosić), `expired` (po 24 godzinach), a inaczej przycisk.
 4. **Przycisk** „Poproś o urlop” (u kierownika we własnym lokalu głównym „Zapisz urlop”) robi to samo co „Kiedy mogę”
-   po „Tak, poproś o urlop”: `PUT /me/calendar` z `mark`, gdy coś w nim jest, potem `POST /me/leaves` z `days`. Asystent
+   po „Poproś o urlop”: `PUT /me/calendar` z `mark`, gdy coś w nim jest, potem `POST /me/leaves` z `days`. Asystent
    sam niczego nie zaznacza i nie wysyła. Strona: `features/availability/LeaveToAsk.tsx`, aplikacja:
    `features/requests/leave_to_ask.dart`.
 5. **Zdania.** Co model napisał o samym urlopie, wycina `leave_asking.words`: co jest przygotowane i co będzie dalej,
@@ -4515,10 +4527,13 @@ i z tokenów z `styles/tokens.css`. Kolor, rozmiar pisma, promień albo cień wp
 | odpowiedź na ważne stuknięcie | `Slip` | `word` z kropką, w środku jeden fakt, `more` to, co zostało do zrobienia; `onClose` daje „Zamknij”, `attached` odrywa odcinek od kartki nad nim |
 | stan rzeczy w kilku słowach | `Tag` z `tone` | `fact` informacja, `wait` czeka, `done` gotowe, `problem` kłopot; stan grafiku bierze kolor ze `STATUS_TONE` (`manager/words.ts`) |
 | że coś trwa albo nic jeszcze nie ma | `Loading`, `EmptyState` | kwadraciki znaku (`MarkSquares`) są w środku |
+| ile zostało z krótkiego odliczania | `MarkSquares filled={n}` | sześć stojących kwadracików, `n` pełnych; słowa obok mówią resztę |
+| szeroką tabelę | `TableSheet` | przyklejony nagłówek, przewijanie w środku dopiero, gdy się nie mieści ([110](#s110)) |
 | ile osób z ilu | `PeopleSquares` | kwadrat na osobę, od 31 osób pasek; te same liczby zawsze stoją słowami obok |
 | kilka czynności pod jednym przyciskiem | `Menu` | nazwa mówi, co je łączy („Ułóż ponownie”); `hint` to jedno zdanie, `danger` usuwa; wybór wartości z listy to `Select` |
 | wybór z kilku | `.choice` na przycisku albo etykiecie z polem | wybrany zostaje wciśnięty; klasa elementu ustala tylko rozmiar i układ |
 | bilet | `Perforation`, `.torn-edge` | linia odrywania i ząbki pod czarnym paskiem („Najbliższa zmiana”); kartka bez odstępu po bokach i bez `overflow-hidden` |
+| wiersz listy, który się otwiera i zaczyna od daty | `Disclosure boxed chevronAtEnd` | strzałka stoi na końcu wiersza, więc daty są jedna pod drugą |
 | pasek nad dołem ekranu | `FloatingStrip` | „Cofnij”, „Dane mogą być stare” |
 | zakładki ekranów | `TabBar`, `TabWords`, `tab-look.ts` | punkt 5 |
 
@@ -4545,7 +4560,8 @@ miesięcy). Największe mają cieńszą linię (`stroke-width` 1.75), żeby wszy
 miejsca brak, słowo się łamie (`TabWords` zna miejsce podziału, a czytnik ekranu dostaje je w całości), a pismo rośnie najwyżej
 do 5% szerokości. Wysokość paska jest mierzona i trafia do `--bottom-bar`, a z niej liczą się `ABOVE_BOTTOM_BAR`, `FloatingStrip`
 i miejsce na końcu strony. Tam, gdzie zakładki są u góry, zmienna wynosi 0. Zmierzone: 65 px zwykle, 76–78 px przy 288 px
-szerokości, 97–101 px przy tekście ×1,5. Zakładki mieszczą się od 288 px, a przy tekście ×1,5 od 360 px (kierownik od 320).
+szerokości, 97–101 px przy tekście ×1,5. Zakładki mieszczą się od 288 px, a przy tekście ×1,5
+pracownik od 288 px (bo i jego ekrany się w nich mieszczą, [108](#s108)), a kierownik od 320.
 
 **6. Przycisk asystenta w rogu** nie zasłania przycisków na końcach wierszy: `CLEAR_OF_FAB` (`bottom-bar.ts`) zostawia po
 prawej miejsce na niego, gdy okno jest za wąskie na margines i rozmowa jest zamknięta (`--fab-room`).
@@ -4577,6 +4593,98 @@ Założenia:
 2. Włączony przełącznik i licznik nowych rzeczy na zakładce zostają pełne niebieskie: nie są wybranymi kafelkami.
 3. Ikony telefonu i znak Grafikomatu mają dalej jaśniejsze tło sprzed zmiany (`scripts/app-icons.mjs`), bo sklepy i ekrany
    startowe już je mają.
+
+<a id="s108"></a>
+
+## 108. Ekrany pracownika na stronie (1.01.2027)
+
+Zakres: spec.md, „Pracownik”, „Urlopy”, „Okno rozmowy” i „Logowanie i zaproszenia”. To opis strony. Aplikacja na
+telefon ma te same funkcje i jeszcze wcześniejsze układy oraz nazwy; co ją różni, mówi punkt 9.
+
+**1. Nagłówek** (`routes/_pracownik.tsx`). `TABS` ma jedną nazwę na zakładkę i tytuł ekranu, więc ekran nie pisze
+tytułu sam. Zakładki stoją w kodzie przed nagłówkiem: na komputerze są nad nim, a na telefonie i tak na dole. Obok
+tytułu jest `MyAccountButton` (`features/auth/MyData.tsx`): arkusz „Twoje dane” z imieniem i firmą u góry, a na dole
+„Wyloguj” nad „Usuń konto”. Nieudane wylogowanie mówi o tym w tym samym arkuszu. Poniżej 360 px przycisk traci ikonę,
+a gdy najdłuższe słowo tytułu się obok niego nie mieści, schodzi pod tytuł. Ten sam przycisk ma ekran zaproszeń osoby,
+która nigdzie jeszcze nie pracuje.
+
+**2. Nazwa karty przeglądarki** ([55](#s55), punkt 4): „(2) Mój grafik | Grafikomat” z układu `_pracownik` (liczba z
+`useUnreadNotifications`), a ekran zaproszeń nazywa się sam: „Zaproszenia do pracy”.
+
+**3. „Mój grafik”** (`features/schedule/`)
+
+- `NextShift.tsx`: bilet najbliższej zmiany i `BlankTicket`, ten sam bilet bez zmiany. Obok „Dzisiaj” stoi powód:
+  „grafiku jeszcze nie ma”, „wolne” albo „po pracy”. Kto już tu pracował, czyta „Nie masz teraz kolejnej zmiany”.
+- `UpcomingList.tsx` rysuje wiersze z `rows.ts`: `week` (z sumą zmian i godzin całego tygodnia, także najbliższej i
+  minionych), `shift`, `off` i `unpublished`. Wiersz zmiany to `Disclosure boxed chevronAtEnd`. Zwinięty ma datę,
+  godziny, kreskę, stanowisko z nazwą zmiany, inny lokal, `HoursNote` (wcześniejsze godziny, zgłoszenie) i etykietę
+  oddawania. Dzień z powiadomienia (`?dzien=`) otwiera się sam. Przy powiększonym tekście godziny schodzą pod datę.
+- `DayLine.tsx`: kreska doby, `start` i `end` jako „HH:MM”. Koniec nie później niż początek to następny dzień: dwa
+  kawałki, ucięte prosto przy północy. Jest atramentowa, bo niebieski znaczy „da się stuknąć”, a czerwień i zieleń to
+  dyspozycje. Czytnik ekranu ją pomija. Używa jej tylko „Mój grafik”.
+- `coworkers.ts`: `coworkerGroups` dzieli `coworker_shifts` według wspólnych godzin, także przy zmianie przez północ
+  (godziny osób przychodzą bez daty, więc liczy się dzień z dłuższym wspólnym czasem). Kolejność: cała zmiana, „Do …”,
+  „Od …”, „Od … do …”. `coworkersText` składa z tego zdanie, najwyżej z trzema nazwiskami.
+- `ShiftParts.tsx`: to, co bilet i otwarty wiersz mają wspólne. Oddawana zmiana to `Note` ze stanem i przycisk „Jednak
+  nie oddaję”, który otwiera `GiveAwaySheet` z „Zatrzymaj zmianę” i „Oddawaj dalej”.
+- Miesiąc, który ma 0 godzin, nie ma sumy.
+
+**4. „Kiedy mogę”** (`features/availability/`)
+
+- `AvailabilityBar.tsx`: przyklejony pasek z odpowiedziami na stuknięcia, pędzlem i `SendToManager`. Po wysłaniu w
+  miejscu przycisku zostaje zdanie z okresem (`periodFor` w `lib/dates.ts`: „luty” albo „1–7 lutego” po „na”). Na
+  niskim ekranie (do 500 px) pasek przewija się ze stroną, a przyklejone zostaje samo `WaitingForInternet`.
+- `once-saved.ts`: `useOnceSaved(status, akcja)`. „Wyślij kierownikowi” i „Poproś o urlop” naciśnięte w trakcie zapisu
+  dni czekają na jego koniec, zamiast blednąć po każdym zaznaczonym dniu. Gdy zapis się nie uda, naciśnięcie przepada,
+  a ekran każe zapisać jeszcze raz.
+- `PeriodNote.tsx`: jedno zdanie z terminem albo „Wysłane 1 stycznia. …”. Gdy dyspozycje wpisał kierownik, mówi to
+  (`by_manager`).
+- `ClosedDays.tsx`: `ClosedNote` nad kalendarzem i `ClosedAnswer` po stuknięciu (`WhyClosed`: brak dostępu firmy,
+  minął, w przygotowaniu, opublikowany, urlop). Zamknięta komórka ma `aria-disabled`, a nie `disabled`, żeby
+  stuknięcie doszło do `onClosed` w `AvailabilityCalendar`. Kalendarz kierownika nie podaje `onClosed` i działa jak
+  dotąd.
+- `MyLeaves.tsx`: `LeaveQuestion` zajmuje jedną linię, a `LeaveAnswer` bierze słowa ze `status` odpowiedzi serwera, bo
+  urlop może czekać mimo automatycznego zatwierdzania ([86](#s86), punkt 9). Odpowiedź stoi do następnego stuknięcia.
+- `MonthPager` ma `busy` i na skraju zakresu chowa strzałkę, zostawiając jej miejsce.
+
+**5. Powiadomienia** (`features/notifications/target.ts`): `targetOf` robi z `NotificationOut.path` i rodzaju link i
+napis jednego przycisku. Nowy rodzaj dostaje napis sam: po ekranie, na który prowadzi. Do `ONE_SHIFT` dopisuje się go
+tylko wtedy, gdy mówi o jednej zmianie tej osoby. Nowy ekran kierownika potrzebuje nazwy w `MANAGER_SCREENS`.
+
+**6. Zaproszenia i kod.** `MyInvitationOut.first_name` to imię, które wpisał kierownik (bez nazwiska: wystarczy, żeby
+poznać, że to do Ciebie). Ekran pokazuje je tylko osobie bez własnego imienia. Ekran kodu (`LoginScreen.tsx`) ma
+„Zmień numer telefonu” pod zdaniem o numerze, a licznik albo „Wyślij kod jeszcze raz” pod polem kodu.
+
+**7. Rozmowa z asystentem** (`features/availability/`)
+
+- `ChatStart.tsx`: gotowe początki (`STARTERS`), które wpisują tekst w pole i niczego nie wysyłają.
+  `AboutRequests.tsx`: „O prośbach i Twoich danych” w krótkich częściach z nagłówkami; część przewija się sama, więc
+  nie wypycha rozmowy z ekranu.
+- `RequestStatus` dostaje karty jako `cards` i stawia je zaraz pod odpowiedzią, przed pytaniem i przed „Niech
+  przeczyta kierownik”. Nowa karta idzie do `cards`, nie pod spód.
+- `request-words.ts`: `scheduleWords` mówi, co uwzględni układanie grafiku, a `cannotMarkWords`, co zaznaczy „Zapisz w
+  kalendarzu”. Godziny, w których ktoś nie może, liczą się tylko z kalendarza. Gdy jest pod nimi przycisk, mówi o tym
+  tylko zdanie przy przycisku. Słowo „generator” nie pada.
+- Rozmowa, której nie udało się wczytać, mówi to i daje „Spróbuj jeszcze raz”, zamiast wyglądać na pustą.
+
+**8. Wąski ekran.** Sprawdzone przy 390, 360, 320 i 288 px, a przy 320 i 288 px także z tekstem ×1,5: nic nie wychodzi
+poza ekran, więc i zakładki zostają na miejscu. Co pęka pierwsze, to tekst, który się nie łamie. Godziny i nazwy dni
+rosną więc najwyżej do ułamka szerokości (`text-[length:min(var(--text-…),…vw)]`), a wiersze z datą łamią się całymi
+częściami.
+
+**9. Czego aplikacja na telefon jeszcze nie ma**: wierszy, które się otwierają, kreski doby, grup „Z Tobą”, sumy
+tygodnia, przyklejonego „Wyślij kierownikowi”, odpowiedzi po stuknięciu w zamknięty dzień, przycisku z `path` na
+liście powiadomień, gotowych początków rozmowy i kart przed „Niech przeczyta kierownik”. Ma wcześniejsze napisy:
+„Oddaj” przy kolejnych zmianach, „Tak, poproś o urlop”, „Tak, to urlop”, „Odrzucam”, „Zaznacz „Mogę” do 9:00 i od
+11:00”. Dlatego przewodnik asystenta (`llm.EMPLOYEE_GUIDE`) podaje oba, a `TestGuides` szuka ich na stronie i w
+aplikacji.
+
+Założenia:
+1. Tytuł ekranu to „Kiedy mogę”, jak zakładka, a nie „Kiedy mogę pracować”: mieści się w jednej linii obok „Twoje
+   dane”.
+2. Zatrzymanie oddawanej zmiany pyta jeszcze raz, bo zgłoszenie chętnej osoby wtedy przepada.
+3. Przy najbliższej zmianie „Oddaj tę zmianę” zostaje na wierzchu. To najczęstsza zmiana do oddania i nie ma jej na
+   liście poniżej.
 
 <a id="s109"></a>
 
@@ -4632,3 +4740,100 @@ który mówi o poprawce szkicu opublikowanego grafiku, bierze je stamtąd.
 Założenia:
 1. Strona zostaje na 1240 px. Szersza siatka wymagałaby innej szerokości dla całego panelu kierownika.
 2. Karta nie mówi, ile braków zniknie po wpisaniu danej osoby: na liście jednej zmiany ta liczba jest zawsze taka sama.
+
+<a id="s110"></a>
+
+## 110. Ekrany kierownika: dyspozycje, „Lokale”, „Godziny” i menu (1.01.2027)
+
+Zakres: spec.md, „Panel i lokale”, „Zbieranie dyspozycji”, „Cofanie usunięć”. Wszystko na stronie, w `features/manager/`. API jest
+bez zmian.
+
+1. **Siatka dyspozycji** (`AvailabilityGrid.tsx`). Stan dnia daje `availability-days.stateOf`: `unknown` to dzień `neutral` bez
+   godzin i bez wpisu kierownika u osoby bez `submitted_at`. Serwer wysyła wtedy zwykłe „mogę”, bo tak liczy je generator.
+   Klasa `avail-unknown` w `tokens.css`. `countCannot` liczy wiersz „Nie może (z N)”; trudny dzień to co najmniej jedna
+   trzecia osób (`HARD_SHARE`). Nazwisko i każda komórka otwierają `PersonAvailabilitySheet`.
+   Na telefonie ekran pokazuje zamiast tabeli `AvailabilityDayList.tsx`: pasek dni z „Grafiku” (`DayStrip` z `counts`, czyli
+   słowami przy liczbie) i osoby dnia w grupach od „Chętnie” do „Nie może”.
+2. **`TableSheet`** (`components/ui/table-sheet.tsx`) to kartka na szeroką tabelę. Gdy tabela się mieści, kartka ma jej wysokość,
+   a nagłówek `sticky top-0` trzyma się okna, więc strona ma jeden pasek przewijania. Gdy się nie mieści, kartka przewija
+   się sama w obie strony, najwyżej do 85% wysokości okna. `width` to szerokość, którą tabela chciałaby mieć: kartka wychodzi
+   wtedy poza kolumnę strony na marginesy (`into-margins`), a otwarta rozmowa z asystentem zabiera jej swoje miejsce
+   (`--chat-room`). Zmierzone: 28 dni i nazwiska widać od 1280 px, przy 1024 px 21–22 dni.
+3. **„Komplet.”** Gdy nikogo nie brakuje, a grafiku jeszcze nie ma, `AvailabilityScreen` pokazuje odcinek (`Slip`) z „Ułóż
+   grafik”. Przycisk otwiera to samo okno co na „Grafiku” (`periodTarget` w `periods.ts`).
+4. **„Lokale”** (`overview-stage.ts`, bez Reacta). `standingOf(location, today)` mówi, o którym okresie jest wiersz (bieżący,
+   dopóki jego grafik nie wyszedł, potem `next_period`), na jakim etapie (`STAGES`) i jaki jest drugi okres. Kolejność `STAGES`
+   to kolejność listy, a w jednym etapie zostaje kolejność z serwera, czyli po nazwie. Układanie w toku stoi tam, gdzie
+   stało „Ułóż grafik”. `OverviewScreen` zapamiętuje kolejność z pierwszego odczytu po otwarciu ekranu, więc odświeżenie nie
+   przesuwa wiersza spod palca. `overviewSentence` składa zdanie z tych samych etapów. Przycisk w wierszu wybiera na ekranie
+   lokalu okres, o którym wiersz mówi (`choosePeriod`). Lokal przed pierwszym grafikiem ma etap `setup` i zamiast wiersza
+   pięć kroków ([111](#s111)): `useSettingUp` decyduje o tym raz, dla karty, kolejności i zdania na górze.
+5. **„Godziny”**: jedna tabela (`HoursTable`) dla „Cały miesiąc” i „Tygodnie”, `tbody` na główny lokal osoby
+   (`home_location_name`; nazwa lokalu dopiero, gdy jest ich więcej niż jeden). Liczby i CSV bez zmian. Bez sum lokali, bo godziny
+   osoby z kilku lokali nie należą tylko do głównego, a takie sumy różniłyby się od podziału w kolumnie obok.
+6. **Menu** (`ManagerMenu.tsx`). `RARE` to rzadsze miejsca: na komputerze pod „Więcej” (Radix Popover ze zwykłymi linkami), na
+   telefonie w „Menu”. Rząd nigdy się nie łamie: wielkość słów i ikony zależą od szerokości samego rzędu (`@container`
+   w `panel-tab.ts`), bo rozmowa zabiera mu miejsce. Sprawdzone od 768 do 1440 px, także z otwartą rozmową i z „9+” w czterech
+   zakładkach. Nowa zakładka musi przejść ten sam pomiar albo trafia do `RARE`.
+7. **Nazwa karty przeglądarki** ([55](#s55), punkt 4): `usePageTitle` w pliku trasy, a na ekranach lokalu
+   `useLocationTitle(screen, locationId)`: „Bibice · Grafik | Grafikomat”. Lokal jest pierwszy, bo wąska karta ucina koniec,
+   a to po nim rozróżnia się kilka otwartych kart. `LocationLayout` nie nazywa karty: jego efekt działa po efekcie ekranu
+   i zastąpiłby nazwę.
+8. **Nazwa okresu**: `periodName` (`lib/dates.ts`) i to samo na serwerze `core/months.period_name`, używane w „Usuniętych”,
+   „Historii zmian”, ustaleniach i podglądzie zasad: „luty 2027”, „1–7 lutego 2027”, „28 grudnia 2026 – 3 stycznia 2027”.
+   Obie mają w testach te same przykłady. Plany i kontekst asystenta piszą dalej daty liczbami, bo czyta je model.
+
+Testy: `availability-days.test.ts`, `AvailabilityGrid.test.tsx`, `AvailabilityScreen.test.tsx`, `table-sheet.test.tsx`,
+`overview-stage.test.ts`, `OverviewScreen.test.tsx`, `HoursScreen.test.tsx`, `ManagerMenu.test.tsx`, `Undo.test.tsx`,
+`page-title.test.ts`, `dates.test.ts`, `tests/test_months.py`.
+
+Założenia:
+1. Próg trudnego dnia (jedna trzecia osób) jest stały. Nie patrzy na obsadę dnia, bo siatka jej nie zna; braki pokazuje
+   „Grafik” po ułożeniu.
+2. Menu na telefonie zostało takie jak było: pięć zakładek na dole, reszta w „Menu”.
+3. Aplikacja na telefon ma dalej „Godziny” bez podziału na lokale.
+
+<a id="s111"></a>
+
+## 111. Pierwsza godzina w nowej firmie (1.01.2027)
+
+Od rejestracji do pierwszego opublikowanego grafiku. Spec: „Firma, lokale i ludzie”, „Ustawienia lokalu”, „Pracownicy”,
+„Zapraszanie wielu osób naraz”, „Zbieranie dyspozycji”. API bez zmian: wszystko liczy się z pól, które już były. Testy:
+`first-steps.test.ts`, `FirstSteps.test.tsx`, `crew-message.test.ts`, `CrewMessage.test.tsx`, `AskAvailabilityButton.test.tsx`,
+`FirstPeriod.test.tsx`, `anchor.test.tsx`, `OverviewScreen.test.tsx`, `SettingsScreen.test.tsx`, `EmployeesScreen.test.tsx`,
+`CompanySetupScreen.test.tsx`.
+
+1. **Pięć kroków** (`features/manager/first-steps.ts`). `STEPS` to jedyna lista: klucz, numer, tytuł, napis przycisku, ekran
+   i miejsce na nim. Czytają ją „Lokale”, pasek w lokalu i „Wdrożenie” zespołu (`team/CompanySetupScreen.tsx`), więc słowa są te same.
+   Cztery pierwsze klucze to `setup_missing` z `staffing/setup.py`, a piąty (`period`) to `LocationSummaryOut.period` równe `null`:
+   lokal nie miał jeszcze żadnego okresu. `stepsOf` mówi, które kroki są zrobione i który jest teraz, a `afterSteps`, co robić po
+   piątym (prośba o dyspozycje, układanie, szkic, publikacja).
+2. **Kiedy kroki widać.** `useBeforeFirstSchedule` czyta okresy lokalu (`GET /locations/{id}/periods`) i sprawdza, czy któryś był
+   opublikowany (`status` albo `published_version_id`). Gdy był, nie pyta już o to ponownie, więc kroki nie wracają na otwartej
+   stronie. „Lokale” pytają przez `useSettingUp` tylko o lokale, które mają okres i braki, a gotowe nie kosztują nic.
+   W pamięci przeglądarki nic nie zostaje. Lokal tylko do odczytu (wygasły dostęp) nie ma paska ani przycisków.
+3. **Części** (`FirstSteps.tsx`). `FirstStepsCard` na „Lokalach”: `main` dla pierwszego nowego lokalu (cały, z jedynym głównym
+   przyciskiem), pozostałe w jednej linijce. `FirstStepsStrip` w `LocationLayout` pod zakładkami. `NextStepLink` po zapisaniu
+   obsady („Dalej: zaproś pracowników”). Dane są z tego samego zapytania co „Lokale”, więc pasek i karta mówią to samo.
+4. **Link do miejsca na ekranie.** `Anchor` (`components/ui/anchor.tsx`) ma `id` z adresu (`#zmiany`, `#obsada`, `#zapros`): przewija,
+   otwiera zwiniętą sekcję w środku i ustawia tam fokus, więc czytnik ekranu też trafia na miejsce.
+5. **Wiadomość dla pracowników** (`crew-message.ts`, `CrewMessage.tsx`). `<CrewMessage kind names period />`, `kind`: `invited`
+   (po zaproszeniu), `asked` (po prośbie o dyspozycje), `published` (po publikacji). Nazwiska (`names`) widać tylko na ekranie.
+   Wiadomość wychodzi poza Grafikomat, więc ma tylko adres strony (`window.location.origin`), dni i termin, a test pilnuje, że nie ma w
+   niej nazwisk ani numerów. Po udanym `navigator.clipboard.writeText` jest „Skopiowane.”, a bez schowka (http, stara
+   przeglądarka) pole z zaznaczonym tekstem.
+6. **Prośba, której nikt nie widzi.** Gdy `not_joined` równa się `employees` (na „Dyspozycjach”: wszyscy w siatce mają `invited`),
+   ekran nie pisze „Prośba wysłana”, tylko że prośba czeka. Serwer zapisuje ją tak samo ([106](#s106), punkt 7).
+7. **Ustawienia lokalu** (`SettingsScreen.tsx`). Otwarte są stanowiska, zmiany i obsada, a zwinięte „Obsada w wybrane dni”, „Dni
+   zamknięcia”, „Dane lokalu” i „Archiwum i usuwanie”. Jedyny główny przycisk to „Zapisz obsadę”, gdy są niezapisane zmiany. Stoi
+   w `SaveBar` (`SaveBar.tsx`, też w „Zasadach”): trzyma się dołu okna, dopóki jest coś do zapisania albo do powiedzenia.
+8. **Pola godzin** to dalej `<input type="time">`: pisanie, klawiatura i zegar telefonu zostają systemowe. `tokens.css` rysuje tylko
+   ikonę zegara jak w pozostałych polach. Zapis 12- albo 24-godzinny wybiera przeglądarka ze swojego języka, a nie strona.
+9. **Rejestracja** (`RegisterCompanyScreen.tsx`): kod dostępu jest pod „Mam kod dostępu”, a przy kolejnej firmie, która nie ma okresu
+   próbnego, od razu na wierzchu. Pusty panel (`OverviewScreen`) ma jeden przycisk „Nowy lokal”.
+
+Założenia:
+1. Okres grafiku jest krokiem po pracownikach, choć serwer pozwala dodać go wcześniej: bez ludzi nie ma kogo prosić o dyspozycje.
+2. „Dalej” po zapisaniu obsady prowadzi na inny ekran, więc jest przyciskiem w pasku zapisu, a nie samoczynnym przejściem.
+3. Gdy ktoś usunie jedyny opublikowany grafik lokalu, a żadna jego zmiana się nie zaczęła, kroki wrócą po odświeżeniu strony:
+   w okresach nie ma wtedy śladu publikacji. To ten sam stan, co przed pierwszym grafikiem.

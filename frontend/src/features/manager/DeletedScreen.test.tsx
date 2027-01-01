@@ -11,7 +11,7 @@ const NOW = new Date(2026, 11, 31, 15, 0)
 const draft = {
   id: 'd1',
   kind: 'schedule',
-  title: 'Szkic grafiku na 1.01.2027 – 31.01.2027 (wersja 2)',
+  title: 'Szkic grafiku na styczeń 2027 (wersja 2)',
   location_id: 'l1',
   location_name: 'Rynek',
   via: 'screen',
@@ -36,7 +36,7 @@ const rate = {
 const restored = {
   ...draft,
   id: 'd3',
-  title: 'Okres grafiku 1.02.2027 – 28.02.2027',
+  title: 'Okres grafiku: luty 2027',
   can_restore: false,
   deleted_at: new Date(2026, 11, 28, 9, 30).toISOString(),
   restored_at: new Date(2026, 11, 28, 9, 45).toISOString(),

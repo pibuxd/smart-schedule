@@ -43,7 +43,7 @@ export function LeavesScreen() {
       ) : data.pending.length + data.approved.length + data.rejected.length === 0 ? (
         <EmptyState title="Nikt nie prosi teraz o urlop">
           <p className="m-0">
-            Gdy pracownik zaznaczy „nie mogę” na dni, o które nie było jeszcze prośby o dyspozycje, zapytamy go, czy to
+            Gdy pracownik zaznaczy „nie mogę” na dni, o które nie było jeszcze prośby o dyspozycje, Grafikomat zapyta go, czy to
             urlop. Jeśli tak, zobaczysz go tutaj.
           </p>
         </EmptyState>

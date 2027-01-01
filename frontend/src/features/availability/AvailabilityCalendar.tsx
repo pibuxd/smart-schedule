@@ -24,6 +24,9 @@ type Press = {
   week: { middle: number; height: number } | null
 }
 
+/** Seven columns have little room: with enlarged text small words grow only as far as their day. */
+const FITS_DAY = 'text-[length:min(var(--text-cell),4.2vw)] leading-none'
+
 const dayAt = (x: number, y: number) => document.elementFromPoint?.(x, y)?.closest<HTMLElement>('[data-date]') ?? null
 
 /** The day a press points at, there and everywhere between it and the last point. */
@@ -63,6 +66,7 @@ export function AvailabilityCalendar({
   leave,
   onPaint,
   onStroke,
+  onClosed,
 }: {
   start: string
   end: string
@@ -70,13 +74,15 @@ export function AvailabilityCalendar({
   from?: string
   marks: Marks
   disabled: boolean
-  /** Days that cannot be changed (past days, days with an arranged schedule): dimmed, nothing marks them. */
+  /** Days that cannot be changed (past days, days with an arranged schedule): flat, nothing marks them. */
   locked?: Set<string>
   /** Days of a waiting or approved leave: labelled, nothing marks them until it is withdrawn. */
   leave?: Set<string>
   /** Called for each day as the finger passes, so it changes colour at once. */
   onPaint: (date: string) => void
   onStroke: () => void
+  /** A tap on a day nothing marks: the screen says why. */
+  onClosed?: (date: string) => void
 }) {
   const grid = useRef<HTMLDivElement>(null)
   const press = useRef<Press | null>(null)
@@ -162,7 +168,7 @@ export function AvailabilityCalendar({
           <div
             key={name}
             role="columnheader"
-            className={cn('pb-0.5 text-center text-xs font-semibold', i > 4 ? 'text-ink' : 'text-ink-muted')}
+            className={cn('pt-0.5 pb-1 text-center font-semibold', FITS_DAY, i > 4 ? 'text-ink' : 'text-ink-muted')}
           >
             {name}
           </div>
@@ -182,7 +188,8 @@ export function AvailabilityCalendar({
                 onLeave={onLeave}
                 onClick={(event) => {
                   // A tap, the keyboard (no `detail`) or a screen reader: mark this one day.
-                  if (off || onLeave || (painted.current && event.detail !== 0)) return
+                  if (off || onLeave) return onClosed?.(date)
+                  if (painted.current && event.detail !== 0) return
                   onPaint(date)
                   onStroke()
                 }}
@@ -225,16 +232,19 @@ function DayCell({
           'grid h-full min-h-16 w-full min-w-0 cursor-pointer grid-rows-[auto_1fr_auto] justify-items-center rounded-sm border-2 px-0 py-1',
           'transition-colors duration-(--dur-press)',
           (disabled || onLeave) && 'cursor-default',
-          disabled && 'opacity-45',
+          // Not faded (the number and the mark of the state must stay readable), only without the look of a control.
+          disabled && 'border border-line bg-paper',
         )}
         onClick={onClick}
       >
-        <span className="text-base leading-tight font-extrabold text-ink">{day.getDate()}</span>
+        <span className={cn('text-base leading-tight font-extrabold', disabled ? 'text-ink-muted' : 'text-ink')}>
+          {day.getDate()}
+        </span>
         <span className="self-center">
           <StateIcon state={mark.state} size={hours || onLeave ? 16 : 20} />
         </span>
-        {onLeave && <span className="text-cell font-semibold">urlop</span>}
-        {hours && !onLeave && <span className="text-center text-cell font-semibold">{hours}</span>}
+        {onLeave && <span className={cn('font-semibold', FITS_DAY)}>urlop</span>}
+        {hours && !onLeave && <span className={cn('text-center font-semibold', FITS_DAY)}>{hours}</span>}
       </button>
     </div>
   )
