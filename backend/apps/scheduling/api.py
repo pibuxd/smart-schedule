@@ -765,6 +765,10 @@ class VersionOut(Schema):
     notes: list[str]
     # Arranged with "Ułóż z widełkami": the screen then does not suggest trying it (docs/plan.md section 97).
     with_flex: bool
+    # What a schedule with moved hours breaks of the ordinary rules about people's time (sentences with names, worked
+    # out now): by the shifts that moved, and by the others. Empty when nothing moved.
+    flex_broken: list[str]
+    flex_broken_elsewhere: list[str]
     history: list[VersionSummaryOut]
     # An older draft the manager can go back to ("Wróć do tej wersji").
     restorable: bool
@@ -1099,6 +1103,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         to_fix,
         what_goes,
     )
+    from engine.flex import broken_with_moved
     from engine.problem import period_hours
 
     version, problem = loaded.version, loaded.problem
@@ -1152,6 +1157,8 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
             )
         )
     notes = list((version.scores or {}).get("notes", []))
+    moved = (version.scores or {}).get(MOVED)
+    flex_broken, flex_broken_elsewhere = broken_with_moved(loaded.report, location_id, moved) if moved else ([], [])
     position_ids = {str(s.position) for s in problem.slots}
     unmet, unmet_count = _unmet_requests(loaded)
     stopping = stops_publishing(loaded)
@@ -1186,6 +1193,8 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
         unmet_request_count=unmet_count,
         notes=notes,
         with_flex=version.from_run is not None and version.from_run.flex is not None,
+        flex_broken=flex_broken,
+        flex_broken_elsewhere=flex_broken_elsewhere,
         history=_history(version),
         restorable=version.status == ScheduleVersion.Status.SUPERSEDED and not restore_refusal(version),
         deletes=what_goes(version),

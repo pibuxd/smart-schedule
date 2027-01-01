@@ -15363,6 +15363,20 @@
             "title": "With Flex",
             "type": "boolean"
           },
+          "flex_broken": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flex Broken",
+            "type": "array"
+          },
+          "flex_broken_elsewhere": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Flex Broken Elsewhere",
+            "type": "array"
+          },
           "history": {
             "items": {
               "$ref": "#/components/schemas/VersionSummaryOut"
@@ -15424,6 +15438,8 @@
           "unmet_request_count",
           "notes",
           "with_flex",
+          "flex_broken",
+          "flex_broken_elsewhere",
           "history",
           "restorable",
           "deletes",

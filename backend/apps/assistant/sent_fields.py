@@ -171,7 +171,7 @@ _SENT = {
     "VersionOut": (
         "id number status created_at published_at editable period location_id location_name scores shifts employees "
         "positions hard_problems accepted_problems rules unmet_requests unmet_request_count notes history "
-        "restorable deletes today changed_people not_joined with_flex"
+        "restorable deletes today changed_people not_joined with_flex flex_broken flex_broken_elsewhere"
     ),
     "VersionShiftOut": (
         "id date start_time end_time hours shift_type_id shift_type_name position_id position_name employee_id "

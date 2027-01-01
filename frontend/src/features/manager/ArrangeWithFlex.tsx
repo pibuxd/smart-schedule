@@ -1,10 +1,11 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { MoveHorizontal } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useId, useState } from 'react'
 
-import type { FlexIn, GenerationRunOut } from '../../api/generated/model'
+import type { FlexIn, GenerationRunOut, VersionOut } from '../../api/generated/model'
 import { useGenerateSchedule } from '../../api/generated/scheduling/scheduling'
 import { Button } from '../../components/ui/button'
+import { Disclosure } from '../../components/ui/disclosure'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { InlineError, Note } from '../../components/ui/status'
@@ -120,7 +121,7 @@ function FlexSheet({
       <div className="grid gap-4">
         <p className="m-0">
           Tam, gdzie przy zwykłych godzinach zostaje zmiana bez obsady, przesuniemy godziny zmian. Lokal będzie otwarty
-          tak samo, a zasady lokalu obowiązują jak zawsze.
+          tak samo. Zasad „bez wyjątków” nie złamiemy, a zwykłą zasadę tylko wtedy, gdy dzięki temu ktoś weźmie zmianę.
         </p>
         <SelectField
           label="O ile najwyżej przesunąć godziny"
@@ -159,8 +160,8 @@ function FlexSheet({
           </p>
         )}
         <p className="m-0 text-sm text-ink-muted">
-          Dostaniesz szkic do poprawek, a przesunięte godziny opiszemy w „Uwagach” pod grafikiem. Przypięte zmiany,
-          osoby wpisane mimo przeszkód i minione dni zostaną bez zmian.
+          Dostaniesz szkic do poprawek. Pod grafikiem zobaczysz, które godziny się przesunęły i co ten grafik łamie.
+          Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostaną bez zmian.
         </p>
         {wrong && <InlineError>Najkrótsza zmiana nie może być dłuższa niż najdłuższa.</InlineError>}
         {generate.isError && <InlineError>{errorMessage(generate.error, NETWORK_PROBLEM)}</InlineError>}
@@ -182,5 +183,69 @@ export function FlexNotice({ holes, children }: { holes: number; children: React
       </Note>
       {children}
     </section>
+  )
+}
+
+/** So many broken rules stay in view; the rest unfolds. */
+const BROKEN_SHOWN = 8
+
+/**
+ * Under a schedule whose hours moved: what it breaks of the ordinary rules about people's time, who and when. First what
+ * the moved shifts break, then the others. Only for information, worked out from the schedule as it is now, so it
+ * changes with the manager's own changes.
+ */
+export function FlexBroken({
+  data,
+}: {
+  data: Pick<VersionOut, 'flex_broken' | 'flex_broken_elsewhere' | 'shifts'>
+}) {
+  const titleId = useId()
+  if (!data.shifts.some((shift) => shift.moved_hours)) return null
+  const moved = data.flex_broken
+  const others = data.flex_broken_elsewhere
+  return (
+    <section aria-labelledby={titleId} className="grid gap-2">
+      <h2 id={titleId} className="m-0 text-lg font-extrabold">
+        Co łamie ten grafik z widełkami
+      </h2>
+      {moved.length + others.length === 0 && (
+        <p className="m-0 text-ink-muted">Nic. Ten grafik trzyma się zasad o czasie pracy i odpoczynku.</p>
+      )}
+      {moved.length > 0 && (
+        <>
+          <p className="m-0 font-semibold">Zmiany z przesuniętymi godzinami:</p>
+          <BrokenList items={moved.slice(0, BROKEN_SHOWN)} />
+          {moved.length > BROKEN_SHOWN && (
+            <Disclosure summary={`Pokaż pozostałe (${moved.length - BROKEN_SHOWN})`}>
+              <BrokenList items={moved.slice(BROKEN_SHOWN)} />
+            </Disclosure>
+          )}
+        </>
+      )}
+      {others.length > 0 && moved.length === 0 && (
+        <p className="m-0">Zmiany z przesuniętymi godzinami trzymają się zasad.</p>
+      )}
+      {others.length > 0 &&
+        (moved.length + others.length > BROKEN_SHOWN ? (
+          <Disclosure summary={`Pozostałe zmiany (${others.length})`}>
+            <BrokenList items={others} />
+          </Disclosure>
+        ) : (
+          <>
+            <p className="m-0 font-semibold">Pozostałe zmiany:</p>
+            <BrokenList items={others} />
+          </>
+        ))}
+    </section>
+  )
+}
+
+function BrokenList({ items }: { items: string[] }) {
+  return (
+    <ul className="m-0 grid list-disc gap-1 pl-5 marker:text-ink-muted">
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
   )
 }

@@ -78,7 +78,7 @@ import { dayAndMonth, parseDate, shortTime, weekdayIndex, weekdayShort } from '.
 import { dragWords } from '../../lib/drag-words'
 import { useChatPeriod } from './assistant-drawer'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
-import { FlexButton, FlexNotice } from './ArrangeWithFlex'
+import { FlexBroken, FlexButton, FlexNotice } from './ArrangeWithFlex'
 import { useManager } from './ManagerContext'
 import { noteRuns, pickPeriod, useChosenPeriod, useEndedRun } from './periods'
 import { ClashQuestion } from './ClashQuestion'
@@ -427,6 +427,7 @@ function VersionView({
       <div className="grid gap-6 lg:grid-cols-2">
         <PeopleHours data={data} />
         <div className="grid content-start gap-6">
+          <FlexBroken data={data} />
           <UnmetOrders data={data} />
           <div className="grid gap-2">
             <RulesList data={data} />
