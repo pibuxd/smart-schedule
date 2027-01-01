@@ -433,7 +433,7 @@ function RuleCard({
           <GripVertical aria-hidden="true" size={24} />
         </button>
       </div>
-      <div className="grid gap-2">
+      <div className="grid grid-cols-1 gap-2">
         <div className="flex flex-wrap items-start justify-end gap-2">
           <div className="grid min-w-0 flex-1 basis-60 gap-0.5 wrap-anywhere">
             <span className="flex flex-wrap items-center gap-2">
@@ -516,7 +516,7 @@ function ParamInput({
     return (
       <SelectField
         label={PARAM_LABEL[name]}
-        className="min-w-44"
+        className="min-w-[min(100%,11rem)]"
         value={(value as string) ?? ''}
         disabled={disabled}
         onChange={(next) => set(next || null)}
