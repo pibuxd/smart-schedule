@@ -113,7 +113,8 @@ cd ../frontend && npm run api:generate
 cd ../mobile && dart run swagger_parser
 ```
 
-Deployment on a single VPS (`docs/deploy.md`): `deploy/setup-server.sh` (first run), `deploy/update.sh` (new version),
+Deployment on a single VPS (`docs/deploy.md`): `deploy/setup-server.sh` (first run), `deploy/update.sh` (new version,
+waits for its tests on GitHub first; `deploy/update-background.sh` = the same after the terminal is closed),
 `deploy/backup.sh` (daily dump from cron, then an `age`-encrypted copy to Cloudflare R2, `BACKUP_*`; copies live at most
 14 days, as the privacy policy says), `deploy/auto-update.sh` (cron, every 5 minutes: deploys new commits on `main`,
 so everything merged to `main` goes live by itself; on our server only between 3:00 and 4:00, `DEPLOY_WINDOW=3-4`).
