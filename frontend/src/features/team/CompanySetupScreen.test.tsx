@@ -98,7 +98,7 @@ describe('CompanySetupScreen', () => {
     expect(second.getByText('Kierownik: Anna Nowak')).toBeInTheDocument()
     expect(second.getByText('Obsada ustawiona')).toBeInTheDocument()
     expect(second.getByText('W grafiku: 7 osób')).toBeInTheDocument()
-    expect(second.getByText('Zbieranie dyspozycji: w styczniu')).toBeInTheDocument()
+    expect(second.getByText('Zbieranie dyspozycji: styczeń 2027')).toBeInTheDocument()
     expect(second.queryAllByRole('button')).toHaveLength(0)
 
     expect(screen.getByText('Zarchiwizowane lokale: 1')).toBeInTheDocument()

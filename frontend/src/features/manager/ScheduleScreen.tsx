@@ -77,7 +77,7 @@ import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, isOutdated, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { StateIcon } from '../availability/StateIcon'
-import { dayAndMonth, parseDate, shortTime, weekdayIndex, weekdayShort } from '../../lib/dates'
+import { dayAndMonth, parseDate, periodName, shortTime, weekdayIndex, weekdayShort } from '../../lib/dates'
 import { dragWords } from '../../lib/drag-words'
 import { useChatPeriod } from './assistant-drawer'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
@@ -176,7 +176,7 @@ export function ScheduleScreen({
               .sort((a, b) => b.start.localeCompare(a.start))
               .map((p) => ({
                 value: p.id,
-                label: `${periodTitle(p.start, p.end)} (${PERIOD_STATUS[p.status].toLowerCase()})`,
+                label: `${periodName(p.start, p.end)} (${PERIOD_STATUS[p.status].toLowerCase()})`,
               }))}
           />
         )

@@ -16,11 +16,11 @@ import { EmptyState, ErrorState, InlineError, Loading } from '../../components/u
 import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
-import { addDays, toIsoDate } from '../../lib/dates'
+import { addDays, periodName, toIsoDate } from '../../lib/dates'
 import { prettyPhone } from '../auth/phone'
 import { type StepKey, STEPS, stepsOf } from '../manager/first-steps'
 import { StepMark } from '../manager/FirstSteps'
-import { PERIOD_STATUS, people, periodTitle } from '../manager/words'
+import { PERIOD_STATUS, people } from '../manager/words'
 import { type CompanyPlace, useTeam } from './TeamContext'
 import { accessWords, dayWords, nextStepWords } from './words'
 
@@ -170,7 +170,7 @@ function LocationSteps({
     ...doneWords(location),
     period: until
       ? `Grafik opublikowany do ${dayWords(until, today)}`
-      : period && `${PERIOD_STATUS[period.status]}: ${periodTitle(period.start, period.end)}`,
+      : period && `${PERIOD_STATUS[period.status]}: ${periodName(period.start, period.end)}`,
   }
   return (
     <Card as="li" className="grid gap-3 md:grid-cols-[minmax(12rem,1fr)_2fr]">
