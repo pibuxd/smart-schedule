@@ -45,7 +45,7 @@ export function Disclosure({
           helper
             ? [HELPER_BUTTON, 'flex w-fit [details[open]>&]:mb-2']
             : 'flex min-h-(--touch) cursor-pointer items-center gap-2 font-semibold text-ink transition-colors ' +
-                'hover:bg-accent-soft active:bg-accent-soft',
+                'hover:bg-accent-wash active:bg-accent-soft',
           boxed && 'rounded-md px-3 [details[open]>&]:rounded-b-none',
           !boxed &&
             !helper &&

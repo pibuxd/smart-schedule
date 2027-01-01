@@ -53,7 +53,7 @@ export function AssistantFab({
         className,
       )}
     >
-      <MessageCircle aria-hidden="true" size={26} className={wide.icon} />
+      <MessageCircle aria-hidden="true" size={24} className={wide.icon} />
       <span className={wide.name}>{label}</span>
     </button>
   )

@@ -13,7 +13,7 @@ export function AssistantMark({ large = false }: { large?: boolean }) {
         large ? 'h-14 w-14' : 'h-8 w-8',
       )}
     >
-      <MessageCircle size={large ? 28 : 18} strokeWidth={1.8} />
+      <MessageCircle size={large ? 24 : 20} strokeWidth={1.8} />
     </span>
   )
 }
@@ -187,7 +187,7 @@ export function ChatComposer({
           )}
         >
           {!enterSends && <span>{sendLabel}</span>}
-          <ArrowUp size={enterSends ? 24 : 18} aria-hidden="true" />
+          <ArrowUp size={enterSends ? 24 : 20} aria-hidden="true" />
         </button>
       </div>
       {(footer || nearLimit) && (

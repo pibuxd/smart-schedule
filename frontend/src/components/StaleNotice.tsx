@@ -3,11 +3,11 @@ import { useCallback, useState, useSyncExternalStore } from 'react'
 
 import { failedToRead } from '../lib/api-error'
 import { Button } from './ui/button'
+import { FloatingStrip } from './ui/floating-strip'
 
 /**
  * Says that the screen may be out of date: something on it could not be read again (no connection, the server
- * restarting), so it keeps the earlier answer (`failedToRead`). It floats, because a strip above the screen would move
- * what the manager is about to tap or drop, and stays clear of the save bar and the tabs or the assistant's button at the bottom.
+ * restarting), so it keeps the earlier answer (`failedToRead`).
  */
 export function StaleNotice() {
   const queryClient = useQueryClient()
@@ -29,14 +29,11 @@ export function StaleNotice() {
     setAsking(false)
   }
   return (
-    <div
-      role="status"
-      className="fixed inset-x-4 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-30 mx-auto flex max-w-md flex-wrap items-center gap-x-3 gap-y-1 rounded-md border border-line bg-surface p-2 pl-4 shadow-sheet md:bottom-[calc(5.5rem+env(safe-area-inset-bottom))]"
-    >
+    <FloatingStrip className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <span className="min-w-40 flex-1">Nie udało się odświeżyć danych. Widzisz wcześniejsze.</span>
       <Button variant="secondary" size="normal" disabled={asking} onClick={() => void askAgain()}>
         {asking ? 'Odświeżam…' : 'Odśwież'}
       </Button>
-    </div>
+    </FloatingStrip>
   )
 }

@@ -6,5 +6,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // Style sheets read as empty in tests, but `tokens.test.ts` counts the contrasts from this one.
+    css: { include: [/tokens\.css/] },
   },
 })
