@@ -1,5 +1,5 @@
 #!/bin/sh
-# Deploys the newest code from GitHub on the VPS: backup, pull, rebuild, restart.
+# Deploys the newest code from GitHub on the VPS: waits for its tests, then backup, pull, rebuild, restart.
 # Migrations run when the api container starts. Run as root: /opt/grafikomat/deploy/update.sh
 set -eu
 
@@ -32,7 +32,9 @@ git merge-base --is-ancestor HEAD "$revision" ||
   refuse "Wersja $(printf %.7s "$revision") nie jest nowsza od tej na serwerze ($(git rev-parse --short=7 HEAD)): jest starsza albo na serwerze są commity, których nie ma na GitHubie."
 git merge-base --is-ancestor "$revision" "origin/$branch" ||
   refuse "Wersji $(printf %.7s "$revision") nie ma na gałęzi $branch na GitHubie."
-python3 deploy/ci-ready.py "$(git remote get-url origin)" "$branch" "$revision" ||
+# Tests that still run are waited for, under the lock, so nothing else deploys meanwhile. Failed tests, or GitHub that
+# does not answer, end it here.
+python3 deploy/ci-ready.py --wait "$(git remote get-url origin)" "$branch" "$revision" ||
   refuse "Gdy testy będą zielone, uruchom ten skrypt jeszcze raz."
 GRAFIKOMAT_OFFSITE=0 ./deploy/backup.sh
 git merge --ff-only "$revision"

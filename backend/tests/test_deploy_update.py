@@ -1,5 +1,5 @@
-"""deploy/update.sh and deploy/ci-ready.py say why a version is not deployed instead of ending without a word, and
-the build cache is cleaned however a deploy ends."""
+"""deploy/update.sh waits for the tests of a version, it and deploy/ci-ready.py say why a version is not deployed
+instead of ending without a word, and the build cache is cleaned however a deploy ends."""
 
 import importlib.util
 import io
@@ -83,6 +83,76 @@ def test_a_wrong_address_or_a_shortened_commit_is_named(ci_ready):
     assert "40 znaków" in ci_ready.obstacle(REMOTE, "main", "3ec6789")
 
 
+@pytest.fixture
+def github(ci_ready, monkeypatch):
+    """`github(answer, answer, …)`: what GitHub says at the following questions (a list of runs or an error); the last
+    one stays. A minute of waiting takes no time. Returns the pauses."""
+    clock, pauses = [0.0], []
+
+    def sleep(seconds):
+        clock[0] += seconds
+        pauses.append(seconds)
+
+    def says(*answers):
+        left = list(answers)
+
+        def urlopen(url, timeout):
+            answer = left.pop(0) if len(left) > 1 else left[0]
+            if isinstance(answer, Exception):
+                raise answer
+            return io.BytesIO(json.dumps({"workflow_runs": answer}).encode())
+
+        monkeypatch.setattr(ci_ready, "urlopen", urlopen)
+        return pauses
+
+    monkeypatch.setattr(ci_ready.time, "sleep", sleep)
+    monkeypatch.setattr(ci_ready.time, "monotonic", lambda: clock[0])
+    return says
+
+
+def test_waiting_ends_when_the_tests_pass(ci_ready, github, capsys):
+    pauses = github([], [run(None)], [run(None)], [run("success")])
+    assert ci_ready.wait_for_tests(REMOTE, "main", COMMIT) is None
+    assert len(pauses) == 3
+    said = capsys.readouterr().out.splitlines()
+    assert said[0] == "Czekam na testy. Gdy przejdą, aktualizacja ruszy sama."
+    assert "jeszcze nie ruszyły" in said[1]
+    assert "jeszcze trwają" in said[2]
+    assert said[3:] == ["Czekam dalej (2 min)."]
+
+
+def test_tests_that_already_passed_are_not_waited_for(ci_ready, github, capsys):
+    pauses = github([run("success")])
+    assert ci_ready.wait_for_tests(REMOTE, "main", COMMIT) is None
+    assert pauses == []
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize(("conclusion", "reason"), [("failure", "nie przeszły"), ("cancelled", "zostały przerwane")])
+def test_waiting_ends_at_once_when_the_tests_fail(ci_ready, github, conclusion, reason):
+    pauses = github([run(None)], [run(conclusion)])
+    assert reason in ci_ready.wait_for_tests(REMOTE, "main", COMMIT)
+    assert len(pauses) == 1
+
+
+@pytest.mark.parametrize(("runs", "minutes"), [([run(None)], 40), ([], 5)])
+def test_waiting_does_not_last_for_ever(ci_ready, github, runs, minutes):
+    pauses = github(runs)
+    assert f"Minęło {minutes} min" in ci_ready.wait_for_tests(REMOTE, "main", COMMIT)
+    assert sum(pauses) == minutes * 60
+
+
+def test_github_that_goes_silent_is_asked_three_times(ci_ready, github):
+    silence = URLError("no network")
+    pauses = github([run(None)], silence, silence, [run(None)], silence, silence, [run("success")])
+    assert ci_ready.wait_for_tests(REMOTE, "main", COMMIT) is None
+
+    pauses.clear()
+    github(silence)
+    assert "Nie udało się sprawdzić testów" in ci_ready.wait_for_tests(REMOTE, "main", COMMIT)
+    assert len(pauses) == 2
+
+
 class Vps:
     """A server's clone of a small repository, with stand-ins for docker, the backup and the check of the tests."""
 
@@ -137,10 +207,12 @@ class Vps:
         return self.git(folder, "rev-parse", "HEAD")
 
     def tests_say(self, reason):
-        """What the server's ci-ready.py answers: nothing (the tests passed) or the reason to wait."""
+        """What the server's ci-ready.py ends with: nothing (the tests passed) or why not to deploy."""
         for folder in (self.github, self.app):
             if folder.exists():
-                (folder / "deploy" / "ci-ready.py").write_text(f"import sys\nsys.exit({reason!r} or 0)\n")
+                (folder / "deploy" / "ci-ready.py").write_text(
+                    f"import sys\nassert sys.argv[1] == '--wait'\nsys.exit({reason!r} or 0)\n"
+                )
 
     def docker_fails(self, **codes):
         """`docker_fails(**{"compose build api": 7})`: such calls of docker end with that code."""
@@ -175,11 +247,11 @@ def test_a_tested_version_is_deployed(vps):
     assert "compose build api" in vps.docker_calls.read_text()
 
 
-def test_unfinished_tests_stop_the_update_with_a_reason(vps):
+def test_tests_that_did_not_pass_stop_the_update_with_a_reason(vps):
     before = vps.git(vps.app, "rev-parse", "HEAD")
     vps.commit(vps.github)
-    vps.tests_say("Testy jeszcze trwają")
-    vps.assert_refused(vps.update(), "Testy jeszcze trwają")
+    vps.tests_say("Testy nie przeszły")
+    vps.assert_refused(vps.update(), "Testy nie przeszły")
     assert vps.git(vps.app, "rev-parse", "HEAD") == before
 
 
