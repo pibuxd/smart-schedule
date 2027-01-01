@@ -134,7 +134,7 @@ def took_part(answer: llm.CommandPlan) -> bool:
 
 def without_own_words(reply: str) -> str:
     """The model's answer without its sentences about leave: it has no leave data, so the app says all of it."""
-    return " ".join(s for s in readings.sentences(reply) if not _ABOUT_LEAVE.search(s))
+    return readings.kept(reply, lambda x: not _ABOUT_LEAVE.search(x))
 
 
 def without_own_question(question: str) -> str:
@@ -251,7 +251,7 @@ def _listed(ctx: TenantContext, location: Location, asked: llm.LeavesAsked, peop
         home = row.employee.home_location
         status = STATUS_WORDS[row.status] if home.pk in mine else f"decyduje kierownik lokalu {home.name}"
         name = names.get(str(row.employee_id)) or row.employee.membership.user.full_name or "Pracownik bez imienia"
-        lines.append(f"{name}: {_days(row)} ({status})")
+        lines.append(f"- {name}: {_days(row)} ({status})")
     if len(rows) > MAX_LISTED:
         lines.append(MORE.format(shown=MAX_LISTED, count=len(rows)))
     if any(row.status == Status.PENDING and row.employee.home_location_id == location.pk for row in rows):

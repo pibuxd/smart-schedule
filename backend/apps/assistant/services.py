@@ -535,7 +535,7 @@ def interpret_request(
             # Questions keep working at the limit; a new request does not take a place that is not free.
             outcome.status, outcome.interpretation = TextRequest.Status.ANSWERED, None
             outcome.reason = TextRequest.UnreadReason.NONE
-            outcome.reply = " ".join(filter(None, [outcome.reply, LIMIT_REPLY.format(limit=limit)]))
+            outcome.reply = readings.joined(outcome.reply, LIMIT_REPLY.format(limit=limit))
         locked.status = outcome.status
         locked.interpretation = outcome.interpretation
         locked.lasting = lasting and outcome.status in TextRequest.SAVED
@@ -981,7 +981,7 @@ def _checked_reply(
     if hours_notes:
         if not hours:
             outcome.reply = without_promises(outcome.reply)  # "Przygotowałem zgłoszenie…" with no report below
-        outcome.reply = " ".join(filter(None, [outcome.reply, *hours_notes]))
+        outcome.reply = readings.joined(outcome.reply, *hours_notes)
         if (
             not hours
             and outcome.status == TextRequest.Status.ANSWERED
@@ -997,9 +997,9 @@ def _checked_reply(
                 said = giveaway.with_a_call(said, row.text)
         outcome.cards = [card for _, cards, _ in used for card in cards]
         added = [words for module, cards, notes in used for words in (module.ready(cards), *notes)]
-        outcome.reply = " ".join(filter(None, [said, *added]))
+        outcome.reply = readings.joined(said, *added)
     if leave.to_manager and outcome.status == TextRequest.Status.NEEDS_MANAGER:
-        outcome.reply = " ".join(filter(None, [outcome.reply, leave_asking.TO_MANAGER]))
+        outcome.reply = readings.joined(outcome.reply, leave_asking.TO_MANAGER)
         outcome.tell_managers = outcome.tell_managers or leave.arranged
     return outcome
 
@@ -1026,10 +1026,10 @@ def _kept_from_the_manager(reply: llm.EmployeeReply, answer: str, raw: dict[str,
     """A complaint about the manager: only an answer, which managers never see. A saved wish or a question whose
     answer goes to the manager would show them the whole message (24.12.2026)."""
     outcome = _Outcome(TextRequest.Status.ANSWERED)
-    said = [x for x in readings.sentences(answer) if NOT_PASSED_ON.search(x) or not _PROMISE.search(x)]
+    said = readings.kept(answer, lambda x: NOT_PASSED_ON.search(x) or not _PROMISE.search(x))
     has_cards = reply.give_away or reply.take_shift or reply.calendar_changes or reply.leave_days
     asked = reply.preferences or reply.hours_changes or has_cards or reply.question
-    outcome.reply = " ".join([*said, COMPLAINT_NOTE] if asked else said)
+    outcome.reply = readings.joined(said, COMPLAINT_NOTE) if asked else said
     outcome.raw = raw
     return outcome
 
@@ -1046,7 +1046,7 @@ def _without_the_question(answer: str, question: str) -> str:
         words = re.findall(r"\w{4,}", sentence.lower())
         return len(words) > 4 and sum(word in asked for word in words) * 2 >= len(words)
 
-    return " ".join(x for x in readings.sentences(answer) if not (_ASKS_TOO.match(x) or repeats(x)))
+    return readings.kept(answer, lambda x: not (_ASKS_TOO.match(x) or repeats(x)))
 
 
 def _asking(question: str, answer: str, raw: dict[str, Any], why: str = "") -> _Outcome:
@@ -1199,7 +1199,7 @@ def _checked_preferences(
         outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.UNSURE)
         said = "" if "opublikowan" in answer.casefold() else without_promises(answer)
         offer = all(part["type"] in OFFERS for part in late)
-        outcome.reply = " ".join(filter(None, [said, PUBLISHED_OFFER_REPLY if offer else PUBLISHED_REPLY, *notes]))
+        outcome.reply = readings.joined(said, PUBLISHED_OFFER_REPLY if offer else PUBLISHED_REPLY, *notes)
         outcome.answer, outcome.raw = {"why": "grafik już opublikowany", **raw}, raw
         outcome.tell_managers = True
         return outcome
@@ -1240,7 +1240,7 @@ def _checked_preferences(
         return outcome
     if reply.leave_to_manager or out:
         outcome = _Outcome(TextRequest.Status.NEEDS_MANAGER, reason=TextRequest.UnreadReason.UNSURE)
-        outcome.reply = " ".join(filter(None, [without_promises(answer) if notes else answer, *notes]))
+        outcome.reply = readings.joined(without_promises(answer) if notes else answer, *notes)
         outcome.tell_managers = bool(out)
         outcome.answer, outcome.raw = {"why": "nie pasuje do żadnego typu", **raw}, raw
         return outcome
@@ -1253,7 +1253,7 @@ def _checked_preferences(
     if notes:
         outcome.reply = without_promises(outcome.reply)
         saved = [] if other_days else ["Tej prośby nie zapisuję."]
-        outcome.reply = " ".join(filter(None, [outcome.reply, *notes, *saved]))
+        outcome.reply = readings.joined(outcome.reply, *notes, *saved)
     return outcome
 
 
@@ -1623,8 +1623,8 @@ def _until_month(text: str, span: tuple[date, date]) -> date | None:
 
 def _without_lasting(answer: str) -> str:
     """The model's sentences without those saying a wish goes on after the month, when the app saved it for one."""
-    said = readings.sentences(answer)
-    return " ".join(x for x in said if not re.search(r"\bna stałe|\b(?:kolejn|następn)\w* miesi", x, re.I))
+    lasting = re.compile(r"\bna stałe|\b(?:kolejn|następn)\w* miesi", re.I)
+    return readings.kept(answer, lambda x: not lasting.search(x))
 
 
 def _join_days(data: dict[str, Any], span: tuple[date, date], today: date | None) -> None:
@@ -2143,7 +2143,7 @@ NO_INVITES_REPLY = "Nikogo nowego nie zaproszę. Powód jest niżej."
 
 
 # The model's name for a number it never saw ("Jan Testowy, [TEL1], Sprzedawca"); the plan's lines show the number.
-PHONE_MARK = re.compile(r"(?:,\s*|\s*\()?\s*\[TEL\d+\]\)?")
+PHONE_MARK = re.compile(r"(?:,\s*|[^\S\n]*\()?[^\S\n]*\[TEL\d+\]\)?")
 # "Pominąłem [TEL1] i [TEL2], bo już pracują": people without a name are "te numery".
 PHONE_MARKS = re.compile(r"(?<![\w,(])\[TEL\d+\](?:(?:,| i| oraz)\s*\[TEL\d+\])+")
 # "zapiszę to w „Zasadach” lokalu": accepted rule changes go to the period's „Ustalenia”, as the note below says.
@@ -2161,14 +2161,14 @@ def without_phone_marks(text: str) -> str:
 
 def _without_arranging(reply: str) -> str:
     """The model's sentences without those about arranging a schedule or accepting a plan."""
-    said = readings.sentences(reply)
-    return " ".join(x for x in said if not re.search(r"\bu(?:kład|łoż|łóż)|zatwierdz|propon|przypięt", x, re.I))
+    arranging = re.compile(r"\bu(?:kład|łoż|łóż)|zatwierdz|propon|przypięt", re.I)
+    return readings.kept(reply, lambda x: not arranging.search(x))
 
 
 def _without_proposals(reply: str) -> str:
     """The model's sentences without those that announce a change, when the app has to ask before it proposes one."""
     announces = r"\b(?:proponuj|przygotowa|zatwierdz|zapi[sz]|wpis|dopis|zamieni|zastąpi|gotowe)"
-    return " ".join(x for x in readings.sentences(reply) if not re.search(announces, x, re.I))
+    return readings.kept(reply, lambda x: not re.search(announces, x, re.I))
 
 
 # "Od razu mogę wpisać tylko Annę", "Ewa może ją zastąpić", "Do wpisania od razu: Ewa", "Bez przeszkód wpiszesz Ewę",
@@ -2197,7 +2197,7 @@ def _about_the_planned(reply: str, people: dict[str, str], writer: str, shown: s
             pattern.search(sentence) for pattern in others
         )
 
-    return " ".join(sentence for sentence in readings.sentences(reply) if not is_about_others(sentence))
+    return readings.kept(reply, lambda sentence: not is_about_others(sentence))
 
 
 # "Po zatwierdzeniu zapisze się w „Ustaleniach” i ułoży się według niego grafik": accepting arranges nothing by itself.
@@ -2213,7 +2213,7 @@ def _without_app_claims(reply: str) -> str:
         r"|\b(?:sprawdzisz|zobaczysz)\b.*(?:\bgrafiku?\b|\bplanie|„Kiedy mogę”)|\bopublikowan\w+ grafik\w*.*\bod razu\b"
         r"|\bod razu\b.*\bopublikowan\w+ grafik"
     )
-    return " ".join(x for x in readings.sentences(reply) if not re.search(claims, x, re.I))
+    return readings.kept(reply, lambda x: not re.search(claims, x, re.I))
 
 
 _DIFFERENCE = r"\b(?:dłużej|krócej) o\b|\bnadgodzin|\bróżnic|\b(?:dłuższ|krótsz)\w+ zmian|\bzmian\w* (?:dłuższ|krótsz)"
@@ -2262,7 +2262,7 @@ def _without_inviting(reply: str) -> str:
     """The model's sentences without those about an invitation, for a plan that invites nobody: "Zaproszenie
     kierownika ma w planie własny przycisk „Zaproś kierownika”" stood over a plan without that button, because only
     the owner invites a manager (try-out of 1.01.2027, 3 times of 3). The notes say who was left out and why."""
-    return " ".join(x for x in readings.sentences(reply) if not _INVITING.search(x))
+    return readings.kept(reply, lambda x: not _INVITING.search(x))
 
 
 def _without_missing_buttons(reply: str, shown: set[str]) -> str:
@@ -2271,10 +2271,8 @@ def _without_missing_buttons(reply: str, shown: set[str]) -> str:
     from apps.assistant import actions
 
     missing = [f"„{button}”" for button in actions.BUTTONS - shown]
-    return " ".join(
-        x
-        for x in readings.sentences(reply)
-        if not (re.search(r"\bplan", x, re.I) and any(button in x for button in missing))
+    return readings.kept(
+        reply, lambda x: not (re.search(r"\bplan", x, re.I) and any(button in x for button in missing))
     )
 
 
@@ -3320,7 +3318,7 @@ def check_plan(
     # The model has no leave data, so whatever it wrote about leave is a guess: the app says all of it.
     everyday = leaves.without_own_words(answer.reply) if leaves.took_part(answer) else answer.reply.strip()
     said = [everyday, settings.reply.strip() if settings else "", about_pay]
-    reply = without_phone_marks(" ".join(filter(None, said)))[:1500]
+    reply = without_phone_marks(readings.joined(*said))[:1500]
     if answer.invitations and not (invites or manager_invites):
         reply = _without_inviting(reply)  # nobody is invited: the notes say why, and no button waits
     reply = _without_missing_buttons(reply, {actions.button_of(action, entry) for action, entry in waiting})
@@ -3329,7 +3327,7 @@ def check_plan(
     if only_arrange:
         # The answer to a question of the same message stays; words about the schedule being arranged do not.
         asked = "?" in text or re.search(r"\b(?:ile|ilu|kto|kogo|kiedy|czy|gdzie|dlaczego|czemu)\b", text, re.I)
-        reply = " ".join(filter(None, [_without_arranging(reply) if asked else "", only_arrange]))
+        reply = readings.joined(_without_arranging(reply) if asked else "", only_arrange)
     elif rejected:
         reply = BLOCKED_REPLY
     elif asks:
@@ -3347,7 +3345,7 @@ def check_plan(
         if first_ask.remind and remind:
             reply = collecting.without_the_request(reply)
         if not arrange:
-            reply = " ".join(x for x in readings.sentences(reply) if not _ARRANGES.search(x))
+            reply = readings.kept(reply, lambda x: not _ARRANGES.search(x))
         writer = inviter.user.full_name if inviter is not None else ""
         reply = _about_the_planned(reply, people, writer, "\n".join([text, *lines]))
         reply = CHANGES_REPLY if not reply or _only_points(reply) else reply

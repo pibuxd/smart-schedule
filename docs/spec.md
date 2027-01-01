@@ -329,6 +329,17 @@ o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika
   dostaje prośby, a w „Urlopach” widać, że to własny urlop kierownika. Wycofać go może tylko on sam. Dotyczy to jego lokalu
   głównego: kto prowadzi tylko inny lokal, prosi jak każdy. Kto został kierownikiem, gdy jego prośba już czekała,
   zatwierdza ją sam w „Urlopach”.
+- **Automatyczne zatwierdzanie** (1.01.2027: „dodaj też możliwość automatycznego zatwierdzania urlopów”): na dole
+  „Urlopów” kierownik włącza je osobno w każdym swoim lokalu. Na początku jest wyłączone. Urlop osoby, której to jest
+  lokal główny, jest wtedy zatwierdzony od razu po prośbie, a kierownicy dostają powiadomienie i mogą cofnąć zgodę.
+  - Na decyzję kierownika nadal czekają prośby wysłane przed włączeniem, prośby na dni, w które ta osoba ma już zmianę
+    w opublikowanym grafiku albo w szkicu dowolnego lokalu (grafik sam się nie zmieni, więc ktoś musi znaleźć
+    zastępstwo), i prośby na dni, na które kierownik wcześniej odmówił albo cofnął zgodę. W dwóch ostatnich
+    przypadkach powiadomienie mówi dlaczego.
+  - Nie ma limitu osób na urlopie tego samego dnia i kierownik widzi to przy przełączniku.
+  - Włączenie i wyłączenie jest w „Historii zmian”, a gdy zrobi to właściciel, kierownicy lokalu dostają powiadomienie,
+    jak przy „Zasadach”.
+  - Asystent tego ustawienia nie zmienia, tylko mówi, gdzie ono jest.
 - **Decyzja nie zmienia grafiku ani kalendarza.** Po odmowie dni to nadal „nie mogę”: otwiera je sam pracownik albo
   kierownik przez „Zmień” w „Dyspozycjach”.
 - **Dni z urlopem** pracownik zmienia dopiero po „Wycofaj urlop”, żeby przypadkowe stuknięcie nie skasowało zgody.
@@ -982,6 +993,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   na ekranie. Starsze wiadomości zostają do przeczytania.
 - **Rozmowa znika po 180 dniach** (Piotr, 31.12.2026). Zapisane prośby zostają, bo należą do historii grafiku, razem
   z pytaniami asystenta, które ich dotyczyły. Zostają też ustalenia, zasady, grafik i „Historia zmian”.
+- **Odpowiedź da się przeczytać w biegu.** Najpierw jedno zdanie z tym, o co ktoś pyta. Kilka zmian, dni albo osób to lista
+  z pogrubionym początkiem punktu („**sob. 2.01:** 14:00–21:00”), na stronie i w aplikacji tak samo. Jedna lub dwie rzeczy
+  zostają zwykłym zdaniem.
 - Gdy pracuje, widać „Myślę…”. Gdy trwa to długo, rozmowa daje „Sprawdź odpowiedź”.
 - U kierownika Enter wysyła, a Shift+Enter dodaje wiersz. U pracownika wysyła tylko przycisk. Zamknięcie rozmowy nie kasuje
   niewysłanej wiadomości.

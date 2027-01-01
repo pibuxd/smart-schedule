@@ -17,4 +17,5 @@ export interface ManagerLeaveOut {
   decided_at: string | null;
   decided_by_name: string;
   own_decision: boolean;
+  auto_approved?: boolean;
 }

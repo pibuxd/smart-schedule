@@ -18,7 +18,7 @@ angielsku, teksty interfejsu po polsku.
 | Dyspozycje | [12](#s12), [15](#s15) i [15a](#s15a) „Kiedy mogę” · [44](#s44) i [45](#s45) „nie mogę” na cały dzień · [68](#s68) zmiany przez kierownika · [74](#s74) zmiany przez asystenta · [77](#s77) i [80](#s80) przypomnienie i prośba z rozmowy, zaznaczanie z rozmowy · [86](#s86) urlopy |
 | Silnik i układanie | [10](#s10) walidator i ocena · [11](#s11) generator · [17](#s17) zasady zamiast Kodeksu pracy · [73](#s73) jedna zmiana dziennie · [83](#s83) wybór zestawu zmian · [36](#s36) „Ułóż inaczej” · [97](#s97) „Ułóż z widełkami” · [39](#s39) bez limitu · [33](#s33) usuwanie szkicu i opublikowanego grafiku |
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory |
-| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy |
+| Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy · [104](#s104) listy w odpowiedziach |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [54](#s54) sklepy |
 | Strona i wygląd | [12](#s12) tokeny · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) wygląd · [55](#s55) ikony · [67](#s67) strona główna |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
@@ -115,7 +115,7 @@ Tabele firmowe mają `company`, pominięte niżej. `id` to UUID, czasy `timestam
 | `LoginCode` | phone_e164, code_hash, expires_at, attempts, used_at, ip, for_testers | tylko skrót kodu; wiersze są też licznikami limitów |
 | **Firma** | | |
 | `Company`, `LocationGroup` | name | grupa jest opcjonalna |
-| `Location` | name, address, group, timezone, schedule_period, availability_deadline_days, handover_without_approval, archived_at | |
+| `Location` | name, address, group, timezone, schedule_period, availability_deadline_days, handover_without_approval, leave_without_approval, archived_at | |
 | `Membership` | user, role (owner, manager, employee), locations, hidden | `hidden` = zespół Grafikomatu ([58](#s58)) |
 | `Invitation` | location, phone_e164, first_name, last_name, role, positions, status | jedno oczekujące na parę (lokal, numer) |
 | `DataAgreementAcceptance` | version, accepted_by, accepted_by_name, company_name, accepted_at | dowód zawarcia umowy, nie zmienia się ([66](#s66)) |
@@ -3316,7 +3316,7 @@ więc nową umiejętność asystenta sprawdza `backend/tryouts/assistant.py`, za
    ważnej zmiany kierownika ([90](#s90)). Plik to krotka (wiadomość, nazwa, treść). Skrypt zapisuje też każde zapytanie do
    modelu w całości (`SENT`), więc rozmowa może sama sprawdzić, czego w nim nie było ([101](#s101)). `ONLY` wybiera rozmowę
    po pierwszym słowie nazwy, więc dwie rozmowy z tą samą nazwą przerywają skrypt.
-4. **Uruchomienie.** Siedemnaście części (`PART=1`…`17`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
+4. **Uruchomienie.** Osiemnaście części (`PART=1`…`18`), każda ok. minuty. Na małym serwerze jedna po drugiej, z pustym
    `DEPLOY_ALERT_URL`; po poprawce wystarczą wybrane rozmowy (`ONLY="M8 E3"`). Kod gałęzi montuje się w jednorazowym
    kontenerze w miejsce kodu obrazu; polecenie jest na górze pliku. Gałąź z nową migracją tak nie ruszy na bazie serwisu,
    więc próbuje się ją na osobnej, pustej bazie: `migrate` i `review_account` z kodu gałęzi budują w niej firmę pokazową
@@ -3567,7 +3567,8 @@ Zakres: spec.md, „Urlopy”.
    Urlop kierownika we własnym lokalu głównym: `services.needs_no_approval` (zatwierdzony przy zgłoszeniu) i
    `is_own_decision` (`own_decision` w API; inni nie cofną zgody, dopóki ta osoba prowadzi ten lokal).
    Zmianę lokalu głównego zgłasza `tell_new_managers` (tylko czekające i tylko tym, którzy dotąd o nich nie decydowali).
-5. **Powiadomienia**: `leave_requested`, `leave_cancelled` (tylko zatwierdzony), `leave_approved`, `leave_rejected`.
+5. **Powiadomienia**: `leave_requested`, `leave_auto_approved` (do kierowników, punkt 9), `leave_cancelled` (tylko
+   zatwierdzony), `leave_approved`, `leave_rejected`.
 6. **Strona**: `features/availability/MyLeaves.tsx` (`LeaveQuestion` nad pędzlem, `MyLeaves` pod kalendarzem),
    `features/manager/LeavesScreen.tsx`. Na telefonie „Urlopy” są w „Menu” z liczbą czekających, bo na pasku nie ma miejsca.
 7. **Aplikacja Flutter**: `features/availability/leaves.dart`, a u kierownika zakładka „Urlopy” z liczbą czekających
@@ -3577,6 +3578,18 @@ Zakres: spec.md, „Urlopy”.
 8. **Powrót do starszego kodu**: klucze obce `employee` i `decided_by` mają w bazie `ON DELETE CASCADE` i `SET NULL`
    (migracja 0001, SQL), bo starszy kod nie zna tabeli i bez tego nie usunąłby osoby z urlopem. Migracji nie trzeba cofać.
    Starszy kod nie pilnuje dni urlopu, więc po ponownym wdrożeniu trzeba sprawdzić urlopy, których dni ktoś wtedy otworzył.
+9. **Automatyczne zatwierdzanie** (1.01.2027): `Location.leave_without_approval` (domyślnie wyłączone; tak jak
+   `handover_without_approval` nie jest zasadą z katalogu, więc nie ma go w grupie lokali), zapis przez
+   `PATCH /locations/{id}`, przełączniki w „Urlopach” (`features/manager/AutomaticLeaves.tsx`), stan lokali
+   w `GET /manager/leaves` (`locations`), historia i powiadomienie przez `history.rules.tracked`. Liczy się lokal główny
+   osoby. `request_leave` zapisuje wtedy urlop jako zatwierdzony z `LeaveRequest.auto_approved` i pustym `decided_by`
+   (decyzja kierownika zeruje ten znacznik), chyba że `services.why_it_waits` znajdzie powód, by zdecydował człowiek:
+   zmianę tej osoby w te dni (wersja opublikowana albo szkic, każdy lokal firmy) albo odrzucony wcześniej urlop na
+   któryś z tych dni. Powód idzie w powiadomieniu (`waits`). Ekrany pytają `services.needs_approval`
+   (`leave_needs_approval` w kalendarzu, `needs_approval` w karcie asystenta), więc przycisk mówi „Tak, to urlop” albo
+   „Tak, poproś o urlop” także w starszych aplikacjach. Obie nowe kolumny mają wartość domyślną w bazie (`db_default`),
+   więc starszy kod na tej samej bazie nadal dodaje lokale i urlopy. Aplikacja ma te same przełączniki
+   (`features/manager/automatic_leaves.dart`).
 
 Założenia: decyduje kierownik lokalu głównego; model nie dostaje danych o urlopach (`sent_fields.KEPT_BACK`,
 `_without_leave` dla powiadomień, `context.without_leave` dla historii rozmowy), a o urlopach w rozmowie kierownika
@@ -4372,3 +4385,26 @@ modelu: `PART=17` (rozmowy Y1–Y8, [79](#s79)).
    mówią już o treści wiadomości do asystenta, więc zostają bez zmian.
 
 Założenia: z rozmowy można prosić o urlop na te same dni co z kalendarza; karta jest też w aplikacji na telefon.
+
+<a id="s104"></a>
+
+## 104. Listy w odpowiedziach asystenta (1.01.2027)
+
+Odpowiedzi asystenta były nieczytelne: trzynaście zmian pracownika stało w jednym akapicie, a listy
+kierownika ekran pokazywał jako zwykły tekst z myślnikami. Spec: „Okno rozmowy”. Testy:
+`tests/test_assistant_lists.py`, `answer-text.test.ts`, `AnswerText.test.tsx`, `mobile/test/shared/answer_text_test.dart`,
+`mobile/test/requests/answer_text_widget_test.dart`. Próba na modelu: `PART=18` (rozmowy J1–J6, [79](#s79)).
+
+1. **Odpowiedź to dalej zwykły tekst.** Lista to linie od „- ” (punkt: „kto albo kiedy: co”) albo „1. ” (kroki). API się nie
+   zmieniło, a starsza aplikacja pokazuje takie linie tak jak dotąd. Innego formatowania nie ma.
+2. **Instrukcje** (`llm.COMMON_RULES`, „Układ odpowiedzi”). Najpierw jedno zdanie z tym, o co ktoś pyta. Trzy rzeczy i więcej to
+   lista, jedna lub dwie to zdanie. Grafik kilku dni idzie dzień po dniu, a osoby z tą samą przeszkodą są w jednym punkcie.
+   Zmian z planu model nie wymienia, bo pokazuje je aplikacja.
+3. **Serwer nie skleja list.** Wycinanie zdań z odpowiedzi (`readings.kept`, na nim `readings.without`) idzie linia po linii.
+   Gdy znika zapowiedź listy („Proponuję wpisać:”), znikają jej punkty, a gdy znikną wszystkie punkty, znika zapowiedź. Zdanie
+   aplikacji dopisane po liście zaczyna nową linię (`readings.joined`). Własne zestawienia aplikacji (raport godzin, potrzebne
+   godziny, lista urlopów) też są listami.
+4. **Ekrany.** `answerBlocks` (`lib/answer-text.ts`, `shared/answer_text.dart`) dzieli tekst na akapity, listy, kroki
+   i wskazówki, a `AnswerText` je rysuje: początek punktu do pierwszego dwukropka ze spacją jest pogrubiony, „Sprawdzisz to
+   w …” w osobnej linii jest mniejsze i szare. Zasady i przypadki testowe są na stronie i w aplikacji te same.
+5. **Prywatność.** Listę urlopów dalej pisze aplikacja przy wyświetlaniu ([101](#s101)), a model jej nie dostaje.

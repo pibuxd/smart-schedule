@@ -65,7 +65,7 @@ class RequestStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final request = this.request;
     final status = request.status;
-    final reply = request.reply == null || request.reply!.isEmpty ? null : Text(request.reply!);
+    final reply = request.reply == null || request.reply!.isEmpty ? null : AnswerText(request.reply!);
     Widget column(List<Widget> children) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

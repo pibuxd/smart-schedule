@@ -198,8 +198,8 @@ def get_it(count: int) -> str:
 
 def without_the_request(reply: str) -> str:
     """The model's answer about a request that became a reminder: its sentences about asking people go."""
-    kept = [x for x in readings.sentences(reply) if not re.search(r"\b(?:popro[sś]|prośb)", x, re.I)]
-    return " ".join([*kept, REMINDS_REPLY])
+    kept = readings.kept(reply, lambda x: not re.search(r"\b(?:popro[sś]|prośb)", x, re.I))
+    return readings.joined(kept, REMINDS_REPLY)
 
 
 def apply(ctx: TenantContext, location: Location, plan: dict[str, Any]) -> None:

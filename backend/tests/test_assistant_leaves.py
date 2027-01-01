@@ -323,8 +323,8 @@ class TestTheQuestion:
         place = bakery["location"].name
         assert body["reply"].splitlines() == [
             leaves.LISTED.format(location=place, who="", span="od dzisiaj"),
-            f"Ewa Kowalska: {words(waits)} (czeka na decyzję)",
-            f"Jan Nowak: {words(agreed)} (zatwierdzony)",
+            f"- Ewa Kowalska: {words(waits)} (czeka na decyzję)",
+            f"- Jan Nowak: {words(agreed)} (zatwierdzony)",
             leaves.DECIDE_HERE,
         ]
         assert body["informational"] and body["lines"] == [] and not body["can_apply"] and body["notes"] == []
@@ -341,7 +341,7 @@ class TestTheQuestion:
         body = ask(api, bakery, monkeypatch, asked(waiting_only=True))
         assert body["reply"].splitlines()[:2] == [
             leaves.LISTED_WAITING.format(location=place, who="", span="od dzisiaj"),
-            f"Ewa Kowalska: {words(waits)} (czeka na decyzję)",
+            f"- Ewa Kowalska: {words(waits)} (czeka na decyzję)",
         ]
 
         far = waits.dates[-1] + timedelta(days=200)
@@ -369,7 +369,7 @@ class TestTheQuestion:
 
         body = ask(api, bakery, monkeypatch, asked(), user=here)
 
-        assert body["reply"].splitlines()[1:] == [f"Jan Nowak: {words(row)} (decyduje kierownik lokalu Drugi)"]
+        assert body["reply"].splitlines()[1:] == [f"- Jan Nowak: {words(row)} (decyduje kierownik lokalu Drugi)"]
         # Whether it waits is the other location's to know: the app says who decides instead of "nothing waits".
         body = ask(api, bakery, monkeypatch, asked(waiting_only=True), user=here)
         nothing = leaves.NOTHING_WAITS.format(location=bakery["location"].name, span="od dzisiaj")

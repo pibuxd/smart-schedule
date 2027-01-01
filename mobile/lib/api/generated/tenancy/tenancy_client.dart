@@ -744,8 +744,8 @@ class TenancyClient {
 
   /// Update Location
   ///
-  /// Name, address, group, period length, default deadline, handing over given-away shifts without approval;
-  /// archiving (owner only) instead of deleting.
+  /// Name, address, group, period length, default deadline, handing over given-away shifts and approving leaves
+  /// without a manager; archiving (owner only) instead of deleting.
   Future<models.LocationOut> updateLocation({
     Map<String, Object?> extra = const {
       "openapi.security": [

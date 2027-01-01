@@ -13,9 +13,10 @@ class LeaveRequestAdmin(CompanyOwnedAdmin):
         "first_day",
         "last_day",
         "status",
+        "auto_approved",
         column("employee__home_location", "lokal główny"),
     )
-    list_filter = ("status", "company")
+    list_filter = ("status", "auto_approved", "company")
     list_select_related = ("employee__membership__user", "employee__home_location")
     search_fields = (
         *person_search("employee__membership__user"),

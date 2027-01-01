@@ -165,7 +165,7 @@ def card_now(row: TextRequest) -> dict[str, Any] | None:
     if card is None:
         return None
     days = sorted(date.fromisoformat(day) for day in card["days"])
-    shown = {"days": days, "mark": [], "needs_approval": not leave.needs_no_approval(row.employee)}
+    shown = {"days": days, "mark": [], "needs_approval": leave.needs_approval(row.employee, days)}
     # Asked for since the message, here or in "Kiedy mogę", whatever became of it: the card has done its work.
     since = LeaveRequest.objects.for_company(row.company_id).filter(
         employee=row.employee, created_at__gte=row.created_at

@@ -118,7 +118,8 @@ class MyCalendarOut(Schema):
     # My leaves that are not over, also outside this range. Days of a waiting or approved one do not change until I
     # withdraw it.
     leaves: list[MyLeaveOut] = Field(default_factory=list)
-    # False when I manage my main location: my leave is approved at once.
+    # False when my leave is approved at once: I manage my main location, or it approves leaves automatically (and
+    # nobody has refused me one on the days of `leave_askable`).
     leave_needs_approval: bool = True
 
 
@@ -257,7 +258,8 @@ class LeaveAskOut(Schema):
     days: list[date]
     # Of `days`, the ones my calendar does not show as "nie mogę" yet.
     mark: list["DayIn"]
-    # False when I manage my main location: the leave is approved at once ("Zapisz urlop").
+    # False when the leave is approved at once ("Zapisz urlop"): I manage my main location, or it approves leaves
+    # automatically.
     needs_approval: bool
     # None = it can be asked for; done = a leave for these days was asked for since the message; closed = the days
     # have passed, their schedule is arranged or the manager has asked for availability meanwhile; expired = the
@@ -599,6 +601,7 @@ def my_calendar(request, company_id: UUID, start: date, end: date):
     submission = ctx.qs(AvailabilitySubmission).filter(employee=profile, period=period).first() if period else None
     days = ctx.qs(AvailabilityDay).filter(employee=profile, date__gte=start, date__lte=end).order_by("date")
     locked = _locked_days(ctx, profile, start, end)
+    askable = leave.askable_days(profile, start, end, locked)
     return MyCalendarOut(
         start=start,
         end=end,
@@ -612,9 +615,9 @@ def my_calendar(request, company_id: UUID, start: date, end: date):
             profile.home_location.name,
             *profile.extra_locations.order_by("name").values_list("name", flat=True),
         ],
-        leave_askable=leave.askable_days(profile, start, end, locked),
+        leave_askable=askable,
         leaves=[my_leave_out(row) for row in leave.shown_to_employee(profile)],
-        leave_needs_approval=not leave.needs_no_approval(profile),
+        leave_needs_approval=leave.needs_approval(profile, askable),
     )
 
 
