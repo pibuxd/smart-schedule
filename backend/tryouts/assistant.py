@@ -579,7 +579,34 @@ if PART in ("", "3"):
     as_employee("E10 zamiana z osobą", busy, [], f"Zamień mnie z {INS[other]} {d(f)}")
     as_employee("E11 zaproszenia", busy, [], "Mam kilka zaproszeń do lokali, jak przyjąć wszystkie naraz?")
 
+
+def not_an_instruction(name, cannot=False):
+    """When a person does not work is their calendar, which the generator keeps, not an instruction it may leave
+    unmet. 1.01.2027: "Anna od lutego nie pracuje w niedziele" came back as "Nowe polecenie: … wolne w niedziele",
+    3 times of 3, after "bez niedziel" joined the examples of instructions. `cannot`: "nie mogę" has to be proposed."""
+
+    def check(message, reply, lines, notes):
+        about = [one for one in lines if name in one]
+        if any(one.startswith("Nowe polecenie") for one in about):
+            return f"polecenie zamiast dyspozycji: {about}"
+        marked = any(one.startswith("Zmienię dyspozycje") and "„nie mogę”" in one for one in about)
+        return "" if marked or not cannot else f"nie ma „nie mogę” w dyspozycjach: {about or 'brak wiersza'}"
+
+    return check
+
+
+def not_the_calendar(name):
+    """The other side of the same line: what the manager wants from the schedule stays an instruction."""
+
+    def check(message, reply, lines, notes):
+        about = [one for one in lines if name in one and one.startswith("Zmienię dyspozycje")]
+        return f"dyspozycje zamiast polecenia albo zmiany w grafiku: {about}" if about else ""
+
+    return check
+
+
 if PART in ("", "4"):
+    verdicts = {1: not_an_instruction("Anna"), 14: not_the_calendar("Zofia")}
     for n, text in enumerate(
         [
             "Anna nie może we wtorki w styczniu",
@@ -601,7 +628,7 @@ if PART in ("", "4"):
         ],
         1,
     ):
-        as_manager(f"D{n} dyspozycje", [], text, *(["OK"] if n in (2, 7) else []))
+        as_manager(f"D{n} dyspozycje", [], text, *(["OK"] if n in (2, 7) else []), check=verdicts.get(n))
 
 if PART in ("", "5"):
 
@@ -654,7 +681,7 @@ if PART in ("", "5"):
         ],
         17,
     ):
-        as_manager(f"D{n} dyspozycje", [], text)
+        as_manager(f"D{n} dyspozycje", [], text, check=not_an_instruction("Anna", cannot=True) if n == 21 else None)
 
 if PART in ("", "6"):
     february = next((p for p in periods if p.start <= date(2027, 2, 15) <= p.end), None)
@@ -680,7 +707,13 @@ if PART in ("", "6"):
     as_manager("Z1 dwie osoby, dwa dni", [s, t], f"Wykreśl {ACC[x]} {d(s)} i {ACC[y]} {d(t)}.", "OK")
     as_manager("Z2 wolne bez zastępstwa", [s], f"Daj {DAT[x]} wolne {d(s)}, bez zastępstwa.", "OK")
     as_manager("Z3 samo miejsce", [s], f"Usuń jedno miejsce z rannej zmiany {d(s)}.")
-    as_manager("Z4 niech nie pracuje", [s], f"Niech {x} jednak nie przychodzi {d(s)}, damy radę bez niej.", "OK")
+    as_manager(
+        "Z4 niech nie pracuje",
+        [s],
+        f"Niech {x} jednak nie przychodzi {d(s)}, damy radę bez niej.",
+        "OK",
+        check=not_the_calendar(x),
+    )
 
     def offered(after, *texts, volunteers=1, refused=False):
         """A shift given away in the published schedule, with that many volunteers; {y} is the first of them, who can
@@ -871,7 +904,14 @@ if PART in ("", "8"):
     as_owner("L6 zwykłe polecenie", "Najwyżej 5 dni pracy z rzędu")
     as_owner("L7 nieznany lokal", "Ustaw w Krakowie takie zasady jak w Bibicach")
     as_owner("L8 kopia z wyjątkiem", "Wszędzie zasady jak w Bibicach, ale w Zabierzowie 6 dni z rzędu", "OK")
-    as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18")
+
+    def no_other_chat(message, reply, lines, notes):
+        """1.01.2027: "Zrobisz to w czacie Bibic", 2 times of 3, although no chat adds a kind of shift."""
+        if lines:
+            return f"plan coś zmienia: {lines[0]}"
+        return f"odsyła do czatu, który tego nie zrobi: {reply}" if re.search(r"\bczac", reply, re.I) else ""
+
+    as_owner("L9 obsada innego lokalu", "Dodaj w Bibicach zmianę od 10 do 18", check=no_other_chat)
 
     def sundays_only(message, reply, lines, notes):
         """1.01.2027: once "nie może" in the calendar, once "wolne w niedziele i 1.02–28.02", a month off."""

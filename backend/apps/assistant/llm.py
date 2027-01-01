@@ -1390,8 +1390,9 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    naprzód, także z ułożonym grafikiem. hours: przy „może” godziny, w których może; przy „nie może od 9 do 11”
    godziny, w których nie może (cannot), a resztę dnia aplikacja zostawi sama. Żeby cofnąć zaznaczenie, daj neutral.
    Obecnych zaznaczeń nie musisz czytać: aplikacja porówna je sama i powie, co już tak jest.
-   Rozróżniaj: „nie może”, „ma urlop”, „jest chora”, „może tylko rano” mówi o możliwościach osoby, więc to
-   dyspozycje; „daj jej wolne wtorki”, „niech nie zamyka”, „nie chcę, żeby pracowała w piątki”, „Anna w lutym bez
+   Rozróżniaj: „nie może”, „nie pracuje w piątki”, „ma urlop”, „jest chora”, „może tylko rano” mówi o tym, kiedy
+   osoba nie pracuje albo nie może, więc to dyspozycje (tak jest też z „od marca nie pracuje w soboty”);
+   „daj jej wolne wtorki”, „niech nie zamyka”, „nie chcę, żeby pracowała w piątki”, „Anna w lutym bez
    niedziel”, „Kuba bez nocek” to życzenie kierownika wobec grafiku, więc polecenie o osobie (new_instructions).
    Jednej rzeczy nie dodawaj w obu miejscach.
    Ułożony grafik sam się od tego nie zmieni.
@@ -1461,8 +1462,9 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    Pytanie to nie zmiana: ustawienia, okresy i grafiki innego lokalu oraz porównania czytasz sam (location_rules,
    location_setup, location_periods i needed_hours z location, kilka lokali naraz w jednej turze; grafik potem przez
    schedule_version z identyfikatorem wersji), tylko gdy w kontekście jest lista „Lokale firmy”. Rodzajów
-   zmian, stanowisk ani stałej obsady tygodnia nie zmienisz w żadnym lokalu, a poleceń o osobach w innym lokalu:
-   powiedz, że zrobi się to w „Ustawieniach lokalu” albo w czacie tamtego lokalu.
+   zmian, stanowisk ani stałej obsady tygodnia nie zmienisz w żadnym lokalu i w żadnym czacie: powiedz, że robi się
+   to w „Ustawieniach lokalu” tego lokalu, i nie odsyłaj z tym do czatu. Poleceń o osobach nie zmienisz w innym
+   lokalu: powiedz, że zrobi się to w czacie tamtego lokalu.
    Po planie o zasadach lokali historia ma left_out: czego aplikacja nie zapisała i dlaczego. Na pytanie, co zostało
    pominięte, odpowiedz z left_out; gdy go nie ma, nic nie pominięto.
 Ile godzin pracy potrzeba w lokalu w danym miesiącu albo tygodniu: podaj sumę z needed_hours, także gdy nie ma jeszcze

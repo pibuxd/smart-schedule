@@ -727,8 +727,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   z grafiku i osobę, której nie można zaprosić.
 - **Polecenie o osobie** („Ania nie zamyka w piątki”) jest ważniejsze niż prośby pracowników. To dalej życzenie: plan nie obiecuje,
   że na pewno się uda.
-- **Dyspozycje a polecenie o osobie**: „nie może”, „ma urlop”, „jest chora”, „może tylko rano” zmieniają kalendarz tej osoby,
-  więc generator nie da jej wtedy zmiany. „Daj jej wolne wtorki”, „niech nie zamyka” to życzenie kierownika na okres.
+- **Dyspozycje a polecenie o osobie**: „nie może”, „nie pracuje w niedziele”, „ma urlop”, „jest chora”, „może tylko rano”
+  zmieniają kalendarz tej osoby, więc generator nie da jej wtedy zmiany. „Daj jej wolne wtorki”, „niech nie zamyka”,
+  „Anna w lutym bez niedziel” to życzenie kierownika na okres: generator spróbuje je spełnić, ale go nie gwarantuje.
 - **Wpisanie na zmianę, zamiana i zdjęcie** („wpisz Anię jutro na 5–13”, „zamień Anię z Basią w piątek”, „zdejmij Anię
   z piątku”):
   - Zmiana trafia do tej wersji, którą pokazuje „Grafik”. Szkic zostaje szkicem. Opublikowany grafik zmienia się od razu
