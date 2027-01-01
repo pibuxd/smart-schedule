@@ -18,6 +18,7 @@ import { cn } from '../../lib/cn'
 import { dayTitle, monthName, parseDate, shortTime, toIsoDate, WEEKDAY_HEADERS, weekdayIndex } from '../../lib/dates'
 import { useManager } from './ManagerContext'
 import { deletionId, useUndo } from './undo'
+import { countWords } from './words'
 
 type Cell = { count: number; experienced: number; start: string; end: string }
 const pairKey = (shiftTypeId: string, positionId: string) => `${shiftTypeId}|${positionId}`
@@ -88,10 +89,16 @@ export function StaffingCalendar({ locationId, setup, today = new Date() }: { lo
   const todayIso = toIsoDate(today)
   const changed = new Set(setup.exceptions.map((e) => e.date))
   const closed = new Map(setup.closures.map((c) => [c.date, c]))
+  const unusual = new Set([...changed, ...setup.day_sets.map((d) => d.date)].filter((date) => date >= todayIso)).size
 
   return (
-    <Section title="Obsada w wybrane dni" description="Wybierz dzień, żeby ustawić w nim inną obsadę niż zwykle, np. w Wigilię. Gdy dzień tygodnia ma zapasowy zestaw zmian, wybierzesz tu też, który zestaw obowiązuje tego dnia.">
-      <Card className="grid gap-2">
+    <Section
+      title="Obsada w wybrane dni"
+      collapsible
+      status={unusual > 0 ? `inaczej niż zwykle: ${countWords(unusual, ['dzień', 'dni', 'dni'])}` : 'jak co tydzień'}
+      description="Wybierz dzień, żeby ustawić w nim inną obsadę niż zwykle, np. w Wigilię. Gdy dzień tygodnia ma zapasowy zestaw zmian, wybierzesz tu też, który zestaw obowiązuje tego dnia."
+    >
+      <div className="grid gap-2">
         <div className="flex items-center justify-between gap-2">
           <Button variant="quiet" size="normal" aria-label="Poprzedni miesiąc" disabled={offset === 0} onClick={() => setOffset(offset - 1)}>
             <ChevronLeft aria-hidden="true" size={24} />
@@ -150,7 +157,7 @@ export function StaffingCalendar({ locationId, setup, today = new Date() }: { lo
           )}
           <li className="flex items-center gap-1.5"><Lock aria-hidden="true" size={16} /> lokal zamknięty</li>
         </ul>
-      </Card>
+      </div>
       <Sheet
         open={open !== null}
         onOpenChange={(o) => !o && setOpen(null)}

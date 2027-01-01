@@ -206,6 +206,20 @@
   .lucide[width='24'] {
     stroke-width: 1.75;
   }
+  /* A field for an hour keeps the system's typing and picker, which people know by heart; only its little clock gets our
+     size, drawing and blue, as the calendar of `DateField` has. */
+  input[type='time']::-webkit-calendar-picker-indicator {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    cursor: pointer;
+    background: var(--color-accent);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+  input[type='time']:disabled::-webkit-calendar-picker-indicator {
+    background: var(--color-ink-muted);
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

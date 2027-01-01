@@ -23,7 +23,6 @@ import { useManagerOffers } from '../../api/generated/marketplace/marketplace'
 import type { LocationOut, ManagerOffersOut, PreviewOut, RuleItemIn, RuleItemOut, RulesOut } from '../../api/generated/model'
 import { usePreviewScopeRules, useSaveScopeRules, useScopeRules } from '../../api/generated/rules/rules'
 import { useLocationDetail, useUpdateLocation } from '../../api/generated/tenancy/tenancy'
-import { ABOVE_BOTTOM_BAR } from '../../components/ui/bottom-bar'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { CheckField, inputClass } from '../../components/ui/field'
@@ -36,6 +35,7 @@ import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error
 import { cn } from '../../lib/cn'
 import { dragWords } from '../../lib/drag-words'
 import { useManager } from './ManagerContext'
+import { SaveBar } from './SaveBar'
 import { AssistantRulesTable } from './AssistantRulesTable'
 
 type Scope = 'location' | 'group'
@@ -304,12 +304,7 @@ function RulesEditor({ data, scope, scopeId }: { data: RulesOut; scope: Scope; s
         </SortableContext>
       </DndContext>
 
-      <div
-        className={cn(
-          '-mx-4 flex flex-wrap items-center gap-3 border-t border-line bg-paper px-4 py-3',
-          dirty && cn('sticky z-20 shadow-sheet', ABOVE_BOTTOM_BAR),
-        )}
-      >
+      <SaveBar stays={dirty}>
         <Button onClick={check} disabled={!dirty || readOnly || preview.isPending}>
           Sprawdź i zapisz
         </Button>
@@ -317,7 +312,7 @@ function RulesEditor({ data, scope, scopeId }: { data: RulesOut; scope: Scope; s
           Cofnij zmiany
         </Button>
         {!dirty && <span className="text-ink-muted">Wszystko zapisane.</span>}
-      </div>
+      </SaveBar>
 
       <Sheet open={checking} onOpenChange={setChecking} title="Co się zmieni?">
         <div className="grid gap-4">
