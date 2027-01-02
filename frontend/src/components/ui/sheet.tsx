@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import { useRef, type ReactNode } from 'react'
+import { useRef, type ReactNode, type RefObject } from 'react'
 
 import { cn } from '../../lib/cn'
 import { buttonLook } from './button-look'
@@ -14,12 +14,15 @@ export function Sheet({
   onOpenChange,
   title,
   description,
+  returnFocus,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: string
   description?: string
+  /** What gets the focus after closing in place of what opened the panel, e.g. the slip that says it is done. */
+  returnFocus?: RefObject<HTMLElement | null>
   children: ReactNode
 }) {
   const opener = useRef<HTMLElement | null>(null)
@@ -33,9 +36,10 @@ export function Sheet({
             opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
           }}
           onCloseAutoFocus={(event) => {
-            if (opener.current?.isConnected) {
+            const next = returnFocus?.current ?? opener.current
+            if (next?.isConnected) {
               event.preventDefault()
-              opener.current.focus()
+              next.focus()
             }
           }}
           className={

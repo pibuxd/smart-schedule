@@ -6,9 +6,9 @@ import { useLocationDetail } from '../../api/generated/tenancy/tenancy'
 import { PageTitle } from '../../components/ui/heading'
 import { ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
-import { usePageTitle } from '../../lib/page-title'
 import { useChatLocation } from './assistant-drawer'
 import { OpenAssistantButton } from './AssistantDrawer'
+import { FirstStepsStrip } from './FirstSteps'
 import { useManager } from './ManagerContext'
 
 const TABS = [
@@ -22,14 +22,14 @@ const TABS = [
 
 /**
  * One location: its tabs, and "Asystent" in its header. The chat (this button, the one in the corner or a
- * phone's last tab) talks about this location while it is open, and the browser tab has its name.
+ * phone's last tab) talks about this location while it is open. The browser tab is named by each screen's route
+ * (`useLocationTitle`): a title set here would run after the screen's and replace it.
  */
 export function LocationLayout({ locationId }: { locationId: string }) {
   const { readOnly } = useManager()
   const location = useLocationDetail(locationId)
   const live = location.data && !(location.data.data as LocationOut).archived
   useChatLocation(live ? locationId : null)
-  usePageTitle((location.data?.data as LocationOut | undefined)?.name)
   if (location.isPending) return <Loading>Wczytuję lokal…</Loading>
   if (failedToRead(location)) {
     return (
@@ -83,6 +83,7 @@ export function LocationLayout({ locationId }: { locationId: string }) {
           </Link>
         ))}
       </nav>
+      {live && <FirstStepsStrip locationId={locationId} />}
       <Outlet />
     </div>
   )

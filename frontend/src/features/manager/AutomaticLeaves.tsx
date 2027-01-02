@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 
 import type { AutoLeaveLocationOut } from '../../api/generated/model'
 import { useUpdateLocation } from '../../api/generated/tenancy/tenancy'
+import { Card } from '../../components/ui/card'
 import { Section } from '../../components/ui/field'
 import { InlineError } from '../../components/ui/status'
 import { Switch } from '../../components/ui/switch'
@@ -20,7 +21,7 @@ export function AutomaticLeaves({ locations, readOnly }: { locations: AutoLeaveL
         <p className="m-0">
           Urlop zatwierdza się od razu, gdy pracownik o niego poprosi. Dostaniesz powiadomienie i możesz cofnąć zgodę.
         </p>
-        <ul className="m-0 grid list-none divide-y divide-grid rounded-md border border-line p-0">
+        <Card as="ul" kind="list" className="grid divide-y divide-grid">
           {locations.map((location) => (
             <LocationSwitch
               key={location.id}
@@ -29,7 +30,7 @@ export function AutomaticLeaves({ locations, readOnly }: { locations: AutoLeaveL
               readOnly={readOnly}
             />
           ))}
-        </ul>
+        </Card>
         <div className="grid gap-1 text-sm text-ink-muted">
           <p className="m-0">Także po włączeniu decydujesz o prośbach:</p>
           <ul className="m-0 list-disc pl-5">

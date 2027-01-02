@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { ScheduleScreen } from '../../../features/manager/ScheduleScreen'
+import { useLocationTitle } from '../../../features/manager/location-title'
 import { searchId } from '../../../lib/focus'
 
 export const Route = createFileRoute('/kierownik/lokal/$locationId/grafik')({
@@ -11,6 +12,7 @@ export const Route = createFileRoute('/kierownik/lokal/$locationId/grafik')({
 
 function Page() {
   const { locationId } = Route.useParams()
+  useLocationTitle('Grafik', locationId)
   const { okres } = Route.useSearch()
   return <ScheduleScreen key={`${locationId}/${okres ?? ''}`} locationId={locationId} periodId={okres} />
 }

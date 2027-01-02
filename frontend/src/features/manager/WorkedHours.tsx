@@ -389,7 +389,8 @@ export function ChangeHours() {
       ) : locations.length === 0 ? (
         <p className="m-0 text-ink-muted">Nie masz jeszcze żadnego lokalu.</p>
       ) : (
-        <>
+        // No wider than a form: a list across the whole page is far from its words.
+        <div className="grid max-w-(--column) gap-2">
           {locations.length > 1 && (
             <SelectField
               label="Lokal"
@@ -399,7 +400,7 @@ export function ChangeHours() {
             />
           )}
           <LocationShifts key={locationId} locationId={locationId} />
-        </>
+        </div>
       )}
     </Section>
   )

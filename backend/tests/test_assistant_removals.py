@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.assistant import llm, removals, services, tools
 from apps.assistant.models import AssistantCommand
+from apps.core.months import period_name
 from apps.deletions import services as deleted
 from apps.deletions.models import Deletion
 from apps.deletions.words import span
@@ -373,7 +374,9 @@ class TestSchedules:
         assert Deletion.objects.get().kind == "schedule"
 
         undo = say("Przywróć grafik", back("schedule"))
-        assert undo["to_confirm"][0]["line"].startswith(f"Przywrócę z „Usunięte”: Opublikowany grafik na {days}")
+        assert undo["to_confirm"][0]["line"].startswith(
+            f"Przywrócę z „Usunięte”: Opublikowany grafik na {period_name(b['period'].start, b['period'].end)}"
+        )
         assert confirm(api, undo).status_code == 200
         assert SchedulePeriod.objects.get(pk=b["period"].pk).status == "published"
 

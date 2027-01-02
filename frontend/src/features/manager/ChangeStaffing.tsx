@@ -16,7 +16,7 @@ import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { Disclosure } from '../../components/ui/disclosure'
 import { DateField } from '../../components/ui/date-picker'
-import { SectionTitle } from '../../components/ui/heading'
+import { Section } from '../../components/ui/field'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { ErrorState, InlineError, Loading } from '../../components/ui/status'
@@ -57,15 +57,11 @@ export function ChangeStaffing() {
   const locationId = chosen || locations[0]?.id || ''
 
   return (
-    <section aria-labelledby="change-staffing" className="grid gap-3">
-      <div className="grid gap-1">
-        <SectionTitle id="change-staffing">
-          Zmień obsadę sam
-        </SectionTitle>
-        <p className="m-0 text-sm text-ink-muted">
-          Wpisz inną osobę albo zamień dwie osoby w opublikowanym grafiku. Także po fakcie.
-        </p>
-      </div>
+    <Section
+      collapsible
+      title="Zmień obsadę sam"
+      description="Wpisz inną osobę albo zamień dwie osoby w opublikowanym grafiku. Także po fakcie."
+    >
       {overview.isPending ? (
         <Loading>Wczytuję lokale…</Loading>
       ) : failedToRead(overview) ? (
@@ -75,7 +71,8 @@ export function ChangeStaffing() {
       ) : locations.length === 0 ? (
         <p className="m-0 text-ink-muted">Nie masz jeszcze żadnego lokalu.</p>
       ) : (
-        <>
+        // No wider than a form: a list across the whole page is far from its words.
+        <div className="grid max-w-(--column) gap-2">
           {locations.length > 1 && (
             <SelectField
               label="Lokal"
@@ -85,9 +82,9 @@ export function ChangeStaffing() {
             />
           )}
           <LocationShifts key={locationId} locationId={locationId} readOnly={readOnly} />
-        </>
+        </div>
       )}
-    </section>
+    </Section>
   )
 }
 

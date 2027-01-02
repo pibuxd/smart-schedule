@@ -6,19 +6,25 @@ import { cn } from '../../lib/cn'
 import { addDays, dayAndMonth, parseDate, toIsoDate, weekdayIndex, weekdayShort } from '../../lib/dates'
 import type { StripDay } from './day-strip'
 
+/** What the red number on a day counts: for a screen reader, and next to the chosen date. */
+const HOLES = { words: 'bez obsady', short: 'braki' }
+
 /**
  * Which day of the schedule a phone shows: the week around it as tiles, arrows to the day before and after, and the
- * date itself opens a calendar with all days. A number on a day = shifts without a person that day.
+ * date itself opens a calendar with all days. A number on a day = shifts without a person that day (or what `counts`
+ * says it is).
  */
 export function DayStrip({
   days,
   selected,
   onSelect,
+  counts = HOLES,
   className,
 }: {
   days: StripDay[]
   selected: string
   onSelect: (date: string) => void
+  counts?: { words: string; short: string }
   className?: string
 }) {
   const at = days.findIndex((d) => d.date === selected)
@@ -44,11 +50,11 @@ export function DayStrip({
           look="button"
           value={selected}
           onChange={onSelect}
-          shown={`${weekdayShort(day)} ${dayAndMonth(day)}${byDate.get(selected)?.holes ? ` (braki: ${byDate.get(selected)!.holes})` : ''}`}
+          shown={`${weekdayShort(day)} ${dayAndMonth(day)}${byDate.get(selected)?.holes ? ` (${counts.short}: ${byDate.get(selected)!.holes})` : ''}`}
           days={days.map((d) => d.date)}
           marks={
             new Map(
-              days.filter((d) => d.holes > 0).map((d) => [d.date, { count: d.holes, words: `bez obsady: ${d.holes}` }]),
+              days.filter((d) => d.holes > 0).map((d) => [d.date, { count: d.holes, words: `${counts.words}: ${d.holes}` }]),
             )
           }
           className="flex-1"
@@ -74,7 +80,7 @@ export function DayStrip({
               key={iso}
               type="button"
               aria-pressed={iso === selected}
-              aria-label={`${weekdayShort(date)} ${dayAndMonth(date)}${info.holes > 0 ? `, bez obsady: ${info.holes}` : ''}`}
+              aria-label={`${weekdayShort(date)} ${dayAndMonth(date)}${info.holes > 0 ? `, ${counts.words}: ${info.holes}` : ''}`}
               onClick={() => onSelect(iso)}
               className="choice grid min-h-(--touch-main) content-center justify-items-center leading-tight"
             >

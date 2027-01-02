@@ -12,6 +12,7 @@ from django.utils import timezone
 from apps.accounts import deletion as accounts
 from apps.assistant.models import AssistantCommand, AssistantRuleSet, ManagerInstruction
 from apps.availability.models import AvailabilitySubmission, TextRequest
+from apps.core.months import period_name
 from apps.deletions import services
 from apps.deletions.models import Deletion
 from apps.marketplace import services as offers
@@ -98,8 +99,7 @@ def hour(day, hours):
 
 
 def period_days(period):
-    start, end = period.start, period.end
-    return f"{start.day}.{start:%m.%Y} – {end.day}.{end:%m.%Y}"
+    return period_name(period.start, period.end)  # the words themselves: tests/test_months.py
 
 
 # ------------------------------------------------------------------------------------------------------- drafts
@@ -465,7 +465,7 @@ def test_a_deleted_period_comes_back_with_its_draft_requests_and_agreements(api,
 
     assert deleted.status_code == 200 and not SchedulePeriod.objects.exists() and not TextRequest.objects.exists()
     assert listed(api, shop["company"])["waiting"][0]["title"] == (
-        f"Okres grafiku {period_days(shop['period'])} (ze szkicem grafiku i z 1 prośbą pracowników)"
+        f"Okres grafiku: {period_days(shop['period'])} (ze szkicem grafiku i z 1 prośbą pracowników)"
     )
 
     assert restore(api, deleted).status_code == 200
@@ -788,7 +788,7 @@ def test_what_deleting_a_schedule_would_take_is_known_before(shop, published, mo
 def test_what_deleting_a_period_would_take_is_known_before(shop, draft, published):
     from apps.deletions import effects
 
-    assert "Najpierw usuń go koszem" in effects.of_period(shop["period"]).refusal
+    assert "Najpierw usuń ten grafik" in effects.of_period(shop["period"]).refusal
 
     _delete(published, shop["manager"], published=True)
     with_requests(shop)

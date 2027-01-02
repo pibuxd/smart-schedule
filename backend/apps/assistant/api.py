@@ -28,6 +28,7 @@ from apps.assistant import (
 )
 from apps.assistant.models import AssistantCommand, ManagerInstruction
 from apps.core import native
+from apps.core.months import period_name
 from apps.core.schemas import ErrorOut
 from apps.staffing.models import EmployeeProfile, ShiftType, works_in_q
 from apps.tenancy import people_list
@@ -399,7 +400,7 @@ def _instructions_out(ctx: TenantContext, location: Location, period_id=None) ->
         rule_set_id=rule_set.pk if rule_set else None,
         period_id=period.pk if period else None,
         period_label=(
-            f"{period.start:%d.%m.%Y}–{period.end:%d.%m.%Y}"
+            period_name(period.start, period.end)
             if period and agreements.takes_agreements(period)
             else agreements.label(rule_set)
         ),

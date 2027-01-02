@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-18, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-19, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -390,7 +390,8 @@ public address, never commit server addresses, passwords or keys.
   `RaisedBox` for other tappable boxes; what only helps (example questions, "Jak działa asystent", a history) is smaller:
   `HELPER_BUTTON`, `<Disclosure helper>`, in the app `AppButtons.helper()`, `InlineFold(helper: true)`; every list to choose from is `Select` / `SelectField`
   (`components/ui/select.tsx`) and every day `DatePicker` / `DateField` (`components/ui/date-picker.tsx`), never a plain
-  `<select>` or `<input type="date">`, which open the system's own);
+  `<select>` or `<input type="date">`, which open the system's own; several actions under one button are `Menu`
+  (`components/ui/menu.tsx`));
   control frames use `control` (≥3:1), `line` only for cards and dividers;
   underline only for links in running text (`AppButtons.link()` in the app); blue only for what can be tapped; notes are
   `Note` / `NoteBox` (stripe + icon), tags have no frame (`Tag` on both, a stroke of a highlighter with one tone per state).
@@ -404,11 +405,14 @@ public address, never commit server addresses, passwords or keys.
   `routes/_pracownik.tsx` says the tab's name next to `MyAccountButton` ("Twoje dane", with "Wyloguj" inside). The
   browser's tab is named with `usePageTitle(title, waiting)` (`lib/page-title.ts`), one call for a screen, in its layout
   or itself; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`,
-  `chooseOption` (`src/test/select.ts`) for lists and `chooseDate` (`src/test/date.ts`) for days.
+  `chooseOption` (`src/test/select.ts`) for lists, `chooseDate` (`src/test/date.ts`) for days and `chooseFromMenu`
+  (`src/test/menu.ts`) for menus.
   Manager screens live in `src/features/manager/` under `/kierownik` and get the company from `useManager()`
-  (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: under
-  the header, on a phone a fixed bar at the bottom (`TabBar` measures it into `--bottom-bar`), so anything `sticky` at the
-  bottom uses `ABOVE_BOTTOM_BAR`.
+  (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: one
+  row under the header that never breaks in two (rare places go to `RARE`, under "Więcej"), on a phone a fixed bar at the
+  bottom (`TabBar` measures it into `--bottom-bar`), so anything `sticky` at the bottom uses `ABOVE_BOTTOM_BAR`. A wide
+  table stands on `TableSheet`, a route names its browser tab with `usePageTitle` / `useLocationTitle`, and a period is
+  named by `periodName` (on the server `core/months.period_name`), e.g. "luty 2027" (docs/plan.md 110).
 - Public pages (docs/plan.md 67): the home page with the login form (`features/home/HomePage.tsx`, shown at `/` and
   `/logowanie` to anyone logged out) and `/grafik-pracy` (`frontend/grafik-pracy.html`: plain HTML without scripts, a second
   Vite entry; a link to it is a plain `<a>`). They may say only what Grafikomat does today, so a feature that changes

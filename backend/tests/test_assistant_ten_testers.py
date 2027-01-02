@@ -518,6 +518,9 @@ MANAGER_PLACES = (
     "Pobierz do Excela",
     "Pobierz CSV",
     "Nowy okres grafiku",
+    "Wybierz okres grafiku",
+    "Skopiuj wiadomość dla pracowników",
+    "Dane lokalu",
     "Usuń szkic",
     "Usuń grafik",
     "Dodaj zmianę",
@@ -537,6 +540,7 @@ MANAGER_PLACES = (
     "Cofnij zgodę",
     "Automatyczne zatwierdzanie",
     "Usunięte",
+    "Więcej",
     "Przywróć",
 )
 

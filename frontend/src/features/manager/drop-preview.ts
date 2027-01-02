@@ -24,7 +24,7 @@ export function dropWords(dragged: VersionShiftOut, target: VersionShiftOut | un
   const clash = check.clashes.find((c) => !c.can_remove) ?? check.clashes[0]
   if (clash) {
     if (!clash.can_remove) return { what, verdict: `${clash.text} ${clash.reason}`, bad: true }
-    if (check.ok_if_removed) return { what, verdict: `${clash.text} Upuść, a zapytamy, czy ją stamtąd zdjąć.`, bad: false }
+    if (check.ok_if_removed) return { what, verdict: `${clash.text} Upuść, a zapytam, czy ją stamtąd zdjąć.`, bad: false }
     const problem = check.problems_if_removed[0] ?? clash.text
     return { what, verdict: check.can_force_if_removed ? `${problem} Upuść, jeśli chcesz zapisać mimo to.` : problem, bad: true }
   }

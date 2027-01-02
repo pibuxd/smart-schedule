@@ -1,9 +1,11 @@
+import * as Popover from '@radix-ui/react-popover'
 import { Link, useLocation } from '@tanstack/react-router'
 import {
   ArchiveRestore,
   ArrowLeftRight,
   Bell,
   CalendarDays,
+  ChevronDown,
   Clock,
   History,
   KeyRound,
@@ -19,23 +21,31 @@ import { useState } from 'react'
 
 import type { MeOut } from '../../api/generated/model'
 import { buttonLook, SMALL_BUTTON } from '../../components/ui/button-look'
+import { POPUP } from '../../components/ui/opener-look'
 import { Sheet } from '../../components/ui/sheet'
 import { TabBar, TabWords } from '../../components/ui/tab-bar'
 import { cn } from '../../lib/cn'
 import { MyDataSheet } from '../auth/MyData'
 import { useUnreadNotifications } from '../notifications/unread'
 import { AssistantTab } from './AssistantDrawer'
-import { OPEN_PANEL_TAB, PANEL_TAB } from './panel-tab'
+import { CLOSED_PANEL_TAB, OPEN_PANEL_TAB, PANEL_ICON, PANEL_TAB } from './panel-tab'
 import { useWaitingClaims } from './waiting-claims'
 import { useWaitingHours } from './waiting-hours'
 import { useWaitingLeaves } from './waiting-leaves'
 
+/** What is opened a few times a year: under "Więcej" on a computer, in "Menu" on a phone. */
+const RARE: { to: string; label: string; Icon: LucideIcon }[] = [
+  { to: '/kierownik/usuniete', label: 'Usunięte', Icon: ArchiveRestore },
+  { to: '/kierownik/historia', label: 'Historia zmian', Icon: History },
+  { to: '/kierownik/dostep', label: 'Dostęp', Icon: KeyRound },
+]
+
 /**
- * The tabs of the manager's panel, with the open one marked: a row under the header on a computer; on a phone a bar at
- * the bottom, as in the employee's screens and the app, with the assistant last. The less used places are in "Menu"
- * there (`ManagerMenuButton`).
+ * The tabs of the manager's panel, with the open one marked: one row under the header on a computer, with the less used
+ * places under "Więcej"; on a phone a bar at the bottom, as in the employee's screens and the app, with the assistant
+ * last and the rest in "Menu" (`ManagerMenuButton`).
  */
-export function ManagerTabs({ companyId, worksShifts }: { companyId: string; worksShifts: boolean }) {
+export function ManagerTabs({ companyId }: { companyId: string }) {
   const claims = useWaitingClaims(companyId)
   const hours = useWaitingHours(companyId)
   const leaves = useWaitingLeaves(companyId)
@@ -45,7 +55,7 @@ export function ManagerTabs({ companyId, worksShifts }: { companyId: string; wor
   return (
     <TabBar
       label="Menu kierownika"
-      className="md:mx-auto md:flex md:max-w-(--wide) md:flex-wrap md:gap-x-1 md:border-t-0 md:px-2 lg:px-1.5"
+      className="@container md:mx-auto md:flex md:max-w-(--wide) md:gap-x-1 md:border-t-0 md:px-1.5"
     >
       <Tab to="/kierownik" exact current={inLocation} label="Lokale" Icon={Store} />
       <Tab to="/kierownik/pracownicy" label="Pracownicy" Icon={Users} className="hidden md:flex" />
@@ -60,12 +70,48 @@ export function ManagerTabs({ companyId, worksShifts }: { companyId: string; wor
       />
       <Tab to="/kierownik/godziny" label="Godziny" Icon={Clock} count={hours} countLabel="czeka" />
       <Tab to="/kierownik/powiadomienia" label="Powiadomienia" Icon={Bell} count={unread} countLabel="nowe" />
-      <Tab to="/kierownik/usuniete" label="Usunięte" Icon={ArchiveRestore} className="hidden md:flex" />
-      <Tab to="/kierownik/historia" label="Historia zmian" Icon={History} className="hidden md:flex" />
-      <Tab to="/kierownik/dostep" label="Dostęp" Icon={KeyRound} className="hidden md:flex" />
-      {worksShifts && <Tab to="/grafik" label="Mój grafik" Icon={CalendarDays} className="hidden md:flex" />}
+      <More inside={RARE.some((place) => path.startsWith(place.to))} />
       <AssistantTab />
     </TabBar>
+  )
+}
+
+/** "Więcej": the last tab on a computer. Marked as open while one of its screens is (`inside`). */
+function More({ inside }: { inside: boolean }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        aria-current={inside ? 'true' : undefined}
+        className={cn(PANEL_TAB, 'hidden md:flex', inside ? OPEN_PANEL_TAB : CLOSED_PANEL_TAB)}
+      >
+        Więcej
+        <ChevronDown aria-hidden="true" size={20} className={cn('fill-none!', open && 'rotate-180')} />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content
+          aria-label="Więcej"
+          align="end"
+          sideOffset={4}
+          collisionPadding={8}
+          className={cn(POPUP, 'grid min-w-56 p-1 outline-none')}
+        >
+          {RARE.map(({ to, label, Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              onClick={() => setOpen(false)}
+              className="flex min-h-(--touch) items-center gap-2.5 rounded-sm px-3 font-semibold no-underline hover:bg-paper"
+              activeProps={{ className: 'bg-accent-soft text-accent' }}
+              inactiveProps={{ className: 'text-ink' }}
+            >
+              <Icon aria-hidden="true" size={20} className="shrink-0" />
+              {label}
+            </Link>
+          ))}
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   )
 }
 
@@ -96,9 +142,9 @@ function Tab({
       aria-current={current ? 'true' : undefined}
       className={cn(PANEL_TAB, className)}
       activeProps={{ className: OPEN_PANEL_TAB }}
-      inactiveProps={{ className: current ? OPEN_PANEL_TAB : 'text-ink-muted md:hover:bg-paper md:hover:text-ink' }}
+      inactiveProps={{ className: current ? OPEN_PANEL_TAB : CLOSED_PANEL_TAB }}
     >
-      <Icon aria-hidden="true" size={24} className="md:hidden lg:block lg:size-5" />
+      <Icon aria-hidden="true" size={24} className={PANEL_ICON} />
       <TabWords>{label}</TabWords>
       {count > 0 && (
         <span
@@ -114,14 +160,20 @@ function Tab({
 
 type AccountProps = { me: MeOut; companyId: string; companyName: string; worksShifts: boolean; onSignOut: () => void }
 
-/** The person's own things at the end of the header on a computer. */
-export function ManagerAccount({ me, onSignOut }: Pick<AccountProps, 'me' | 'onSignOut'>) {
+/** The person's own things at the end of the header on a computer: "Mój grafik" leaves the panel, so it is no tab. */
+export function ManagerAccount({ me, worksShifts, onSignOut }: Pick<AccountProps, 'me' | 'worksShifts' | 'onSignOut'>) {
   const [data, setData] = useState(false)
   return (
     <div className="hidden shrink-0 items-center gap-2 md:flex">
       {me.support && (
         <Link to="/zespol" className={SMALL_BUTTON}>
           Panel zespołu
+        </Link>
+      )}
+      {worksShifts && (
+        <Link to="/grafik" className={SMALL_BUTTON}>
+          <CalendarDays aria-hidden="true" size={20} />
+          Mój grafik
         </Link>
       )}
       <button type="button" onClick={() => setData(true)} className={SMALL_BUTTON}>
@@ -182,18 +234,12 @@ export function ManagerMenuButton({ me, companyId, companyName, worksShifts, onS
               Mój grafik
             </Link>
           )}
-          <Link to="/kierownik/usuniete" onClick={close} className={row}>
-            <ArchiveRestore aria-hidden="true" size={20} />
-            Usunięte
-          </Link>
-          <Link to="/kierownik/historia" onClick={close} className={row}>
-            <History aria-hidden="true" size={20} />
-            Historia zmian
-          </Link>
-          <Link to="/kierownik/dostep" onClick={close} className={row}>
-            <KeyRound aria-hidden="true" size={20} />
-            Dostęp
-          </Link>
+          {RARE.map(({ to, label, Icon }) => (
+            <Link key={to} to={to} onClick={close} className={row}>
+              <Icon aria-hidden="true" size={20} />
+              {label}
+            </Link>
+          ))}
           {me.support && (
             <Link to="/zespol" onClick={close} className={row}>
               <Store aria-hidden="true" size={20} />

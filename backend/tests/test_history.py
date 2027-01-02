@@ -311,8 +311,8 @@ def test_publishing_and_inviting_a_manager(api, shop):
 
     assert [row["title"] for row in read(api, shop)] == [
         "Zaproszenie kierownika: Olek Próbny",
-        "Publikacja poprawionego grafiku na 1.03.2027 – 31.03.2027",
-        "Publikacja grafiku na 1.03.2027 – 31.03.2027",
+        "Publikacja poprawionego grafiku na marzec 2027",
+        "Publikacja grafiku na marzec 2027",
     ]
     kept = ChangeRecord.objects.get(kind="manager_invited")
     assert "Olek" not in f"{kept.facts} {kept.changes}" and "600" not in f"{kept.facts} {kept.changes}"
@@ -359,9 +359,9 @@ class TestRolesAndDeletions:
             assert api.post(f"/api/deletions/{answer['deletion_id']}/restore").status_code == 200
 
         assert [row["title"] for row in read(api, shop, manager)] == [
-            "Przywrócono: Szkic grafiku na 1.03.2027 – 31.03.2027 (wersja 1)",
+            "Przywrócono: Szkic grafiku na marzec 2027 (wersja 1)",
             "Powrót do lokalu: Ola Nowak",
-            "Usunięto: Szkic grafiku na 1.03.2027 – 31.03.2027 (wersja 1)",
+            "Usunięto: Szkic grafiku na marzec 2027 (wersja 1)",
             f"Usunięcie z lokalu: {words.GONE}",
         ]
         assert read(api, shop, manager_of(shop, shop["centrum"])) == []

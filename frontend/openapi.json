@@ -14536,6 +14536,16 @@
             },
             "title": "Notes",
             "type": "array"
+          },
+          "rules_measured": {
+            "default": true,
+            "title": "Rules Measured",
+            "type": "boolean"
+          },
+          "requests_measured": {
+            "default": true,
+            "title": "Requests Measured",
+            "type": "boolean"
           }
         },
         "required": [

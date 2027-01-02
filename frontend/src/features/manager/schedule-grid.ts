@@ -32,13 +32,12 @@ function mostCommon(values: string[]): string {
 
 /**
  * Days of the period in rows, shift types × positions in columns (earliest shift first). The shifts added by hand come
- * last; `ownHours` keeps their column also while there are none, so that one can be added there.
+ * last, in a column that is there only while there are any.
  */
 export function buildGrid(
   shifts: VersionShiftOut[],
   start: string,
   end: string,
-  { ownHours = false } = {},
 ): { columns: GridColumn[]; rows: GridRow[] } {
   const byColumn = new Map<string, VersionShiftOut[]>()
   for (const shift of shifts) {
@@ -58,7 +57,7 @@ export function buildGrid(
   }))
   // Night shifts (ending the next morning) start late, so ordering by the start time keeps the day's order.
   columns.sort((a, b) => a.start.localeCompare(b.start) || a.positionName.localeCompare(b.positionName, 'pl'))
-  if (anyOwn || ownHours) {
+  if (anyOwn) {
     columns.push({
       key: OWN_HOURS_COLUMN,
       shiftTypeId: null,
@@ -93,4 +92,4 @@ export function swapChanges(from: VersionShiftOut, to: VersionShiftOut) {
 }
 
 /** "91 %" with a Polish decimal comma. */
-export const percent = (value: number) => `${Math.round(value * 10) / 10}`.replace('.', ',') + ' %'
+export const percent = (value: number) => `${Math.round(value * 10) / 10}`.replace('.', ',') + '\u00a0%'

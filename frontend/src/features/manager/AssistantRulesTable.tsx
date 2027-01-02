@@ -128,10 +128,12 @@ export function AssistantRulesTable({
           <CardTitle>Ustalenia z asystentem</CardTitle>
           <p className="m-0 text-sm text-ink-muted">
             {data.closed
-              ? `${data.period_label} · wykorzystane w opublikowanym grafiku`
+              ? data.consumed_at
+                ? `Na ${data.period_label}. Wykorzystane w opublikowanym grafiku.`
+                : 'Grafik na ten okres jest już opublikowany.'
               : data.period_requested
-                ? `Na okres ${data.period_label}`
-                : 'Czekają na prośbę o dyspozycje'}
+                ? `Na ${data.period_label}.`
+                : 'Wejdą do grafiku, na który poprosisz o dyspozycje.'}
           </p>
         </div>
         {!data.closed && !readOnly && <OpenAssistantButton locationId={locationId} periodId={chatPeriod}>
