@@ -15,12 +15,22 @@ DRAFT_THERE = (
     "Nad tym grafikiem jest już szkic, więc w „Grafik” nie ma przycisku „Popraw grafik”: zmiany robi się od razu "
     "w szkicu. Odpowiedz bez tego przycisku i nie wspominaj o nim."
 )
-IN_THE_DRAFT = "Nad tym grafikiem jest już szkic: otwórz zakładkę „Grafik” i zmień go tam."
+IN_THE_DRAFT = "Nad tym grafikiem jest już szkic: otwórz zakładkę „Grafik” i zmień go tam{how}."
+# What a person taps in the draft. When the sentence that goes named one of them, the app's own sentence names it.
+IN_A_DRAFT = ("„Usuń miejsce”", "„Dodaj miejsce”", "„Dodaj zmianę”", "„Zmień godziny”")
 # "najpierw kliknij „Popraw grafik” (grafik jest opublikowany), potem": the rest of the sentence stays true.
 _PRESS = re.compile(
     r"(?:\b(?:najpierw|przedtem|wcześniej)\s+)?\b(?:kliknij|naciśnij|wciśnij|wybierz|otwórz|użyj)\s+"
     r"(?:(?:tam|przycisk|przycisku)\s+)*„Popraw grafik”(?:\s*\([^()]*\))?,?\s+(?:[ai]\s+)?"
     r"(?:(?:potem|następnie|później|wtedy)\s+)?(?P<next>\w)",
+    re.I,
+)
+# The same without a verb: "najpierw „Popraw grafik”, potem przy zmianie…", "po kliknięciu „Popraw grafik” wybierz…".
+_FIRST = re.compile(
+    r"\b(?:najpierw|przedtem|wcześniej)\s+(?:przez\s+)?„Popraw grafik”(?:\s*\([^()]*\))?,?\s+(?:[ai]\s+)?"
+    r"(?:potem|następnie|później|wtedy)\s+(?P<next>\w)"
+    r"|\bpo\s+(?:kliknięciu|naciśnięciu|wciśnięciu|wybraniu|użyciu|otwarciu)\s+(?:przycisku\s+)?„Popraw grafik”,?\s+"
+    r"(?P<then>\w)",
     re.I,
 )
 _NOT_NEEDED = re.compile(r"\bnie\s+(?:jest|ma|trzeba|musisz|potrzeb)", re.I)
@@ -66,9 +76,14 @@ def without(location, reply: str, text: str, screen, today: date) -> str:
         return reply
 
     def rest(match: re.Match) -> str:
-        before = reply[: match.start()].rstrip(" ")
-        return match["next"].upper() if not before or before[-1] in ".!?\n" else match["next"]
+        before = match.string[: match.start()].rstrip(" ")
+        letter = next(filter(None, match.groupdict().values()))
+        return letter.upper() if not before or before[-1] in ".!?\n" else letter
 
-    reply = _PRESS.sub(rest, reply)
-    shorter = readings.without(reply, lambda part: BUTTON in part)
-    return shorter if shorter == reply else readings.joined(shorter, IN_THE_DRAFT)
+    said = _FIRST.sub(rest, _PRESS.sub(rest, reply))
+    shorter = readings.without(said, lambda part: BUTTON in part)
+    if shorter == said:
+        return said
+    lost = [button for button in IN_A_DRAFT if button in said and button not in shorter]
+    how = f" przyciskiem {' albo '.join(lost)}" if lost else ""
+    return readings.joined(shorter, IN_THE_DRAFT.format(how=how))

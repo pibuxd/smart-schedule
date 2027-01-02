@@ -2261,13 +2261,33 @@ _WORDS = (
         ),
         r"\1",
     ),
+    # A field's name from the data in the middle of a sentence: "chce wziąć change Marty" (try-out of 2.01.2027).
+    (re.compile(r"\b(wzi[ąę]\w+|weźmie|bierze|przej[ąęm]\w+|odda\w*)\s+change\b", re.I), r"\1 zmianę"),
 )
+_OF_MANY = {"prośby": "próśb", "osoby": "osób", "zmiany": "zmian", "miejsca": "miejsc", "godziny": "godzin"}
+# "są 5 prośby", "są 5 odczytane prośby"; without the verb only requests: "1.02, 5 zmiany" may be a date.
+_MANY = re.compile(
+    rf"(?<![\d.,:–-])\b(?P<verb>są\s+)?(?P<number>\d{{1,3}})(?P<kind>\s+[^\W\d_]+[nw]e)?\s+(?P<noun>{'|'.join(_OF_MANY)})\b",
+    re.I,
+)
+
+
+def _number_and_noun(match: re.Match) -> str:
+    """ "są 5 prośby" → "jest 5 próśb" (16 answers of 20 in the try-out of 2.01.2027)."""
+    number = int(match["number"])
+    few = number % 10 in (2, 3, 4) and number % 100 not in (12, 13, 14)
+    noun = match["noun"].casefold()
+    if few or number == 1 or not (match["verb"] or noun == "prośby"):
+        return match.group()
+    verb = ("Jest " if match["verb"][0] == "S" else "jest ") if match["verb"] else ""
+    kind = f"{match['kind'][:-1]}ych" if match["kind"] else ""
+    return f"{verb}{number}{kind} {_OF_MANY[noun]}"
 
 
 def right_words(text: str) -> str:
     for pattern, words in _WORDS:
         text = pattern.sub(words, text)
-    return text
+    return _MANY.sub(_number_and_noun, text)
 
 
 _INVITING = re.compile(

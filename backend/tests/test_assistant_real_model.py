@@ -840,6 +840,9 @@ CORRECT = (
 )
 
 
+THERE = "Nad tym grafikiem jest już szkic: otwórz zakładkę „Grafik” i zmień go tam."
+
+
 @pytest.mark.parametrize(
     ("said", "goes_back", "shown"),
     [
@@ -858,9 +861,23 @@ CORRECT = (
             "Przy zmianie {day} kliknij „Usuń miejsce”. Nad grafikiem jest szkic, więc „Popraw grafik” nie jest "
             "potrzebne.",
             False,
-            f"Przy zmianie {{day}} kliknij „Usuń miejsce”. {draft_button.IN_THE_DRAFT}",
+            f"Przy zmianie {{day}} kliknij „Usuń miejsce”. {THERE}",
         ),
-        ("Opublikowany grafik na {day} zmienia się przez „Popraw grafik”.", True, draft_button.IN_THE_DRAFT),
+        ("Opublikowany grafik na {day} zmienia się przez „Popraw grafik”.", True, THERE),
+        (
+            # 2.01.2027, 2 times of 3: the sentence that went took the button the manager asked about with it.
+            "Samego miejsca na zmianie nie usunę. Na zmianie {day} są dwie osoby. Są do tego „Popraw grafik” "
+            "i „Usuń miejsce” przy zmianie.",
+            True,
+            "Samego miejsca na zmianie nie usunę. Na zmianie {day} są dwie osoby. Nad tym grafikiem jest już szkic: "
+            "otwórz zakładkę „Grafik” i zmień go tam przyciskiem „Usuń miejsce”.",
+        ),
+        (
+            "Zrobisz to w „Grafik”: najpierw „Popraw grafik”, potem przy zmianie {day} „Usuń miejsce”.",
+            True,
+            "Zrobisz to w „Grafik”: przy zmianie {day} „Usuń miejsce”.",
+        ),
+        ("Po kliknięciu „Popraw grafik” wybierz „Usuń miejsce” {day}.", True, "Wybierz „Usuń miejsce” {day}."),
     ],
 )
 def test_no_word_about_the_button_a_draft_hides(

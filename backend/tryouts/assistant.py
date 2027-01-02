@@ -36,7 +36,7 @@ from django.db import transaction
 from django.test import Client
 from django.utils import timezone
 
-from apps.assistant import actions, agreements, counts, leaves, llm, services, tools
+from apps.assistant import actions, agreements, counts, draft_button, leaves, llm, services, tools
 from apps.assistant.models import AssistantCommand, AssistantUsage
 from apps.availability.models import AvailabilityDay, TextRequest
 from apps.deletions.models import Deletion
@@ -149,6 +149,17 @@ def _recorded_check(box, source, text, *rest):
 
 
 tools.check_answer = _recorded_check
+_draft_problem = draft_button.problem
+
+
+def _recorded_draft(location, reply, *rest):
+    found = _draft_problem(location, reply, *rest)
+    if found and (reply, found) not in STOPPED:
+        STOPPED.append((reply, found))
+    return found
+
+
+draft_button.problem = _recorded_draft
 
 
 def print_stopped():
@@ -621,7 +632,8 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
             if row.question:
                 print("  PYTANIE:", row.question)
             if row.interpretation:
-                print("  ZAPISANE:", row.interpretation.get("summary") or row.interpretation)
+                # On the screen it stands right under the answer, after "Rozumiem to tak:".
+                print("  ZAPISANE (widać pod odpowiedzią):", row.interpretation.get("summary") or row.interpretation)
             print(
                 "  KARTY:",
                 [

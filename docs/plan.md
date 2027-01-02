@@ -2465,7 +2465,9 @@ Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
    pozycjami jest w porządku).
    Nazwa przycisku „Popraw grafik” przechodzi tylko wtedy, gdy ten przycisk jest na ekranie (`draft_button.py`): przy
    szkicu nad grafikiem, o którym mowa, model dostaje odpowiedź raz z powrotem, a potem znika samo polecenie
-   naciśnięcia go, a gdy tak się nie da, całe zdanie, i aplikacja dopisuje, że szkic już jest. Gdy odpowiedź z
+   naciśnięcia go, a gdy tak się nie da, całe zdanie, i aplikacja dopisuje, że szkic już jest i którym przyciskiem
+   go zmienić, jeśli usunięte zdanie taki nazywało („Usuń miejsce”, `IN_A_DRAFT`). Liczbę i rzeczownik uzgadnia na
+   końcu `services.right_words` („są 5 prośby” → „jest 5 próśb”). Gdy odpowiedź z
    „Historii zmian” nazywa zasadę „bez wyjątków”, a najnowszy odczytany wpis tej zasady tego nie mówi
    (`_strict_by_mistake`), model dostaje ją raz z powrotem (`NOT_STRICT`): to, czy zasada ma wyjątki, różni się
    między lokalami.

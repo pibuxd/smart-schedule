@@ -506,6 +506,20 @@ def test_a_shift_kind_gives_the_hours(api, shop, draft, people, with_key, monkey
     assert f"{DAY(MON)}, 14:00–20:00, Sprzedawca." in body["lines"][0]
 
 
+def test_the_beginning_of_a_shift_written_as_its_end(api, shop, draft, people, with_key, monkeypatch):
+    """O5, 2.01.2027: "wpisz Kasię" on Marta's „Ranna” came with end_time 06:00, and the app asked about that shift."""
+    ola, ewa, _jan = people.values()
+    staff(shop, draft, MON, ola, ewa)
+    line = f"Wpiszę do grafiku: Jan Nowak, {DAY(MON)}, 06:00–14:00, Sprzedawca. Zastąpi osobę: Ewa Nowak."
+    for hours in ({"end_time": "06:00"}, {"start_time": "14:00"}):
+        body = ask(api, shop, monkeypatch, put("Jan", other_person="Ewa", shift_type="Ranna", **hours), text="Jan.")
+        assert (body["question"], body["lines"]) == (None, [line])
+    # Without the kind of shift, or with hours no shift has, the app still asks.
+    for other in ({"end_time": "06:00"}, {"end_time": "07:00", "shift_type": "Ranna"}):
+        body = ask(api, shop, monkeypatch, put("Jan", other_person="Ewa", **other), text="Jan.")
+        assert "Wpisać tam: Jan Nowak?" in body["question"] and body["lines"] == []
+
+
 def test_somebody_taken_off_and_somebody_else_named_is_one_change(api, shop, draft, people, with_key, monkeypatch):
     ola, ewa, _jan = people.values()
     staff(shop, draft, MON, ola, ewa)
