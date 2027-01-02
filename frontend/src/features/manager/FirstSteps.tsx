@@ -118,8 +118,8 @@ export function FirstStepsCard({ location, main, readOnly }: { location: Locatio
 function doneWords({ employees, not_joined = 0 }: LocationSummaryOut, setup?: LocationSetupOut): Record<Step['key'], string> {
   const places = setup?.staffing.reduce((sum, cell) => sum + cell.count, 0) ?? 0
   return {
-    positions: setup ? namesList(setup.positions.map((p) => p.name)) : '',
-    shift_types: setup ? namesList(setup.shift_types.map((st) => st.name)) : '',
+    positions: setup ? namesList(setup.positions.map((p) => p.name), 3, ['inne stanowisko', 'inne stanowiska', 'innych stanowisk']) : '',
+    shift_types: setup ? namesList(setup.shift_types.map((st) => st.name), 3, ['inna zmiana', 'inne zmiany', 'innych zmian']) : '',
     staffing: places ? `${countWords(places, ['miejsce', 'miejsca', 'miejsc'])} w tygodniu` : '',
     employees: `${people(employees)}${not_joined ? `, zaproszenie czeka: ${not_joined}` : ''}`,
     period: '',

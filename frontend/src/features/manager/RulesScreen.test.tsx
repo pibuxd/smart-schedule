@@ -107,6 +107,25 @@ describe('RulesScreen', () => {
     expect(screen.getByRole('button', { name: 'Sprawdź i zapisz' })).toBeEnabled()
   })
 
+  it.each([
+    ['says which rules are only its own in a group', rules.group, 1],
+    ['says nothing about it without a group, where all of them are', null, 0],
+  ])('a location %s', async (_name, group, labels) => {
+    const own = item('fair_weekends', 'Równo weekendy', { source: 'own', group_value: null })
+    mockApi((_method, path) =>
+      path.endsWith('/instructions')
+        ? [200, { assistant_enabled: true, items: [], rules: [], closed: false, period_requested: false, period_label: '' }]
+        : [200, { ...rules, group, items: [own] }],
+    )
+    renderScreen(
+      <AsManager>
+        <RulesScreen scope="location" scopeId="l1" />
+      </AsManager>,
+    )
+    expect(await screen.findByText('Równo weekendy', { selector: 'b' })).toBeInTheDocument()
+    expect(screen.queryAllByText('tylko w tym lokalu')).toHaveLength(labels)
+  })
+
   it('"bez wyjątków" needs the rule switched on', async () => {
     mockApi((_method, path) =>
       path.endsWith('/instructions') ? [200, { assistant_enabled: false, items: [] }] : [200, rules],

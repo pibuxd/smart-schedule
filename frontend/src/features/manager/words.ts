@@ -64,11 +64,10 @@ export function deadlineWords(iso: string, today: Date = new Date()): string {
   return `termin minął ${-days} dni temu`
 }
 
-/** "Anna Wróbel, Marek Zając i 4 inne osoby" */
-export function namesList(names: string[], shown = 3): string {
+/** "Anna Wróbel, Marek Zając, Ola Lis i 4 inne osoby"; `others`: what the rest is called when the names are not people's. */
+export function namesList(names: string[], shown = 3, others: [string, string, string] = ['inna osoba', 'inne osoby', 'innych osób']): string {
   if (names.length <= shown) return names.join(', ')
-  const rest = names.length - shown
-  return `${names.slice(0, shown).join(', ')} i ${rest} ${rest === 1 ? 'inna osoba' : rest < 5 ? 'inne osoby' : 'innych osób'}`
+  return `${names.slice(0, shown).join(', ')} i ${countWords(names.length - shown, others)}`
 }
 
 /** The form that goes with a number (1, 2–4 except 12–14, the rest): `formFor(3, ['widzi', 'widzą', 'widzi'])` is "widzą". */

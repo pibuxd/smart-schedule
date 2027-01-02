@@ -268,9 +268,9 @@ describe('OverviewScreen', () => {
       shift_types: [{ id: 's1', name: 'Ranna' }],
       staffing: [],
     }
-    const show = (locations: object[], periods: object[] = [], readOnly = false) => {
+    const show = (locations: object[], periods: object[] = [], readOnly = false, there: object = setup) => {
       mockApi((_method, path) => {
-        if (path.endsWith('/setup')) return [200, setup]
+        if (path.endsWith('/setup')) return [200, there]
         if (path.endsWith('/periods')) return [200, periods]
         return [200, { ...overview, subscription: { ...overview.subscription, read_only: readOnly }, locations }]
       })
@@ -292,6 +292,18 @@ describe('OverviewScreen', () => {
       const [button, ...others] = within(steps).getAllByRole('link')
       expect(button).toHaveAttribute('href', '/kierownik/lokal/l2/ustawienia#obsada')
       expect(others).toEqual([])
+    })
+
+    it('counts the positions and shifts it does not name, not people', async () => {
+      const named = (names: string[]) => names.map((name) => ({ id: name, name }))
+      show([fresh], [], false, {
+        ...setup,
+        positions: named(['Kelner', 'Kucharz', 'Barista', 'Kasjer', 'Cukiernik']),
+        shift_types: named(['ranna 2', 'ranna 1', 'ranna', 'a', 'b', 'c', 'd', 'e', 'f']),
+      })
+      const steps = await screen.findByRole('list', { name: 'Kroki do pierwszego grafiku' })
+      expect(await within(steps).findByText('Kelner, Kucharz, Barista i 2 inne stanowiska')).toBeInTheDocument()
+      expect(within(steps).getByText('ranna 2, ranna 1, ranna i 6 innych zmian')).toBeInTheDocument()
     })
 
     it('draws only the first of several whole, so the screen has one main button', async () => {
