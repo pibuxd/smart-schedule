@@ -655,6 +655,20 @@ Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzeni
   „Następny brak” w karcie prowadzi przez wszystkie braki bez zamykania jej.
 - **Poprawka, która czeka**, ma na każdym ekranie jeden znacznik: „Poprawki czekają na publikację”.
 
+### Dwa widoki grafiku
+
+Przyciski „Tabela” i „Ludzie i godziny” nad grafikiem zmieniają to, jak wygląda. Zmiany, znaki, przeciąganie osób i karta
+zmiany są w obu takie same. Wybór zostaje w tej przeglądarce. To próba na prawdziwych grafikach (decyzja z 2.01.2027):
+po niej zostaje jeden widok.
+
+- **Tabela**: dni w wierszach, zmiany w kolumnach. W nagłówku na górze są duże godziny, pod nimi nazwa zmiany, a stanowisko
+  w etykiecie. Ta sama zmiana z kilkoma stanowiskami ma wspólny nagłówek. Gdy lokal układa jedno stanowisko, etykiet nie ma.
+- **Ludzie i godziny**: każdy dzień to wiersz osób, od zaczynającej najwcześniej do zaczynającej najpóźniej. Po lewej
+  stronie są zmiany, które zaczynają się przed 12:00, po prawej pozostałe. Kafelek mówi godziny i osobę. Nazwa zmiany jest
+  dopiero w karcie zmiany. Stanowisko jest na kafelku tylko wtedy, gdy jest inne niż najczęstsze, a które jest
+  najczęstsze, mówi zdanie nad grafikiem. Gdy żadne stanowisko nie ma choćby połowy zmian, kafelki mają je wszystkie.
+  Zmiana bez obsady zawsze mówi, kogo brakuje.
+
 ### Zmienianie i publikowanie
 
 - Kierownik przeciąga osobę na inną zmianę albo wybiera ją w karcie zmiany. Wynik sprawdzenia widać na żywo. Po wybraniu
@@ -663,7 +677,7 @@ Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzeni
   nowego rodzaju zmiany w ustawieniach lokalu”). W szkicu:
   - **„Dodaj zmianę”** wpisuje osobę (albo puste miejsce) na dowolny dzień okresu, także miniony, w dowolnych godzinach i na
     dowolne stanowisko lokalu, które ta osoba ma. „+ Zmiana” przy dniu otwiera to samo okno z tym dniem. Takie zmiany są
-    w ostatniej kolumnie „Inne godziny”, którą widać dopiero, gdy jakaś jest. Zmiana może kończyć się następnego dnia.
+    w ostatniej kolumnie tabeli „Inne godziny”, którą widać dopiero, gdy jakaś jest. Zmiana może kończyć się następnego dnia.
   - **„Zmień godziny”** w karcie zmiany zmienia godziny jednego miejsca tego dnia. Reszta tej zmiany i ustawienia lokalu
     zostają bez zmian.
   - Jedno i drugie zostaje po „Ułóż od nowa”, razem z osobą. Puste miejsce w innych godzinach generator próbuje obsadzić.

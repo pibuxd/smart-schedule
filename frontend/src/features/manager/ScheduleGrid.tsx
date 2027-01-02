@@ -14,9 +14,7 @@ import {
 import { useIsFetching, useQueryClient } from '@tanstack/react-query'
 import { AlertTriangle, Download, Plus } from 'lucide-react'
 import {
-  type CSSProperties,
   type Ref,
-  type RefObject,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -39,15 +37,15 @@ import {
 } from '../../api/generated/scheduling/scheduling'
 import { ABOVE_BOTTOM_BAR } from '../../components/ui/bottom-bar'
 import { Button } from '../../components/ui/button'
-import { HELPER_BUTTON, SMALL_BUTTON } from '../../components/ui/button-look'
+import { SMALL_BUTTON } from '../../components/ui/button-look'
 import { Card } from '../../components/ui/card'
 import { Menu } from '../../components/ui/menu'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
 import { EmptyState, Note } from '../../components/ui/status'
+import { ViewSwitch } from '../../components/ui/view-switch'
 import { errorMessage, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
-import { parseDate, shortTime, weekdayIndex } from '../../lib/dates'
 import { dragWords } from '../../lib/drag-words'
 import { goTo } from '../../lib/focus'
 import { useAssistantDrawer } from './assistant-drawer'
@@ -58,7 +56,11 @@ import { type DropCheck, dropWords, isDropTarget } from './drop-preview'
 import { AddShiftSheet } from './OwnHours'
 import { buildGrid, type GridColumn, swapChanges } from './schedule-grid'
 import { breachesByShift, inGridOrder, type Lead, nextHole } from './schedule-leading'
+import { peopleDays, usualPosition } from './schedule-people'
+import { SCHEDULE_VIEWS, useScheduleView } from './schedule-view'
+import { SchedulePeople } from './SchedulePeople'
 import { ScheduleRibbon } from './ScheduleRibbon'
+import { ScheduleTable } from './ScheduleTable'
 import { Legend, ShiftChip } from './ShiftChip'
 import { ShiftSheet } from './ShiftSheet'
 import { addedShift, shortDay } from './words'
@@ -67,32 +69,18 @@ type Change = { shift_id: string; employee_id: string | null }
 /** A change that breaks a hard rule, waiting for the manager's "save anyway". */
 type Override = { changes: Change[]; problems: string[]; done: string }
 
-const DAY_WIDTH_REM = 7.5
-/** The narrowest column that still shows a first name and the beginning of a surname. */
-const COLUMN_WIDTH_REM = 8.5
 /** As wide as the panel of a shift beside the grid (`Drawer`), and the window from which both fit. */
 const PANEL_WIDTH = 420
 const WIDE_WINDOW = '(min-width: 80rem)'
 
-/** "+" in an empty cell of the grid. */
-const PLUS =
-  'flex min-h-(--touch) w-full cursor-pointer items-center justify-center rounded-sm border-2 border-dashed ' +
-  'border-control text-ink-muted hover:border-accent hover:text-accent disabled:opacity-50'
-
-const columnName = (column: GridColumn) =>
-  [column.shiftTypeName || 'Zmiana', column.positionName].filter(Boolean).join(' · ')
-
-/** The usual hours of a column; the shifts added by hand have none in common. */
-const columnHours = (column: GridColumn) => (column.start ? `${shortTime(column.start)}–${shortTime(column.end)}` : '')
-
 const remPixels = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16
 
-/** The width of an element as it changes (unlimited until it is known). */
+/** The width of an element in rem as it changes (unlimited until it is known). */
 function useWidth(): [(element: HTMLElement | null) => (() => void) | undefined, number] {
   const [width, setWidth] = useState(Infinity)
   const ref = useCallback((element: HTMLElement | null) => {
     if (!element) return
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth))
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth / remPixels()))
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
@@ -120,13 +108,19 @@ export type GridHandle = {
 type Led = { shiftIds: string[]; at: number; text?: string; from?: HTMLElement }
 
 /**
- * The schedule: days in rows, kinds of shift in columns, a phone shows one day. People are dragged between shifts; a shift
- * opens its card, beside the grid where the window has room for both.
+ * The schedule, as a table of shifts or as people and their hours (`schedule-view.ts`); a phone shows one day. People are
+ * dragged between shifts; a shift opens its card, beside the grid where the window has room for both.
  */
 export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHandle> }) {
   const grid = useMemo(() => buildGrid(data.shifts, data.period.start, data.period.end), [data])
   const { columns, rows } = grid
-  const inOrder = useMemo(() => inGridOrder(grid), [grid])
+  const [view, setView] = useScheduleView()
+  const usual = useMemo(() => usualPosition(data.shifts), [data])
+  const peopleByDay = useMemo(() => peopleDays(rows, usual), [rows, usual])
+  const inOrder = useMemo(
+    () => (view === 'people' ? peopleByDay.flatMap(({ parts }) => parts.flat()) : inGridOrder(grid)),
+    [view, peopleByDay, grid],
+  )
   const byId = useMemo(() => new Map(data.shifts.map((s) => [s.id, s])), [data])
   const breaches = useMemo(() => breachesByShift(data.rules), [data])
   // `side`: where its card opens beside the grid; null = over it.
@@ -182,22 +176,7 @@ export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHa
     () => new Map(personId && fit.data ? (fit.data.data as ShiftFitOut[]).map((f) => [f.shift_id, f]) : []),
     [fit.data, personId],
   )
-  // A hotel has fourteen columns and more. Below this width nobody could tell the people apart ("Krzy…", "Alek…"), so
-  // the grid then scrolls in its own box, where the headings and the days stay in view.
-  const minWidth = `calc(${DAY_WIDTH_REM}rem + ${columns.length} * ${COLUMN_WIDTH_REM}rem)`
-  const [box, boxWidth] = useWidth()
-  const wide = (DAY_WIDTH_REM + columns.length * COLUMN_WIDTH_REM) * remPixels() > boxWidth
-  const gridStyle = {
-    '--grid-cols': `${DAY_WIDTH_REM}rem repeat(${Math.max(columns.length, 1)}, minmax(0, 1fr))`,
-    '--grid-min': wide ? minWidth : '0px',
-  } as CSSProperties
-  // Then the headings and the days under them are two boxes that scroll sideways together: one box would need a
-  // scroll bar of its own up and down as well, next to the page's.
-  const headings = useRef<HTMLDivElement>(null)
-  const body = useRef<HTMLDivElement>(null)
-  const together = (from: RefObject<HTMLElement | null>, to: RefObject<HTMLElement | null>) => () => {
-    if (from.current && to.current) to.current.scrollLeft = from.current.scrollLeft
-  }
+  const [box, width] = useWidth()
 
   /** Brings a shift into view with the focus on it. A phone shows one day, so first its day has to be there. */
   const goToShift = (id: string, next: Led, keepCard = false): HTMLElement | null => {
@@ -345,6 +324,25 @@ export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHa
     setAddingOn(date)
   }
 
+  const onScreen = { day, editable, onAddShift: addShift, width }
+  /** An empty shift always says who is missing; another one only a position that is not the usual one. */
+  const unsaid = (shift: VersionShiftOut) =>
+    !shift.employee_id || shift.position_id !== usual?.id ? shift.position_name : undefined
+  const chipOf = (shift: VersionShiftOut, words: { usual?: GridColumn; position?: string }) => (
+    <ShiftChip
+      key={shift.id}
+      shift={shift}
+      {...words}
+      editable={editable}
+      settling={settling}
+      dragging={dragging}
+      fit={fitByShift.get(shift.id)}
+      breaches={breaches.get(shift.id)}
+      marked={led?.shiftIds.includes(shift.id) || (open?.side != null && open.id === shift.id)}
+      onOpen={(element) => openShift(shift, element)}
+    />
+  )
+
   const empty = data.shifts.length === 0 && (
     <EmptyState title="W tym grafiku nie ma zmian">
       <p className="m-0">
@@ -383,6 +381,14 @@ export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHa
               { label: 'Pobierz CSV', hint: 'Prosta lista, jedna zmiana w wierszu.', href: getScheduleCsvUrl(data.id) },
             ]}
           />
+          {/* Both are being tried out (docs/plan.md 109, point 4). */}
+          <ViewSwitch
+            label="Widok grafiku"
+            views={SCHEDULE_VIEWS}
+            view={view}
+            onView={setView}
+            className="mb-[3px] max-sm:w-full max-sm:*:flex-1"
+          />
           {editable && (
             <SelectField
               label="Pokaż, kiedy ta osoba chce i może pracować"
@@ -401,6 +407,7 @@ export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHa
           person={dragging ? 'dragged' : picked ? 'picked' : null}
           hours={data.shifts.some((s) => s.changed_from || s.hours_report)}
           broken={[...breaches.values()].some((list) => list.some((breach) => !breach.together))}
+          unnamed={view === 'people' && data.shifts.some((s) => s.position_id !== usual?.id) ? usual?.name : undefined}
         />
       </div>
       <DayStrip
@@ -438,119 +445,20 @@ export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHa
           return shift ? `${shift.employee_name || 'bez obsady'}, ${shortDay(shift.date)}, ${shift.start_time}` : ''
         })}
       >
-        <Card ref={box} className="p-0" style={gridStyle}>
-          <div role="table" aria-label="Zmiany dzień po dniu">
-            <div
-              ref={headings}
-              role="rowgroup"
-              onScroll={together(headings, body)}
-              className={cn(
-                'sticky top-(--ribbon) z-20 hidden rounded-t-lg border-b-2 border-ink bg-surface lg:block',
-                wide && 'overflow-x-auto',
-              )}
-            >
-              <div role="row" className="grid min-w-(--grid-min) grid-cols-(--grid-cols)">
-                <span role="columnheader" className="sticky left-0 rounded-tl-lg bg-surface px-3 py-2 text-sm font-semibold text-ink-muted">
-                  Dzień
-                </span>
-                {columns.map((c) => (
-                  <span key={c.key} role="columnheader" className="grid min-w-0 content-start px-2 py-2 leading-tight wrap-anywhere">
-                    <span className="font-semibold">{c.shiftTypeName || 'Zmiana'}</span>
-                    {c.positionName && <span>{c.positionName}</span>}
-                    <span className="text-sm text-ink-muted">{columnHours(c) || 'dodane ręcznie'}</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-            <div
-              ref={body}
-              role="rowgroup"
-              // A box that scrolls is scrolled with the keyboard too.
-              tabIndex={wide ? 0 : undefined}
-              onScroll={together(body, headings)}
-              className={cn(wide && 'lg:overflow-x-auto')}
-            >
-              {rows.map((row, i) => {
-                const date = parseDate(row.date)
-                const weekday = weekdayIndex(date)
-                return (
-                  <div
-                    key={row.date}
-                    role="row"
-                    className={cn(
-                      'grid gap-3 rounded-lg p-3 sm:max-lg:grid-cols-2 lg:min-w-(--grid-min) lg:grid-cols-(--grid-cols) lg:gap-0 lg:rounded-none lg:border-b lg:border-line lg:p-0 lg:last:rounded-b-lg lg:last:border-b-0',
-                      weekday >= 5 ? 'lg:bg-grid' : 'bg-surface',
-                      // The month reads week by week.
-                      weekday === 0 && i > 0 && 'lg:border-t-2 lg:border-t-control',
-                      row.date !== day && 'max-lg:hidden',
-                    )}
-                  >
-                    <div
-                      role="rowheader"
-                      data-day={row.date}
-                      tabIndex={-1}
-                      className="sticky left-0 z-10 grid content-start justify-items-start gap-2 bg-inherit py-2.5 pr-1 pl-3 font-semibold -outline-offset-3 max-lg:hidden lg:scroll-mt-40"
-                    >
-                      {shortDay(row.date)}
-                      {/* Also on days that have passed: somebody came to help. */}
-                      {editable && (
-                        <button
-                          type="button"
-                          onClick={() => addShift(row.date)}
-                          aria-label={`Dodaj zmianę, ${shortDay(row.date)}`}
-                          className={cn(HELPER_BUTTON, 'gap-1 px-2')}
-                        >
-                          <Plus aria-hidden="true" size={16} />
-                          Zmiana
-                        </button>
-                      )}
-                    </div>
-                    {columns.map((column) => {
-                      const cell = row.cells[column.key] ?? []
-                      return (
-                        <div
-                          key={column.key}
-                          role="cell"
-                          className={cn('grid min-w-0 content-start gap-1 lg:p-1', cell.length === 0 && 'hidden lg:grid')}
-                        >
-                          {cell.length > 0 && (
-                            <span className="text-sm text-ink-muted lg:hidden">
-                              {[columnName(column), columnHours(column)].filter(Boolean).join(', ')}
-                            </span>
-                          )}
-                          {cell.length === 0 && editable && column.shiftTypeId && row.date >= data.today && (
-                            <button
-                              type="button"
-                              disabled={addSeat.isPending}
-                              onClick={() => addPlace(row.date, column)}
-                              aria-label={`Dodaj miejsce: ${columnName(column)}, ${shortDay(row.date)}`}
-                              className={PLUS}
-                            >
-                              <Plus aria-hidden="true" size={20} />
-                            </button>
-                          )}
-                          {cell.map((shift) => (
-                            <ShiftChip
-                              key={shift.id}
-                              shift={shift}
-                              column={column}
-                              editable={editable}
-                              settling={settling}
-                              dragging={dragging}
-                              fit={fitByShift.get(shift.id)}
-                              breaches={breaches.get(shift.id)}
-                              marked={led?.shiftIds.includes(shift.id) || (open?.side != null && open.id === shift.id)}
-                              onOpen={(element) => openShift(shift, element)}
-                            />
-                          ))}
-                        </div>
-                      )
-                    })}
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+        <Card ref={box} className="p-0">
+          {view === 'people' ? (
+            <SchedulePeople {...onScreen} days={peopleByDay} chip={(shift) => chipOf(shift, { position: unsaid(shift) })} />
+          ) : (
+            <ScheduleTable
+              {...onScreen}
+              columns={columns}
+              rows={rows}
+              today={data.today}
+              adding={addSeat.isPending}
+              onAddPlace={addPlace}
+              chip={(shift, column) => chipOf(shift, { usual: column })}
+            />
+          )}
           {!inOrder.some((shift) => shift.date === day) && (
             <p className="m-0 p-3 text-ink-muted lg:hidden">Tego dnia nie ma zmian.</p>
           )}

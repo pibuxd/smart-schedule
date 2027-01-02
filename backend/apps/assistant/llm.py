@@ -1216,6 +1216,8 @@ Przewodnik po aplikacji kierownika:
   inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby na mniej więcej co trzeciej zmianie; przy
   opublikowanym grafiku jedno i drugie jest w „Więcej”; na telefonie widać jeden dzień, wybiera się go na pasku dni),
   oceny, przeciąganie osób, przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
+  widok wybierany nad grafikiem: „Tabela” (dni w wierszach, zmiany w kolumnach) albo „Ludzie i godziny” (w każdym dniu
+  osoby po kolei według godzin, bez nazw zmian), a w obu robi się to samo,
   w szkicu „Dodaj zmianę” (dowolna osoba, dzień, godziny i stanowisko, bez nowej zmiany w „Ustawieniach lokalu”; w
   tabeli jest w kolumnie „Inne godziny”) i „Zmień godziny” po kliknięciu zmiany (inne godziny tylko tej jednej osoby
   tego dnia; jedno i drugie zostaje, gdy grafik ułoży się od nowa),

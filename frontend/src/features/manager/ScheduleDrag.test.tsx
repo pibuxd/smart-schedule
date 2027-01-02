@@ -88,6 +88,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  window.localStorage.clear()
 })
 
 const middle = (element: HTMLElement) => ({ clientX: 50, clientY: element.getBoundingClientRect().top + 20 })
@@ -130,6 +131,15 @@ const open = async () => {
 }
 
 describe('dragging people on the schedule', () => {
+  it('works the same among people and their hours', async () => {
+    window.localStorage.setItem('grafikomat.widok-grafiku', 'people')
+    server([])
+    await open()
+    expect(screen.getByRole('button', { name: 'Ludzie i godziny' })).toHaveAttribute('aria-pressed', 'true')
+    await drag('Anna Wróbel', 'Marek Zając')
+    await waitFor(() => expect(held).toEqual({ s1: 'e2', s2: 'e1', s3: 'e3' }))
+  })
+
   it('waits with the next drag until the last one is on screen, so nobody loses a shift', async () => {
     server(['PATCH'])
     await open()

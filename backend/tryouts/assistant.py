@@ -2923,6 +2923,12 @@ if PART in ("", "19"):
         "Zaprosiłem ludzi, ale nikt się nie zalogował. Jak im o tym powiedzieć?",
         check=names("Skopiuj wiadomość dla pracowników"),
     )
+    as_manager(
+        "Q11 bez nazw zmian",
+        [],
+        "Nazwy zmian w tabeli tylko mi przeszkadzają. Da się zobaczyć w grafiku same osoby i godziny?",
+        check=names("Ludzie i godziny"),
+    )
 
 after = fingerprint()
 print(
