@@ -17,9 +17,24 @@ const MARK: Record<TagTone, string> = {
  * ink, never colour alone. One state has one tone on every screen. No blue and no frame, which are what a button has
  * (spec "Przyciski odróżnione od tekstu").
  */
-export function Tag({ children, tone = 'fact' }: { children: ReactNode; tone?: TagTone }) {
+export function Tag({
+  children,
+  tone = 'fact',
+  quiet = false,
+}: {
+  children: ReactNode
+  tone?: TagTone
+  /** One of many that say the same kind of thing in a narrow place (the position on every shift): smaller and lighter. */
+  quiet?: boolean
+}) {
   return (
-    <span className={cn('highlighter inline-flex items-center gap-1 px-2.5 py-px text-sm font-semibold text-ink', MARK[tone])}>
+    <span
+      className={cn(
+        'highlighter inline-flex items-center gap-1 py-px text-ink',
+        quiet ? 'px-2 text-xs' : 'px-2.5 text-sm font-semibold',
+        MARK[tone],
+      )}
+    >
       {children}
     </span>
   )
