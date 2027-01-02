@@ -74,6 +74,19 @@ def test_version_shows_the_grid_scores_rules_and_history(api, shop, draft):
     assert body["period"]["latest_version_status"] == "draft"
 
 
+def test_people_of_a_schedule_are_in_the_order_of_surnames(api, shop, draft):
+    names = [("Ewa", "Żak"), ("Jan", "Ćwik"), ("Zofia", "Adamska")]
+    for person, (first, last) in zip(shop["people"], names, strict=True):
+        user = person.membership.user
+        user.first_name, user.last_name = first, last
+        user.save()
+    api.login(shop["manager"])
+
+    body = api.get(url(draft)).json()
+
+    assert [e["name"] for e in body["employees"]] == ["Zofia Adamska", "Jan Ćwik", "Ewa Żak"]
+
+
 def test_broken_rules_and_unmet_requests_lead_to_their_shifts(api, shop, draft):
     """ "Złamana 16×" has to take the manager to the 16 places, not only count them (docs/plan.md section 106)."""
     location, person = shop["location"], shop["people"][0]

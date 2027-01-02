@@ -40,8 +40,8 @@ describe('RulesScreen', () => {
 
   it('reorders, shows the effect on the last schedule, then saves the whole list', async () => {
     const preview = {
-      lines: ['„Cel godzin”: w grafiku 01.12–31.12.2026 byłaby złamana 4 razy.'],
-      period: '01.12–31.12.2026',
+      lines: ['„Cel godzin”: w grafiku na grudzień 2026 byłaby złamana 4 razy.'],
+      period: 'grudzień 2026',
       manager_rules_before: 91,
       manager_rules_after: 89,
     }
@@ -154,7 +154,7 @@ describe('RulesScreen', () => {
         <HandoverRule locationId="l1" />
       </AsManager>,
     )
-    const box = await screen.findByRole('checkbox', { name: /Przejęcie oddanej zmiany bez zatwierdzania/ })
+    const box = await screen.findByRole('switch', { name: /Przejęcie oddanej zmiany bez zatwierdzania/ })
     expect(box).not.toBeChecked()
     fireEvent.click(box)
     await vi.waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true))

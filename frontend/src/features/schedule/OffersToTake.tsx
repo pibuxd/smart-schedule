@@ -159,7 +159,7 @@ function OfferCard({
       {waiting ? (
         <>
           <Note role="status" tone="warn" icon={Hourglass}>
-            Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać.
+            Zgłoszone. Kierownik musi to zatwierdzić. Dostaniesz powiadomienie.
           </Note>
           <Button
             variant="quiet"

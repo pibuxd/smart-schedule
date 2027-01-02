@@ -214,6 +214,8 @@ _KEPT_BACK = {
     # has the number and the sentences (`examples`).
     "RuleBreachOut": "text employee_id shift_ids together",
     "RuleResultOut": "breaches",
+    # Whether the percentages measure anything: the model has `unmeasured_rules`.
+    "ScoresOut": "rules_measured requests_measured",
     "ShiftToGiveOut": "assignment_id",
     "UnmetRequestOut": "employee_id shift_ids together",
     "VersionShiftOut": "assignment_id",

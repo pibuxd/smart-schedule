@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from datetime import date
 
+from apps.core.months import period_name
 from apps.history.models import ChangeRecord
 
 GONE = "osoba, której już tu nie ma"
@@ -61,7 +62,7 @@ def title(row: ChangeRecord) -> str:
             return f"Dodatek do stawek: {facts.get('name', '')}{_since(facts)}"
         case "schedule_published":
             which = "poprawionego grafiku" if facts.get("correction") else "grafiku"
-            return f"Publikacja {which} na {_day(facts['start'])} – {_day(facts['end'])}"
+            return f"Publikacja {which} na {period_name(facts['start'], facts['end'])}"
         case "manager_invited":
             return f"Zaproszenie kierownika: {_invited(row)}"
         case "owner_invited":

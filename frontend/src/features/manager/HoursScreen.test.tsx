@@ -206,7 +206,7 @@ describe('HoursScreen: other hours', () => {
     })
     show()
     expect(await screen.findByRole('columnheader', { name: 'Wypłata brutto' })).toBeInTheDocument()
-    const anna = screen.getByText('Anna Wróbel', { selector: 'span' }).closest('tr')!
+    const anna = screen.getByRole('rowheader', { name: 'Anna Wróbel' }).closest('tr')!
     expect(anna).toHaveTextContent(/2559,10\szł/)
     expect(anna).not.toHaveTextContent('bez innych lokali')
     const ewa = screen.getByText('Ewa Nowak').closest('tr')!
@@ -217,6 +217,43 @@ describe('HoursScreen: other hours', () => {
     expect(screen.getByText(/Miesiąc jeszcze trwa/)).toBeInTheDocument()
     expect(screen.queryByText(/szacunek/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Wpisz stawki/)).not.toBeInTheDocument()
+  })
+
+  it('groups the people under their main location, in the order of the report', async () => {
+    api({
+      pending: [],
+      rows: [
+        row(),
+        row({ employee_id: 'e2', name: 'Jan Lis' }),
+        row({ employee_id: 'e3', name: 'Ola Kot', home_location_name: 'Skawina' }),
+      ],
+    })
+    show()
+    const table = await screen.findByRole('table', { name: 'Godziny w całym miesiącu' })
+    const headings = [...table.querySelectorAll('tbody')].map((group) =>
+      [...group.querySelectorAll('th')].map((heading) => heading.textContent),
+    )
+    expect(headings).toEqual([
+      ['Rynek', 'Anna Wróbel', 'Jan Lis'],
+      ['Skawina', 'Ola Kot'],
+    ])
+    for (const heading of within(table).getAllByRole('columnheader')) expect(heading).toHaveClass('sticky', 'top-0')
+  })
+
+  it('has no headings of groups when everybody works in one location', async () => {
+    api({ pending: [] })
+    show()
+    const table = await screen.findByRole('table', { name: 'Godziny w całym miesiącu' })
+    expect(within(table).queryByText('Rynek')).not.toBeInTheDocument()
+  })
+
+  it('starts with its title, before what waits for a decision', async () => {
+    api()
+    show()
+    await screen.findByRole('heading', { name: 'Zgłoszone godziny' })
+    const headings = screen.getAllByRole('heading').map((heading) => heading.textContent)
+    expect(headings.slice(0, 2)).toEqual(['Godziny', 'Zgłoszone godziny'])
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Godziny')
   })
 
   it('switches between the whole month and every week apart, also after the month is changed', async () => {
@@ -249,7 +286,7 @@ describe('HoursScreen: other hours', () => {
       'Razem godzin',
     ])
     const cells = (name: string) =>
-      [...within(table).getByText(name).closest('tr')!.querySelectorAll('td')].slice(1).map((td) => td.textContent)
+      [...within(table).getByText(name).closest('tr')!.querySelectorAll('td')].map((td) => td.textContent)
     expect(cells('Anna Wróbel')).toEqual(['–', '33,5', '48', '–', '–', '–', '81,5'])
     expect(cells('Razem')).toEqual(['–', '53,5', '48', '–', '–', '–', '101,5'])
     expect(within(table).getByText(/więc suma jest niepełna/)).toBeInTheDocument()

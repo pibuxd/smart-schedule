@@ -216,6 +216,9 @@ def test_invited_person_sees_the_invitation_and_accepts_it(api, a):
     assert len(listed) == 1
     assert listed[0]["company_name"] == "A"
     assert listed[0]["location_name"] == a["location"].name
+    # The name as the manager wrote it: a person without a name yet sees whom the invitation is for.
+    assert listed[0]["first_name"] == "Ewa"
+    assert "last_name" not in listed[0]
     assert api.get("/api/me").json()["pending_invitations"] == 1
 
     response = api.post(f"/api/invitations/{invitation_id}/accept")

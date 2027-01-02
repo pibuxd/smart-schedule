@@ -12,11 +12,12 @@ from dataclasses import dataclass
 from django.utils import timezone
 from ninja.errors import HttpError
 
+from apps.core.months import period_name
 from apps.deletions import services
 from apps.deletions.models import Deletion
 from apps.deletions.schedules import SETTINGS_GONE, empty_places
 from apps.deletions.snapshot import label, loaded, relink, taken
-from apps.deletions.words import plural, span
+from apps.deletions.words import plural
 from apps.scheduling import editing
 from apps.scheduling.models import AssignmentEvent, SchedulePeriod, ScheduleVersion, Shift
 from apps.staffing.models import Position
@@ -85,7 +86,7 @@ def title(deletion: Deletion) -> str:
     if count := facts.get("requests"):
         parts.append(f"z {count} {plural(count, 'prośbą', 'prośbami', 'prośbami')} pracowników")
     extra = f" ({' i '.join(parts)})" if parts else ""
-    return f"Okres grafiku {span(facts['start'], facts['end'])}{extra}"
+    return f"Okres grafiku: {period_name(facts['start'], facts['end'])}{extra}"
 
 
 def restore(deletion: Deletion, user) -> list[str]:

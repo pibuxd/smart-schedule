@@ -1,18 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { MessageCircle, Shuffle, Wand2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { MessageCircle, Wand2 } from 'lucide-react'
+import { type RefObject, useEffect, useState } from 'react'
 
-import type { ExperiencedShortOut, GenerationRunOut } from '../../api/generated/model'
+import type { ExperiencedShortOut, GenerationRunOut, RunFactsOut } from '../../api/generated/model'
 import { useCancelGenerationRun, useGenerateSchedule, useGenerationRun } from '../../api/generated/scheduling/scheduling'
 import { Button } from '../../components/ui/button'
 import { Sheet } from '../../components/ui/sheet'
 import { MarkSquares } from '../../components/ui/squares'
 import { InlineError, Note } from '../../components/ui/status'
 import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { useAssistantDrawer } from './assistant-drawer'
 import { useManager } from './ManagerContext'
-import { people, shifts, shortDay } from './words'
+import { countWords, people, shifts, shortDay } from './words'
 
 /** One location's period, as the "Ułóż grafik" sheet needs it. */
 export type ArrangeTarget = {
@@ -34,58 +35,57 @@ export type ArrangeTarget = {
 /**
  * "Ułóż grafik" (one location) or "Ułóż dla wszystkich" (each location arranged on its own). A deliberate action of
  * the manager: the sheet says who has not answered yet, that it is early when the deadline has not passed, and that
- * unpinned manual changes will be dropped. Nothing is ever arranged by itself.
- * `different` is "Ułóż inaczej": a new schedule that gives about every third shift to someone else than each earlier
- * version did (docs/plan.md section 36).
+ * unpinned manual changes will be dropped. Nothing is ever arranged by itself. The ways to arrange a period that has a
+ * schedule already are in `useArrangeWays`.
  */
 export function ArrangeButton({
   targets,
   label,
   variant = 'primary',
   disabled,
-  different = false,
   onStarted,
+  returnFocus,
 }: {
   targets: ArrangeTarget[]
   label?: string
   variant?: 'primary' | 'secondary'
   disabled?: boolean
-  different?: boolean
   onStarted?: (runs: GenerationRunOut[]) => void
+  /** What gets the focus once it has started, when this button goes away then. */
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   const [open, setOpen] = useState(false)
   if (targets.length === 0) return null
   const again = targets.length === 1 && targets[0].hasVersion
-  const Icon = different ? Shuffle : Wand2
   return (
     <>
       <Button variant={variant} size="normal" onClick={() => setOpen(true)} disabled={disabled}>
-        <Icon aria-hidden="true" size={20} />
-        {label ?? (different ? 'Ułóż inaczej' : again ? 'Ułóż od nowa' : 'Ułóż grafik')}
+        <Wand2 aria-hidden="true" size={20} />
+        {label ?? (again ? 'Ułóż od nowa' : 'Ułóż grafik')}
       </Button>
-      <ArrangeSheet
-        open={open}
-        onOpenChange={setOpen}
-        targets={targets}
-        different={different}
-        onStarted={onStarted}
-      />
+      <ArrangeSheet open={open} onOpenChange={setOpen} targets={targets} onStarted={onStarted} returnFocus={returnFocus} />
     </>
   )
 }
 
-function ArrangeSheet({
+/**
+ * `different` is "Ułóż inaczej": a new schedule that gives about every third shift to someone else than each earlier
+ * version did (docs/plan.md section 36).
+ */
+export function ArrangeSheet({
   open,
   onOpenChange,
   targets,
-  different,
+  different = false,
   onStarted,
+  returnFocus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   targets: ArrangeTarget[]
-  different: boolean
+  different?: boolean
   onStarted?: (runs: GenerationRunOut[]) => void
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   const generate = useGenerateSchedule()
   const queryClient = useQueryClient()
@@ -112,6 +112,7 @@ function ArrangeSheet({
     <Sheet
       open={open}
       onOpenChange={onOpenChange}
+      returnFocus={returnFocus}
       title={
         different
           ? 'Ułożyć inny grafik?'
@@ -142,7 +143,7 @@ function ArrangeSheet({
           <p className="m-0">
             Dyspozycji nie wysłali:{' '}
             {missing.map((t) => (one ? people(t.missing) : `${t.locationName} (${people(t.missing)})`)).join(', ')}.
-            Przyjmiemy, że mogą pracować każdego dnia.
+            Przyjmę, że mogą pracować każdego dnia.
           </p>
         )}
         {manual.length > 0 && (
@@ -176,7 +177,7 @@ function ArrangeSheet({
         <p className="m-0 text-sm text-ink-muted">
           Dostaniesz szkic do poprawek. Pracownicy zobaczą grafik dopiero, gdy go opublikujesz.
           {different &&
-            ` Gdy nowy będzie gorszy, usuń go koszem, a wróci obecny${manual.length > 0 ? ' razem z poprawkami' : ''}.`}
+            ` Gdy nowy będzie gorszy, usuń go („Więcej”, „Usuń szkic”), a wróci obecny${manual.length > 0 ? ' razem z poprawkami' : ''}.`}
         </p>
         {generate.isError && <InlineError>{errorMessage(generate.error, NETWORK_PROBLEM)}</InlineError>}
         <Button wide onClick={start} disabled={generate.isPending}>
@@ -242,31 +243,81 @@ export function RunFailure({ runId }: { runId: string }) {
   return data?.status === 'failed' ? <Failure error={data.error} /> : null
 }
 
-/** How a generation is going, with "Anuluj"; polls until it ends, then refreshes the screen's data. */
 // Arranging usually takes under half a minute; after this long the screen says so instead of waiting silently.
 const SLOW_RUN_MS = 2 * 60 * 1000
 
-/** True once `since` (an ISO time) is more than SLOW_RUN_MS ago; re-checked every few seconds. */
-function useTookLong(since: string | null): boolean {
+/** The time now, read again every `every` milliseconds while `on`. */
+function useNow(on: boolean, every: number): number {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
-    if (!since) return
-    const timer = window.setInterval(() => setNow(Date.now()), 5000)
+    if (!on) return
+    const timer = window.setInterval(() => setNow(Date.now()), every)
     return () => window.clearInterval(timer)
-  }, [since])
-  return since !== null && now - new Date(since).getTime() > SLOW_RUN_MS
+  }, [on, every])
+  return now
 }
 
-export function RunProgress({ runId, locationId, compact }: { runId: string; locationId?: string; compact?: boolean }) {
+/** "0:12" since the work started. Not progress: nobody knows how much is left. */
+function RunClock({ since }: { since: string }) {
+  const [seen] = useState(() => Date.now())
+  const now = useNow(true, 1000)
+  // A computer whose clock is behind the server's counts from the moment it saw the work going on.
+  const seconds = Math.max(0, Math.floor((now - Math.min(seen, new Date(since).getTime())) / 1000))
+  return (
+    <span role="timer" aria-label="Czas układania" className="text-lg font-semibold tabular-nums">
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+    </span>
+  )
+}
+
+/** What is being arranged, in three numbers counted by the server. */
+function RunFacts({ facts }: { facts: RunFactsOut }) {
+  return (
+    <ul className="m-0 flex list-none flex-wrap gap-x-7 gap-y-1 p-0">
+      {[
+        `${shifts(facts.shifts)} do obsadzenia`,
+        `${people(facts.people)}, z dyspozycjami: ${facts.answered}`,
+        `${countWords(facts.rules, ['zasada', 'zasady', 'zasad'])} lokalu`,
+      ].map((fact) => (
+        <li key={fact} className="flex items-center gap-2">
+          <span aria-hidden="true" className="size-3.5 shrink-0 rounded-[20%] bg-ink" />
+          {fact}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * How a generation is going, with "Anuluj"; polls until it ends, then refreshes the screen's data and calls `onEnded`.
+ * In the card above the schedule it also says what is being arranged and for how long; `compact` is one line for a row
+ * of a list and for the chat.
+ */
+export function RunProgress({
+  runId,
+  locationId,
+  compact,
+  onEnded,
+}: {
+  runId: string
+  locationId?: string
+  compact?: boolean
+  onEnded?: (run: GenerationRunOut) => void
+}) {
   const queryClient = useQueryClient()
   const { readOnly } = useManager()
   const cancel = useCancelGenerationRun()
   const run = useRunUntilEnd(runId)
   const data = run.data?.data as GenerationRunOut | undefined
   const finished = data !== undefined && ENDED.includes(data.status)
-  const slow = useTookLong(data && !finished ? data.created_at : null)
+  const now = useNow(data !== undefined && !finished, 5000)
+  const slow = data !== undefined && !finished && now - new Date(data.created_at).getTime() > SLOW_RUN_MS
   useEffect(() => {
-    if (finished) void queryClient.invalidateQueries({ predicate: (q) => !String(q.queryKey[0]).includes('generation-runs') })
+    if (!finished) return
+    void queryClient.invalidateQueries({ predicate: (q) => !String(q.queryKey[0]).includes('generation-runs') })
+    onEnded?.(data)
+    // Once, when it ends: the data of a run that is over does not change any more.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [finished, queryClient])
 
   // One failed read in between does not mean that arranging failed: the progress and "Anuluj" stay, the next read tells.
@@ -274,24 +325,23 @@ export function RunProgress({ runId, locationId, compact }: { runId: string; loc
   if (!data || data.status === 'queued' || data.status === 'running') {
     // A 409 means the run ended a moment ago: the next poll shows its result, so it is not an error to show.
     const cancelFailed = cancel.isError && errorStatus(cancel.error) !== 409
+    const running = data?.status === 'running'
     return (
-      <div className="grid justify-items-start gap-1">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <p role="status" className="m-0 flex items-center gap-2 font-semibold text-ink">
-            <MarkSquares working />
-            {cancel.isPending
-              ? 'Anuluję…'
-              : data?.status === 'running'
-                ? 'Układam grafik…'
-                : 'Grafik czeka w kolejce…'}
-            {!compact && !cancel.isPending && !slow && (
-              <span className="font-normal text-ink-muted">{data?.flex ? 'To trwa do minuty.' : 'To trwa do pół minuty.'}</span>
-            )}
+      <div className={cn('grid', compact ? 'justify-items-start gap-1' : 'gap-3')}>
+        <div className={cn('flex flex-wrap items-center gap-y-1', compact ? 'gap-x-3' : 'gap-x-4')}>
+          <p role="status" className={cn('m-0 flex items-center text-ink', compact ? 'gap-2 font-semibold' : 'gap-3 text-lg font-extrabold')}>
+            <MarkSquares working large={!compact} />
+            {cancel.isPending ? 'Anuluję…' : running ? 'Układam grafik…' : 'Grafik czeka w kolejce…'}
           </p>
+          {!compact && running && data.started_at && <RunClock since={data.started_at} />}
+          {!compact && !cancel.isPending && !slow && (
+            <span className="text-ink-muted">{data?.flex ? 'Zwykle trwa to do minuty.' : 'Zwykle trwa to do pół minuty.'}</span>
+          )}
           {!readOnly && (
             <Button
               variant="quiet"
               size="normal"
+              className={cn(!compact && 'sm:ml-auto')}
               disabled={cancel.isPending || cancel.isSuccess}
               onClick={() =>
                 cancel.mutate({ runId }, { onSettled: () => void queryClient.invalidateQueries() })
@@ -301,12 +351,18 @@ export function RunProgress({ runId, locationId, compact }: { runId: string; loc
             </Button>
           )}
         </div>
+        {!compact && data?.facts && <RunFacts facts={data.facts} />}
         {slow && !cancel.isPending && (
           <p className="m-0 text-sm text-ink-muted">
             Trwa dłużej niż zwykle. Możesz poczekać albo nacisnąć „Anuluj” i spróbować za chwilę.
           </p>
         )}
         {cancelFailed && <InlineError>{errorMessage(cancel.error, NETWORK_PROBLEM)}</InlineError>}
+        {!compact && (
+          <Note className="bg-paper">
+            Możesz przejść na inny ekran. Gotowy szkic będzie czekał tutaj i na liście „Lokale”.
+          </Note>
+        )}
       </div>
     )
   }

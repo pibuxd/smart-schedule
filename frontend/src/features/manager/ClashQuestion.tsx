@@ -45,9 +45,9 @@ export function ClashQuestion({
           <p className="m-0">
             Na pewno chcesz to zmienić?{' '}
             {several
-              ? 'Zdejmiemy tę osobę z tamtych zmian, a one zostaną puste.'
-              : 'Zdejmiemy tę osobę z tamtej zmiany, a ona zostanie pusta.'}
-            {published ? ' Damy znać tej osobie i kierownikowi tamtego lokalu.' : ''}
+              ? 'Ta osoba zejdzie z tamtych zmian, a one zostaną puste.'
+              : 'Ta osoba zejdzie z tamtej zmiany, a ona zostanie pusta.'}
+            {published ? ' Ona i kierownik tamtego lokalu dostaną powiadomienie.' : ''}
           </p>
           {forcing && (
             <>

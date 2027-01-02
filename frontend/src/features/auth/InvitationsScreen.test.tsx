@@ -21,11 +21,26 @@ const company = { id: 'c1', name: 'Złoty Kłos', role: 'employee' as const, rea
 describe('InvitationsScreen', () => {
   afterEach(() => vi.unstubAllGlobals())
 
+  it('invites a new person by name and says who invites and where', async () => {
+    mockApi(() => [200, [{ ...invitation, first_name: 'Igor' }]])
+    const first = renderScreen(<InvitationsScreen me={me} />)
+    expect(await screen.findByRole('heading', { name: 'Piekarnia Złoty Kłos zaprasza Cię do pracy' })).toBeInTheDocument()
+    expect(screen.getByText('Dla').nextElementSibling).toHaveTextContent('Igor')
+    expect(document.title).toBe('Zaproszenia do pracy | Grafikomat')
+    // The number that got in is at the end, beside the way out.
+    expect(screen.getByText('+48 510 000 001')).toBeInTheDocument()
+    first.unmount()
+    // Somebody with an account knows their name.
+    renderScreen(<InvitationsScreen me={halina} />)
+    await screen.findByText('Teresa Gawlik')
+    expect(screen.queryByText('Dla')).not.toBeInTheDocument()
+  })
+
   it('asks once more before declining', async () => {
     const calls = mockApi((method) => (method === 'GET' ? [200, [invitation]] : [200, invitation]))
     renderScreen(<InvitationsScreen me={halina} />)
     expect(await screen.findByText('Teresa Gawlik')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Odrzucam' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Odrzuć zaproszenie' }))
     expect(screen.getByText(/Na pewno odrzucić/)).toBeInTheDocument()
     expect(calls.filter((c) => c.method === 'POST')).toHaveLength(0)
     fireEvent.click(screen.getByRole('button', { name: 'Tak, odrzucam' }))
@@ -65,7 +80,9 @@ describe('InvitationsScreen', () => {
     mockApi(() => [200, []])
     renderScreen(<InvitationsScreen me={{ ...halina, companies: [company] }} />)
     expect(await screen.findByRole('link', { name: 'Wróć do grafiku' })).toBeInTheDocument()
-    expect(screen.getByText('Halina Olszewska')).toBeInTheDocument()
+    // Who is logged in stands in "Twoje dane".
+    fireEvent.click(screen.getByRole('button', { name: 'Twoje dane' }))
+    expect(within(await screen.findByRole('dialog')).getByText('Halina Olszewska')).toBeInTheDocument()
   })
 
   it('lets someone who already works somewhere decide later', async () => {
@@ -151,7 +168,7 @@ describe('InvitationsScreen', () => {
       const calls = server({ i3: [500, {}] })
       renderScreen(<InvitationsScreen me={halina} />)
       fireEvent.click((await summary()).getByRole('button', { name: 'Przyjmij wszystkie' }))
-      expect(await screen.findByRole('alert')).toHaveTextContent('Kazimierz: To błąd po naszej stronie')
+      expect(await screen.findByRole('alert')).toHaveTextContent('Kazimierz: To błąd po stronie Grafikomatu')
       expect(accepted(calls)).toHaveLength(3)
       expect(screen.getByRole('heading', { name: 'Masz 2 zaproszenia' })).toBeInTheDocument()
     })

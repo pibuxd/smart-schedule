@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import { describe, expect, it } from 'vitest'
 
 import about from '../grafik-pracy.html?raw'
@@ -31,6 +34,22 @@ describe('what search engines show about Grafikomat', () => {
     expect(description.length).toBeGreaterThan(100)
     expect(description.length).toBeLessThanOrEqual(155)
     expect(page.content('meta[property="og:description"]')).toBe(description)
+  })
+
+  it.each([
+    ['the home page', home],
+    ['the page about how it works', about],
+  ])('%s has a large picture in the preview of a link, and says its real size', (_name, html) => {
+    const page = read(html)
+    const address = new URL(page.content('meta[property="og:image"]'))
+    expect(address.origin).toBe('https://grafikomat.app')
+    const png = readFileSync(resolve(process.cwd(), `public${address.pathname}`))
+    const [width, height] = [png.readUInt32BE(16), png.readUInt32BE(20)]
+    expect([width, height]).toEqual([1200, 630])
+    expect(page.content('meta[property="og:image:width"]')).toBe(String(width))
+    expect(page.content('meta[property="og:image:height"]')).toBe(String(height))
+    expect(page.content('meta[property="og:image:alt"]')).toContain('Grafikomat')
+    expect(page.content('meta[name="twitter:card"]')).toBe('summary_large_image')
   })
 
   it('says only the name in the browser tab of the app, and the whole title on the plain page', () => {

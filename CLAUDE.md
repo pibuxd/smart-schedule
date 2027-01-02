@@ -67,7 +67,7 @@ DJANGO_DEBUG=1 uv run python manage.py runserver          # API on :8000
 DJANGO_DEBUG=1 uv run python manage.py procrastinate worker   # all queues (in Docker: `worker`, `assistant`, `solver`)
 uv run python manage.py assistant_misses --days 30 > misses.csv   # what the assistant could not turn into settings
 uv run python manage.py assistant_costs --month 2026-11 --by person > costs.csv   # what the assistant cost (also --by location|company)
-docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-18, docs/plan.md 79)
+docker compose exec -T -e PART=1 api python manage.py shell < tryouts/assistant.py   # talk to the real model, saves nothing (parts 1-19, docs/plan.md 79)
 uv run python manage.py generate_schedule --company 6a1e0000-0000-4000-8000-000000000001  # try the generator now
 uv run python manage.py tester_location [--name "…"] [--days 90]   # the store testers' location: create it or see places
 uv run python manage.py review_account [--reset|--delete]  # the store reviewers' demo company (REVIEW_LOGIN_* set)
@@ -162,7 +162,9 @@ public address, never commit server addresses, passwords or keys.
   logout unpins them (`push.forget_session`); the "Na tym telefonie" switch ("Na tym urządzeniu" on a tablet; on only with the system's consent) on "Powiadomienia" unpins one phone
   (`DELETE /me/push-devices`) and the app keeps that choice per person (`PushService.setPush`). Write notifications
   only through `notify`, give each kind a route in `services.push_path` (what a tap opens: `?dzien=`, `?oferta=`,
-  `?okres=`, read by the route files) and put the ids it needs in the payload. Native code: `MainActivity.kt`
+  `?okres=`, read by the route files) and put the ids it needs in the payload. The website's list words its one button
+  from that route (`features/notifications/target.ts`); a kind about one shift of the person goes to `ONE_SHIFT` there.
+  Native code: `MainActivity.kt`
   (SMS User Consent, Firebase check), `AppDelegate.swift`.
 - Login codes: `apps/accounts/login.py`; SMS goes through `settings.SMS_BACKEND` (console by default, on the server
   the szybkisms.pl gateway `sms.SzybkiSmsSender` with `SZYBKISMS_TOKEN`; tests use the `sms_outbox` fixture). Rate
@@ -243,7 +245,9 @@ public address, never commit server addresses, passwords or keys.
   "komplet" is about, not which days: any day from today up to a year ahead is open (`GET` takes `start` / `end`), also in
   months without a period; past days stay closed. The calendar itself is shared by both screens
   (`features/availability/painting.ts`, `MonthPager`, `BrushPicker`, `DaysWithHours`). A finger that starts sideways marks the
-  days it touches, one that starts up or down scrolls (docs/plan.md 12); the app does the same. The manager's assistant
+  days it touches, one that starts up or down scrolls (docs/plan.md 12); the app does the same. In "Kiedy mogę" a closed
+  day answers a tap with the reason (`ClosedDays.tsx`), and a button that needs the days saved waits for them through
+  `useOnceSaved` instead of being disabled (108). The manager's assistant
   proposes the same change (`CommandPlan.availability_changes` → `apps/assistant/calendars.py`, docs/plan.md 74) and an
   accepted plan saves it through the same `availability.api.change_person_days`, refusing days changed since the proposal
   (`seen`); an employee's assistant only prepares the days (`EmployeeReply.calendar_changes` → `assistant/marking.py`,
@@ -278,12 +282,13 @@ public address, never commit server addresses, passwords or keys.
   another location of the person proposes nothing and brings "Przejdź do rozmowy: …" (`CommandPlan.other_location` →
   `assistant/elsewhere.py`; only what the settings part prepared, which names the location of every change, stays). An employee's "oddaj moją zmianę" (`EmployeeReply.give_away` → `assistant/giveaway.py`,
   78), "wezmę zmianę Ewy" (`take_shift` → `takeover.py`, 80), marked days and a leave are cards in `TextRequest.cards`
-  (column `give_away`, `kind` = `give|take|calendar|leave`) with a button; the assistant itself gives, takes, saves
-  and asks for nothing.
+  (column `give_away`, `kind` = `give|take|calendar|leave`) with a button, on the website right under the
+  answer (`RequestStatus` `cards`, 108); the assistant itself gives, takes, saves and asks for nothing.
 - Schedules arranged but not published (period status `draft`) lock their days in "Kiedy mogę" (`unpublished`) and
   are named in "Mój grafik" (`preparing`); employees only ever see published shifts. The requests of an
   arranged period stay on the list of its months as `MyRequestOut.closed` (`TextRequest.for_month`). "Mój grafik" says "Wolne" only
-  inside published periods (`MyScheduleOut.published`); other days read "grafiku jeszcze nie ma".
+  inside published periods (`MyScheduleOut.published`); other days read "grafiku jeszcze nie ma". On the website its
+  rows and the line of the day are `UpcomingList.tsx` and `DayLine.tsx` (only here, 108).
 - A limit or target for fewer days takes the general one's place there (`engine.problem.with_exceptions`, filled in by
   `problem_builder.requests`).
 - Everything the manager's assistant can do is a row of `ACTIONS` in `apps/assistant/actions.py` (docs/plan.md 88): the
@@ -384,7 +389,8 @@ public address, never commit server addresses, passwords or keys.
   `RaisedBox` for other tappable boxes; what only helps (example questions, "Jak działa asystent", a history) is smaller:
   `HELPER_BUTTON`, `<Disclosure helper>`, in the app `AppButtons.helper()`, `InlineFold(helper: true)`; every list to choose from is `Select` / `SelectField`
   (`components/ui/select.tsx`) and every day `DatePicker` / `DateField` (`components/ui/date-picker.tsx`), never a plain
-  `<select>` or `<input type="date">`, which open the system's own);
+  `<select>` or `<input type="date">`, which open the system's own; several actions under one button are `Menu`
+  (`components/ui/menu.tsx`));
   control frames use `control` (≥3:1), `line` only for cards and dividers;
   underline only for links in running text (`AppButtons.link()` in the app); blue only for what can be tapped; notes are
   `Note` / `NoteBox` (stripe + icon), tags have no frame (web: `Tag`, a stroke of a highlighter with one tone per state).
@@ -394,12 +400,18 @@ public address, never commit server addresses, passwords or keys.
   `FloatingStrip`. Never draw a card, a tinted box or a heading by hand, and no cards in cards (`border-t border-grid`).
 - Frontend layout: screens in `src/features/<area>/`, shadcn/ui-style building blocks in `src/components/ui/`
   (`Button`, `Sheet`, `Loading`/`ErrorState`/`EmptyState`), route files in `src/routes/` only wire them up.
-  Employee screens get the company from `useEmployee()`; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`,
-  `chooseOption` (`src/test/select.ts`) for lists and `chooseDate` (`src/test/date.ts`) for days.
+  Employee screens (docs/plan.md 108) get the company from `useEmployee()` and have no title of their own: the header in
+  `routes/_pracownik.tsx` says the tab's name next to `MyAccountButton` ("Twoje dane", with "Wyloguj" inside). The
+  browser's tab is named with `usePageTitle(title, waiting)` (`lib/page-title.ts`), one call for a screen, in its layout
+  or itself; component tests use `renderScreen` and `mockApi` from `src/test/render.tsx`,
+  `chooseOption` (`src/test/select.ts`) for lists, `chooseDate` (`src/test/date.ts`) for days and `chooseFromMenu`
+  (`src/test/menu.ts`) for menus.
   Manager screens live in `src/features/manager/` under `/kierownik` and get the company from `useManager()`
-  (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: under
-  the header, on a phone a fixed bar at the bottom (`TabBar` measures it into `--bottom-bar`), so anything `sticky` at the
-  bottom uses `ABOVE_BOTTOM_BAR`.
+  (tests wrap them in `AsManager` from `features/manager/test-utils.tsx`). The panel's tabs are `ManagerMenu.tsx`: one
+  row under the header that never breaks in two (rare places go to `RARE`, under "Więcej"), on a phone a fixed bar at the
+  bottom (`TabBar` measures it into `--bottom-bar`), so anything `sticky` at the bottom uses `ABOVE_BOTTOM_BAR`. A wide
+  table stands on `TableSheet`, a route names its browser tab with `usePageTitle` / `useLocationTitle`, and a period is
+  named by `periodName` (on the server `core/months.period_name`), e.g. "luty 2027" (docs/plan.md 110).
 - Public pages (docs/plan.md 67): the home page with the login form (`features/home/HomePage.tsx`, shown at `/` and
   `/logowanie` to anyone logged out) and `/grafik-pracy` (`frontend/grafik-pracy.html`: plain HTML without scripts, a second
   Vite entry; a link to it is a plain `<a>`). They may say only what Grafikomat does today, so a feature that changes

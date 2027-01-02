@@ -3,7 +3,7 @@ import { Link } from '@tanstack/react-router'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useState } from 'react'
 
-import type { GenerationRunOut, LocationSummaryOut, ManagerOverviewOut } from '../../api/generated/model'
+import type { GenerationRunOut, LocationSummaryOut, ManagerOverviewOut, PeriodSummaryOut } from '../../api/generated/model'
 import {
   useCreateGroup,
   useCreateLocation,
@@ -21,19 +21,29 @@ import { PeopleSquares } from '../../components/ui/squares'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { ArrangeButton, RunFailure, RunProgress } from './ArrangeSchedule'
 import { AskAvailabilityButton } from './AskAvailabilityButton'
+import { useSettingUp } from './first-steps'
+import { FirstStepsCard } from './FirstSteps'
 import { useManager } from './ManagerContext'
-import { arrangeTarget, noteRuns, useEndedRun } from './periods'
-import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, people, periodTitle, shortDay, STATUS_TONE } from './words'
+import { inOrder, MANAGER_EDGE, overviewSentence, standingOf, waitsForManager, type Stage, type Standing } from './overview-stage'
+import { arrangeTarget, choosePeriod, noteRuns, useEndedRun } from './periods'
+import { correctionWaits, countWords, daysUntil, deadlineWords, namesList, people, periodTag, periodTitle, SEEN_MEANWHILE, shortDay } from './words'
 
-/** The manager's start screen: every location in one list, where its availability collection stands. */
+type Row = Standing & { location: LocationSummaryOut }
+
+/** The manager's start screen: what waits for them today in one sentence, then every location and its next step. */
 export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   const { companyId, role } = useManager()
   const overview = useManagerOverview({ company_id: companyId })
   const [addingGroup, setAddingGroup] = useState(false)
   const [adding, setAdding] = useState(false)
   const [, setStarted] = useState(0)
+  // The order of the rows is settled once, when the list has been read on this visit: a step that is done (a reminder
+  // sent, the last person's answer) must not move the row from under the manager's finger. The next visit sorts again.
+  const [order, setOrder] = useState<string[] | null>(null)
+  const settingUp = useSettingUp(overview.data?.status === 200 ? (overview.data.data as ManagerOverviewOut).locations : [])
 
   if (overview.isPending) return <Loading>Wczytuję lokale…</Loading>
   if (failedToRead(overview)) {
@@ -44,33 +54,40 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
     )
   }
   const data = overview.data.data as ManagerOverviewOut
+  const rows: Row[] = data.locations.map((location) => ({ location, ...standingOf(location, today, settingUp?.has(location.id)) }))
+  const byStage = inOrder(rows)
+  if (!order && settingUp && overview.isFetchedAfterMount) setOrder(byStage.map((row) => row.location.id))
+  // A location added since stands at the end of its group.
+  const place = ({ location }: Row) => (order!.includes(location.id) ? order!.indexOf(location.id) : order!.length)
+  const sorted = order ? [...byStage].sort((a, b) => place(a) - place(b)) : byStage
+  const sentence = overviewSentence(rows)
   // "Ułóż dla wszystkich": locations still collecting or with a draft, not being arranged right now.
-  const arrangeAll = data.locations
-    .filter((l) => l.period && l.period.status !== 'published' && !l.period.active_run_id)
-    .map((l) => arrangeTarget(l, today))
+  const arrangeAll = rows.flatMap(({ location, stage, period }) =>
+    period && stage !== 'setup' && period.status !== 'published' && !period.active_run_id ? [arrangeTarget(location, period, today)] : [],
+  )
   // Noted here, so a location whose run fails at once can still say why.
   const onStarted = (runs: GenerationRunOut[]) => {
-    noteRuns(runs, data.locations.flatMap((l) => l.period ?? []))
+    noteRuns(runs, rows.flatMap((row) => row.period ?? []))
     setStarted((n) => n + 1)
   }
-  const byGroup = new Map<string, { name: string; id: string | null; locations: LocationSummaryOut[] }>()
+  const byGroup = new Map<string, { name: string; id: string | null; rows: Row[] }>()
   if (role === 'owner') {
-    for (const group of data.groups) byGroup.set(group.id, { ...group, locations: [] })
+    for (const group of data.groups) byGroup.set(group.id, { ...group, rows: [] })
   }
-  for (const location of data.locations) {
+  // The groups in the server's order (by name), whatever waits in them.
+  for (const { location } of rows) {
     const key = location.group_id ?? ''
-    if (!byGroup.has(key)) byGroup.set(key, { id: location.group_id, name: location.group_name ?? 'Bez grupy', locations: [] })
-    byGroup.get(key)!.locations.push(location)
+    if (!byGroup.has(key)) byGroup.set(key, { id: location.group_id, name: location.group_name ?? 'Bez grupy', rows: [] })
   }
+  for (const row of sorted) byGroup.get(row.location.group_id ?? '')!.rows.push(row)
+  const firstNew = [...byGroup.values()].flatMap((group) => group.rows).find((row) => row.stage === 'setup')?.location.id
 
   return (
     <div className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="grid gap-1">
           <PageTitle>Lokale</PageTitle>
-          <p className="m-0 max-w-[62ch] text-ink-muted">
-            Grafik układasz, gdy minie termin albo wszyscy wyślą dyspozycje.
-          </p>
+          {sentence && <p className="m-0 max-w-[62ch]">{sentence}</p>}
         </div>
         {arrangeAll.length > 1 && (
           <ArrangeButton
@@ -84,37 +101,49 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
       </div>
 
       {data.locations.length === 0 && (
-        <EmptyState title="Nie masz jeszcze żadnego lokalu">
+        <EmptyState title={role === 'owner' ? 'Zacznij od lokalu' : 'Nie masz jeszcze żadnego lokalu'}>
           <p className="m-0">
             {role === 'owner'
-              ? 'Dodaj pierwszy lokal przyciskiem „Nowy lokal”. Potem ustawisz w nim stanowiska, zmiany i to, ile osób potrzeba.'
+              ? 'Potem zostanie pięć kroków do pierwszego grafiku.'
               : 'Właściciel firmy nie przypisał Ci jeszcze lokalu. Poproś go o to.'}
           </p>
+          {role === 'owner' && (
+            <div>
+              <Button onClick={() => setAdding(true)} disabled={data.subscription.read_only}>
+                <Plus aria-hidden="true" size={20} />
+                Nowy lokal
+              </Button>
+            </div>
+          )}
         </EmptyState>
       )}
 
       {[...byGroup.values()].map((group) => (
         <section key={group.id ?? 'none'} className="grid gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-1.5">
-            <SectionTitle>{group.name}</SectionTitle>
-            {group.id && (
-              // "Usuń grupę" is on that screen too: rare, so not at the top of the list.
-              <Link
-                to="/kierownik/grupa/$groupId/zasady"
-                params={{ groupId: group.id }}
-                className="inline-flex min-h-(--touch) items-center font-semibold text-accent underline underline-offset-4"
-              >
-                Zasady wspólne dla grupy
-              </Link>
-            )}
-          </div>
+          {/* Without groups there is nothing to tell apart. */}
+          {(byGroup.size > 1 || group.id) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b-2 border-ink pb-1.5">
+              <SectionTitle>{group.name}</SectionTitle>
+              {group.id && (
+                // "Usuń grupę" is on that screen too: rare, so not at the top of the list.
+                <Link
+                  to="/kierownik/grupa/$groupId/zasady"
+                  params={{ groupId: group.id }}
+                  className="inline-flex min-h-(--touch) items-center font-semibold text-accent underline underline-offset-4"
+                >
+                  Zasady wspólne dla grupy
+                </Link>
+              )}
+            </div>
+          )}
           <ul className="m-0 grid list-none gap-3 p-0">
-            {group.locations.map((location) => (
+            {group.rows.map((row) => (
               <LocationRow
-                key={location.id}
-                location={location}
+                key={row.location.id}
+                row={row}
                 today={today}
                 readOnly={data.subscription.read_only}
+                mainSteps={row.location.id === firstNew}
                 onStarted={onStarted}
               />
             ))}
@@ -122,21 +151,19 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
         </section>
       ))}
 
-      {role === 'owner' && (
+      {role === 'owner' && data.locations.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          <Button
-            variant={data.locations.length === 0 ? 'primary' : 'quiet'}
-            size="normal"
-            onClick={() => setAdding(true)}
-            disabled={data.subscription.read_only}
-          >
+          <Button variant="quiet" size="normal" onClick={() => setAdding(true)} disabled={data.subscription.read_only}>
             <Plus aria-hidden="true" size={20} />
             Nowy lokal
           </Button>
-          <Button variant="quiet" size="normal" onClick={() => setAddingGroup(true)} disabled={data.subscription.read_only}>
-            <Plus aria-hidden="true" size={20} />
-            Nowa grupa
-          </Button>
+          {/* A group is for locations with the same rules, so it takes two. */}
+          {(data.locations.length > 1 || data.groups.length > 0) && (
+            <Button variant="quiet" size="normal" onClick={() => setAddingGroup(true)} disabled={data.subscription.read_only}>
+              <Plus aria-hidden="true" size={20} />
+              Nowa grupa
+            </Button>
+          )}
         </div>
       )}
 
@@ -147,39 +174,58 @@ export function OverviewScreen({ today = new Date() }: { today?: Date }) {
   )
 }
 
-/** Why the schedule can already be arranged; null before that. */
-function readiness(location: LocationSummaryOut, today: Date): string | null {
-  const period = location.period
-  if (!period || period.status !== 'collecting') return null
-  if (location.employees > 0 && period.missing.length === 0) {
-    return 'Wszyscy wysłali dyspozycje. Możesz układać grafik.'
-  }
-  if (daysUntil(period.deadline, today) < 0) {
-    return `Termin minął. Możesz układać grafik. Dyspozycji nie wysłali: ${people(period.missing.length)}.`
-  }
-  return null
+/** What a period that still collects availability waits for, when it is not the employees. */
+const WAITS_FOR: Partial<Record<Stage, string>> = {
+  arrange: 'Czeka na ułożenie',
+  ask: 'Czeka na prośbę o dyspozycje',
+  invite: 'Czeka na pracowników',
+}
+
+/**
+ * The one tag of a row, in the words of the sentence at the top (`overviewSentence`): `status` alone would say "Zbieranie
+ * dyspozycji" beside "Komplet.". Nothing while the schedule is being arranged (`RunProgress` says so).
+ */
+function stateTag(stage: Stage, period: PeriodSummaryOut) {
+  if (stage === 'arranging') return null
+  if (WAITS_FOR[stage]) return <Tag tone="wait">{WAITS_FOR[stage]}</Tag>
+  if (stage === 'publish' && !correctionWaits(period)) return <Tag tone="wait">Szkic czeka na publikację</Tag>
+  const { words, tone } = periodTag(period)
+  return <Tag tone={tone}>{words}</Tag>
 }
 
 function LocationRow({
-  location,
+  row,
   today,
   readOnly,
+  mainSteps,
   onStarted,
 }: {
-  location: LocationSummaryOut
+  row: Row
   today: Date
   readOnly: boolean
+  /** The first location without a schedule: its steps are drawn whole (`FirstStepsCard`). */
+  mainSteps: boolean
   onStarted: (runs: GenerationRunOut[]) => void
 }) {
-  const period = location.period
+  const { location, stage, period, other } = row
   const endedRun = useEndedRun(period)
-  const ready = readiness(location, today)
+  if (!period || stage === 'setup') return <FirstStepsCard location={location} main={mainSteps} readOnly={readOnly} />
+  const collecting = period.status === 'collecting'
+  const daysLeft = daysUntil(period.deadline, today)
   return (
-    <Card as="li" className="grid gap-4 lg:grid-cols-[minmax(200px,1.3fr)_minmax(180px,1fr)_minmax(200px,1.4fr)_minmax(0,215px)]">
+    <Card
+      as="li"
+      className={cn(
+        'grid gap-4 lg:grid-cols-[minmax(200px,1.3fr)_minmax(180px,1fr)_minmax(200px,1.4fr)_minmax(0,215px)]',
+        // The dark edge: the next step here is the manager's.
+        waitsForManager(stage) && MANAGER_EDGE,
+      )}
+    >
       <div className="grid content-start gap-1">
         <Link
           to="/kierownik/lokal/$locationId/dyspozycje"
           params={{ locationId: location.id }}
+          onClick={() => choosePeriod(location.id, period.id)}
           // Underlined in blue with an arrow, as a link: black words read as a plain heading.
           className="inline-flex w-fit items-center gap-1 text-lg font-extrabold text-accent underline underline-offset-4"
         >
@@ -194,27 +240,24 @@ function LocationRow({
       </div>
 
       <div className="grid content-start gap-1">
-        {period ? (
-          <>
-            <span className="font-semibold">Grafik {periodTitle(period.start, period.end)}</span>
-            <span>
-              <Tag tone={STATUS_TONE[period.status]}>{PERIOD_STATUS[period.status]}</Tag>
-            </span>
-            {period.status === 'collecting' && (
-              <span className="text-sm text-ink-muted">
-                Termin: {shortDay(period.deadline)} ({deadlineWords(period.deadline, today)})
-              </span>
-            )}
-          </>
-        ) : location.setup_missing.length > 0 ? (
-          <SetupSteps location={location} />
-        ) : (
-          <span className="font-semibold">Nie ma jeszcze dat grafiku</span>
+        <span className="font-semibold">Grafik {periodTitle(period.start, period.end)}</span>
+        <span className="empty:hidden">{stateTag(stage, period)}</span>
+        {collecting && (
+          <span className={cn('text-sm', daysLeft >= 0 && daysLeft <= 3 ? 'font-semibold' : 'text-ink-muted')}>
+            Termin: {shortDay(period.deadline)} ({deadlineWords(period.deadline, today)})
+          </span>
+        )}
+        {stage === 'plan' && <span className="text-sm">Ten grafik już się skończył. Wybierz dni następnego.</span>}
+        {other && (
+          <span className="text-sm text-ink-muted">
+            {/* The published schedule that goes on now, or the dates that come after this one. */}
+            Grafik {periodTitle(other.start, other.end)}: {PERIOD_WORDS[other.status]}
+          </span>
         )}
       </div>
 
       <div className="grid content-start gap-1.5 max-lg:empty:hidden">
-        {period && period.status === 'collecting' && (
+        {collecting && (
           <>
             <Progress done={period.submitted} total={location.employees} />
             {period.missing.length > 0 && (
@@ -224,27 +267,39 @@ function LocationRow({
               </span>
             )}
             {period.late_days > 0 && (
-              <span>
-                <Tag tone="wait">Zmiany po terminie: {countWords(period.late_days, ['dzień', 'dni', 'dni'])}</Tag>
-              </span>
+              <span className="text-sm">Zmiany po terminie: {countWords(period.late_days, ['dzień', 'dni', 'dni'])}</span>
             )}
-            {ready && <span className="font-semibold">{ready}</span>}
+            {stage === 'arrange' &&
+              (period.missing.length === 0 ? (
+                <span>
+                  <b>Komplet.</b> Wszyscy wysłali dyspozycje.
+                </span>
+              ) : (
+                <span className="font-semibold">Termin minął. Możesz układać grafik.</span>
+              ))}
           </>
         )}
-        {period?.active_run_id && <RunProgress runId={period.active_run_id} locationId={location.id} compact />}
+        {period.active_run_id && <RunProgress runId={period.active_run_id} locationId={location.id} compact />}
         {endedRun && <RunFailure runId={endedRun} />}
-        {period && !period.active_run_id && period.latest_version_status === 'draft' && (
+        {stage === 'publish' && (
           <span className="text-sm">
-            <Tag tone="wait">Pracownicy jeszcze nie widzą grafiku</Tag>
+            {period.status === 'published' ? SEEN_MEANWHILE : 'Pracownicy jeszcze nie widzą grafiku.'}
           </span>
         )}
       </div>
 
       <div className="flex flex-wrap content-start items-start gap-2 empty:hidden lg:grid lg:justify-items-end">
-        <NextStep location={location} today={today} ready={ready !== null} readOnly={readOnly} onStarted={onStarted} />
+        <NextStep row={row} today={today} readOnly={readOnly} onStarted={onStarted} />
       </div>
     </Card>
   )
+}
+
+/** A period's state at the end of a sentence. */
+const PERIOD_WORDS: Record<PeriodSummaryOut['status'], string> = {
+  collecting: 'zbieranie dyspozycji',
+  draft: 'szkic',
+  published: 'opublikowany',
 }
 
 /**
@@ -252,114 +307,71 @@ function LocationRow({
  * Only after the deadline are there two: arranging, and a reminder for those who have not answered.
  */
 function NextStep({
-  location,
+  row: { location, stage, period },
   today,
-  ready,
   readOnly,
   onStarted,
 }: {
-  location: LocationSummaryOut
+  row: Row
   today: Date
-  ready: boolean
   readOnly: boolean
   onStarted: (runs: GenerationRunOut[]) => void
 }) {
-  const period = location.period
-  const params = { locationId: location.id }
-  if (!period) {
-    // A location being set up has its steps listed instead.
-    if (location.setup_missing.length > 0) return null
+  // The location's tabs open on the period this row is about, which need not be the current one.
+  const link = {
+    params: { locationId: location.id },
+    onClick: () => period && choosePeriod(location.id, period.id),
+  }
+  // Without a period the row is the five steps.
+  if (!period || stage === 'arranging') return null
+  if (stage === 'plan') {
     return (
-      <Link to="/kierownik/lokal/$locationId/dyspozycje" params={params} className={buttonLook({ size: 'normal' })}>
-        Wybierz dni grafiku
+      <Link to="/kierownik/lokal/$locationId/dyspozycje" {...link} className={buttonLook({ size: 'normal' })}>
+        Wybierz okres grafiku
       </Link>
     )
   }
-  if (period.active_run_id) return null
-  // Also a corrected copy of a published schedule.
-  if (period.latest_version_status === 'draft') {
+  if (stage === 'publish') {
     return (
-      <Link to="/kierownik/lokal/$locationId/grafik" params={params} className={buttonLook({ size: 'normal' })}>
+      <Link to="/kierownik/lokal/$locationId/grafik" {...link} className={buttonLook({ size: 'normal' })}>
         Sprawdź i opublikuj
       </Link>
     )
   }
-  if (period.status !== 'collecting') {
+  if (stage === 'published') {
     return (
       <Link
         to="/kierownik/lokal/$locationId/grafik"
-        params={params}
+        {...link}
         className={buttonLook({ variant: 'secondary', size: 'normal' })}
       >
         Zobacz grafik
       </Link>
     )
   }
-  if (location.employees === 0) {
+  if (stage === 'invite') {
     return (
-      <Link to="/kierownik/lokal/$locationId/pracownicy" params={params} className={buttonLook({ size: 'normal' })}>
+      <Link to="/kierownik/lokal/$locationId/pracownicy" {...link} className={buttonLook({ size: 'normal' })}>
         Zaproś pracowników
       </Link>
     )
   }
+  const ready = stage === 'arrange'
   return (
     <>
-      {ready && <ArrangeButton targets={[arrangeTarget(location, today)]} disabled={readOnly} onStarted={onStarted} />}
+      {ready && (
+        <ArrangeButton targets={[arrangeTarget(location, period, today)]} disabled={readOnly} onStarted={onStarted} />
+      )}
       {period.missing.length > 0 && (
         <AskAvailabilityButton
-          periodId={period.id}
+          period={period}
           missing={period.missing.length}
-          asked={period.availability_requested_at !== null}
+          nobodyJoined={location.not_joined === location.employees}
           secondary={ready}
           disabled={readOnly}
         />
       )}
     </>
-  )
-}
-
-const SETUP_STEPS: { step: LocationSummaryOut['setup_missing'][number]; text: string; to: 'ustawienia' | 'pracownicy' }[] = [
-  { step: 'positions', text: 'Dodaj stanowiska', to: 'ustawienia' },
-  { step: 'shift_types', text: 'Dodaj zmiany i ich godziny', to: 'ustawienia' },
-  { step: 'staffing', text: 'Ustaw, ile osób potrzeba w każdy dzień', to: 'ustawienia' },
-  { step: 'employees', text: 'Zaproś pracowników', to: 'pracownicy' },
-]
-
-/** A new location: the steps before its first schedule, each with a link to the screen where it is done. */
-function SetupSteps({ location }: { location: LocationSummaryOut }) {
-  const missing = new Set(location.setup_missing)
-  return (
-    <div className="grid gap-1">
-      <span className="font-semibold">Zanim ułożysz pierwszy grafik</span>
-      <ol className="m-0 grid gap-0.5 pl-5">
-        {SETUP_STEPS.map(({ step, text, to }) => (
-          <li key={step} className={missing.has(step) ? '' : 'text-ink-muted line-through'}>
-            {missing.has(step) ? (
-              <Link
-                to={to === 'ustawienia' ? '/kierownik/lokal/$locationId/ustawienia' : '/kierownik/lokal/$locationId/pracownicy'}
-                params={{ locationId: location.id }}
-                className="font-semibold text-accent underline underline-offset-4"
-              >
-                {text}
-              </Link>
-            ) : (
-              <>
-                {text} <span className="sr-only">(zrobione)</span>
-              </>
-            )}
-          </li>
-        ))}
-        <li>
-          <Link
-            to="/kierownik/lokal/$locationId/dyspozycje"
-            params={{ locationId: location.id }}
-            className="font-semibold text-accent underline underline-offset-4"
-          >
-            Ustal, na jakie dni układasz grafik
-          </Link>
-        </li>
-      </ol>
-    </div>
   )
 }
 

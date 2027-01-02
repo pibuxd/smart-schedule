@@ -31,6 +31,9 @@ class Scores:
     # Shown next to the percentages so 100 % is not read as "everything was checked":
     unmeasured_rules: int = 0  # soft rules switched on with nothing to measure in this schedule (no closings, …)
     unscored_requests: int = 0  # text requests left to the manager (type "other")
+    # Without a single thing to measure the percentage is 100, which is not a success: the screen then shows words.
+    rules_measured: bool = True
+    requests_measured: bool = True
 
     @property
     def is_complete(self) -> bool:
@@ -96,6 +99,8 @@ def score(problem: Problem, report: ValidationReport, location: str | None = Non
             for request_id in report.unscored_requests
             if _in(location, problem.request_location(request_by_id[request_id]))
         ),
+        rules_measured=any(weight for weight, _ in rules),
+        requests_measured=any(weight for weight, _ in requests),
     )
 
 

@@ -17,7 +17,7 @@ from ninja.responses import Status
 
 from apps.core import xlsx
 from apps.core.http import public_address
-from apps.core.names import by_surname, polish_order
+from apps.core.names import by_surname
 from apps.core.schemas import DeletedOut, ErrorOut
 from apps.scheduling import asking, periods
 from apps.scheduling.editing import manual_changes_in
@@ -124,6 +124,9 @@ class ScoresOut(Schema):
     is_complete: bool
     is_valid: bool
     notes: list[str]
+    # False: nothing was there to measure, so the percentage (100) says nothing.
+    rules_measured: bool = True
+    requests_measured: bool = True
 
 
 class GeneratedVersionOut(Schema):
@@ -1197,17 +1200,12 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
     location_id = loaded.location_id
     homes = {e.home_location for e in problem.employees}
     location_names = {str(pk): name for pk, name in ctx.qs(Location).filter(pk__in=homes).values_list("pk", "name")}
-    people = [
-        e
-        for e in sorted(problem.employees, key=lambda e: polish_order(e.name))
-        if e.works_in(location_id) or shift_count[e.id]
-    ]
-    jobs = {
-        str(pk): fte
-        for pk, fte in ctx.qs(EmployeeProfile)
-        .filter(pk__in=[e.id for e in people], target_fte__isnull=False)
-        .values_list("pk", "target_fte")
+    people = [e for e in problem.employees if e.works_in(location_id) or shift_count[e.id]]
+    profiles = {
+        str(p.pk): p
+        for p in ctx.qs(EmployeeProfile).filter(pk__in=[e.id for e in people]).select_related("membership__user")
     }
+    people.sort(key=lambda e: by_surname(profiles[e.id].membership.user))
     deleted = version.status == ScheduleVersion.Status.PUBLISHED and period.status != SchedulePeriod.Status.PUBLISHED
     employees = []
     for e in people:
@@ -1216,7 +1214,7 @@ def _version_out(ctx, loaded, today: date) -> VersionOut:
             sum(problem.minutes_elsewhere(e.id, problem.period_start, problem.period_end).values()) / 60, 2
         )
         total = round(here + elsewhere, 2)
-        fte = jobs.get(e.id)
+        fte = profiles[e.id].target_fte
         job = None if fte is None else job_hours(fte, period.start, period.end)
         target = period_hours(problem.target_hours(e))
         employees.append(

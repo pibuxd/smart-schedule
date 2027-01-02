@@ -6,7 +6,7 @@ import { cn } from '../../lib/cn'
 import { buttonLook } from './button-look'
 
 /**
- * A panel that slides in from the right edge and stays open while the person works on the page behind it
+ * A panel that slides in from the right (or left) edge and stays open while the person works on the page behind it
  * (Radix Dialog, not modal). Full width on a phone. Closes with "Zamknij" or Escape, never by a tap outside.
  */
 export function Drawer({
@@ -15,6 +15,7 @@ export function Drawer({
   title,
   description,
   opener,
+  side = 'right',
   children,
 }: {
   open: boolean
@@ -26,6 +27,8 @@ export function Drawer({
    * hides while the panel is open has already lost the focus when the panel appears.
    */
   opener: RefObject<HTMLElement | null>
+  /** `left` when it would otherwise cover what it is about. */
+  side?: 'left' | 'right'
   children: ReactNode
 }) {
   return (
@@ -38,7 +41,11 @@ export function Drawer({
             // Unless the person already works on the page behind the panel.
             if (document.activeElement === document.body) opener.current?.focus({ preventScroll: true })
           }}
-          className="drawer-panel fixed inset-y-0 right-0 z-50 flex w-full flex-col border-l border-line bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-drawer sm:w-[420px]"
+          data-side={side}
+          className={cn(
+            'drawer-panel fixed inset-y-0 z-50 flex w-full flex-col border-line bg-surface pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] shadow-drawer sm:w-[420px]',
+            side === 'left' ? 'left-0 border-r' : 'right-0 border-l',
+          )}
         >
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-grid py-1 pr-1 pl-4">
             <div className="min-w-0">

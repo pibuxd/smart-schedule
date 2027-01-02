@@ -110,15 +110,30 @@ export function inMonth(month: string): string {
   return `w ${MONTHS_LOCATIVE[Number(month.slice(5, 7)) - 1]}`
 }
 
+const isWholeMonth = (start: Date, end: Date) =>
+  start.getDate() === 1 && addDays(end, 1).getDate() === 1 && start.getMonth() === end.getMonth()
+
 /** Title of a period: "w grudniu" for a whole month, otherwise "7–13 grudnia". */
 export function periodWords(startIso: string, endIso: string): string {
   const start = parseDate(startIso)
   const end = parseDate(endIso)
-  const wholeMonth =
-    start.getDate() === 1 && addDays(end, 1).getDate() === 1 && start.getMonth() === end.getMonth()
-  if (wholeMonth) return `w ${monthLocative(start)}`
+  if (isWholeMonth(start, end)) return `w ${monthLocative(start)}`
   if (start.getMonth() === end.getMonth()) return `${start.getDate()}–${end.getDate()} ${monthGenitive(end)}`
   return `${dayAndMonth(start)} – ${dayAndMonth(end)}`
+}
+
+/** The same after "na": "luty" for a whole month, otherwise "7–13 grudnia". */
+export function periodFor(startIso: string, endIso: string): string {
+  const words = periodWords(startIso, endIso)
+  return words.startsWith('w ') ? MONTHS_NOMINATIVE[parseDate(startIso).getMonth()] : words
+}
+
+/** The period as a name of its own, with the year, in a list or after a colon: "luty 2027", "1–7 lutego 2027",
+ * "29 grudnia 2026 – 4 stycznia 2027". With dots ("1.02.2027") a period is written only in files. */
+export function periodName(startIso: string, endIso: string): string {
+  const [start, end] = [parseDate(startIso), parseDate(endIso)]
+  if (start.getFullYear() !== end.getFullYear()) return `${fullDate(start)} – ${fullDate(end)}`
+  return `${periodFor(startIso, endIso)} ${end.getFullYear()}`
 }
 
 /** Days in words, neighbours together: "1–5 lutego, 10 lutego", "28 stycznia – 3 lutego". `days` in order. */

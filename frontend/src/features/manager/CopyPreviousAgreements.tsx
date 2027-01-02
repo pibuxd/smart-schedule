@@ -70,7 +70,7 @@ export function CopyPreviousAgreements({
         }}
       >
         <p className="m-0 text-ink-muted">
-          Ustalenia z okresu {data.period_label}. Zaznacz te, które mają
+          Ustalenia na {data.period_label}. Zaznacz te, które mają
           obowiązywać także teraz.
         </p>
         <fieldset

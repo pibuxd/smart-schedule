@@ -98,7 +98,7 @@ describe('Assistant button on every manager screen', () => {
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Asystent' }))
     const chat = await screen.findByRole('dialog', { name: 'Asystent' })
-    expect(await within(chat).findByText('O którym lokalu rozmawiamy?')).toBeInTheDocument()
+    expect(await within(chat).findByText('O którym lokalu chcesz rozmawiać?')).toBeInTheDocument()
     expect(historyOf(calls, 'l1') || historyOf(calls, 'l2')).toBe(false)
 
     fireEvent.click(within(chat).getByRole('button', { name: 'Dworzec' }))
@@ -182,7 +182,7 @@ describe('Assistant button on every manager screen', () => {
     const chat = await screen.findByRole('dialog', { name: 'Asystent' })
     expect(await within(chat).findByLabelText('Twoja wiadomość')).toBeInTheDocument()
     expect(historyOf(calls, 'l2')).toBe(true)
-    expect(within(chat).queryByText('O którym lokalu rozmawiamy?')).not.toBeInTheDocument()
+    expect(within(chat).queryByText('O którym lokalu chcesz rozmawiać?')).not.toBeInTheDocument()
     // With several locations the chat names its own, also when it covers the page on a phone.
     expect(await findSelect('Lokal')).toHaveTextContent('Dworzec')
     // Another location's chat is one choice away, also from this location's screen.

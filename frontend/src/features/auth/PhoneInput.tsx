@@ -43,7 +43,8 @@ export function PhoneInput({
           ...PHONE_COUNTRIES.map((c) => ({ value: c.region, label: `${c.name} +${c.code}` })),
           { value: OTHER_COUNTRY, label: 'Inny kraj (wpisz numer z +)' },
         ]}
-        className="w-auto shrink-0 gap-1 rounded-none border-0 bg-grid font-semibold -outline-offset-3"
+        // `min-h-0`: the frame has the height, so that this field is as tall as the ones beside it.
+        className="min-h-0 w-auto shrink-0 gap-1 rounded-none border-0 bg-grid font-semibold -outline-offset-3"
       />
       <input
         type="tel"

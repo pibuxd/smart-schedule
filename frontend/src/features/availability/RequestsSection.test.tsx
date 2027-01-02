@@ -119,7 +119,7 @@ describe("RequestsSection", () => {
     await openChat();
     expect(await screen.findByText(/Ten urlop znajdziesz w „Kiedy mogę”/)).toBeInTheDocument();
     // Its days are "nie mogę" already, so the schedule counts them.
-    expect(screen.queryByText(/Generator nie użyje/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/grafik jej nie uwzględni/)).not.toBeInTheDocument();
   });
 
   it("lets the person write a misunderstood request again", async () => {
@@ -224,9 +224,9 @@ describe("RequestsSection", () => {
     expect(await screen.findByText("Powodzenia na sesji.")).toBeInTheDocument();
     expect(screen.getByText(/masz „Chętnie”/)).toBeInTheDocument();
     expect(
-      screen.getByText(/nadal do pracy: 14.12, 15.12/),
+      screen.getByText("W kalendarzu te dni są nadal do pracy. Zaznaczę „Nie mogę” na cały dzień: 14.12, 15.12."),
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Zaznacz „nie mogę”" }));
+    fireEvent.click(screen.getByRole("button", { name: "Zapisz w kalendarzu" }));
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PUT")!.body).toEqual({
         company_id: "c1",
@@ -280,14 +280,17 @@ describe("RequestsSection", () => {
     );
     await openChat();
     expect(
-      await screen.findByText(/mają „Nie mogę” przez cały dzień, a prośba mówi tylko o godzinach 9:00–11:00: 1.12/),
+      await screen.findByText(
+        /mają „Nie mogę” przez cały dzień, a prośba mówi tylko o godzinach 9:00–11:00\. Zaznaczę „Mogę” do 9:00 i od 11:00: 1\.12\./,
+      ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/nadal do pracy także w godzinach 9:00–11:00: 8.12, 15.12/)).toBeInTheDocument();
     // Opening a whole day says what it costs, and that a whole day off can stay.
     expect(screen.getByText(/Nie możesz przez cały dzień\? Zostaw tak, jak jest/)).toBeInTheDocument();
-    // Until the button is pressed the generator knows nothing about those hours, so the text says so.
-    expect(screen.getByText(/Tego jeszcze nie ma w kalendarzu. Naciśnij przycisk/)).toBeInTheDocument();
-    const [whole, open] = screen.getAllByRole("button", { name: "Zaznacz „Mogę” do 9:00 i od 11:00" });
+    // Until the button is pressed nothing counts those hours, so the text says so.
+    expect(
+      screen.getByText("Te godziny liczą się dopiero w kalendarzu. Zaznaczę „Mogę” do 9:00 i od 11:00: 8.12, 15.12."),
+    ).toBeInTheDocument();
+    const [whole, open] = screen.getAllByRole("button", { name: "Zapisz w kalendarzu" });
     fireEvent.click(whole);
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PUT")!.body).toEqual({
@@ -366,19 +369,19 @@ describe("RequestsSection", () => {
     await openChat();
     expect(
       await screen.findByText(
-        "W kalendarzu masz w te dni godziny 8:00–18:00, a prośba mówi, że nie możesz 9:00–11:00: 7.12.",
+        "W kalendarzu te dni mają godziny 8:00–18:00, a prośba mówi, że nie możesz 9:00–11:00. " +
+          "Zaznaczę „Mogę” 8:00–9:00 i 11:00–18:00: 7.12.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText(/godzinach 9:00–11:00 i 14:00–16:00: 8.12/)).toBeInTheDocument();
+    expect(screen.getByText(/Zaznaczę „Mogę” do 9:00 i od 16:00: 8\.12\./)).toBeInTheDocument();
     expect(
       screen.getByText(/Kalendarz mieści dwa przedziały godzin dziennie, więc 11:00–14:00 też będzie bez pracy/),
     ).toBeInTheDocument();
-    // Nothing reaches the generator until the button: the card says so instead of "Generator spróbuje".
-    expect(
-      screen.getByText(/Generator nie dostaje tej prośby. Godziny, w których nie możesz, zaczną obowiązywać/),
-    ).toBeInTheDocument();
+    // Nothing counts these hours until the button, and the text beside it says so, once.
+    expect(screen.queryByText(/spróbuję/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/liczą się tak, jak są w kalendarzu/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Na stałe" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Zaznacz „Mogę” 8:00–9:00 i 11:00–18:00" }));
+    fireEvent.click(screen.getAllByRole("button", { name: "Zapisz w kalendarzu" })[0]);
     await waitFor(() =>
       expect(calls.find((c) => c.method === "PUT")!.body).toEqual({
         company_id: "c1",
@@ -418,7 +421,7 @@ describe("RequestsSection", () => {
     await openChat();
     expect(
       await screen.findAllByText(
-        /^Generator grafiku spróbuje spełnić: chętniej stanowisko „Sala” w piątki \(inne też mogą być\)\. Godziny, w których nie możesz, obowiązują tak, jak są zaznaczone w kalendarzu\.$/,
+        /^Przy układaniu grafiku spróbuję spełnić: chętniej stanowisko „Sala” w piątki \(inne też mogą być\)\. Godziny, w których nie możesz, liczą się tak, jak są w kalendarzu\.$/,
       ),
     ).not.toHaveLength(0);
     expect(screen.getAllByRole("button", { name: "Na stałe" }).length).toBeGreaterThan(0);
@@ -434,7 +437,7 @@ describe("RequestsSection", () => {
     expect(
       await screen.findByText(/Kierownik przeczyta tę prośbę sam/),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/Tak to zrozumieliśmy/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Rozumiem to tak/)).not.toBeInTheDocument();
   });
 
   it("says that the assistant also reads the request, only when it does", async () => {
@@ -452,6 +455,8 @@ describe("RequestsSection", () => {
     // Piotr, 23.11.2026: no line under the field about who reads the chat; the manager sees requests, not the chat.
     expect(screen.queryByText(/Czyta to/)).not.toBeInTheDocument();
     expect(screen.getByText(/Reszty rozmowy nie widzą/)).toBeInTheDocument();
+    for (const part of ["Co napisać", "Co czyta asystent AI", "Kto to widzi", "Jak długo", "Jak usunąć"])
+      expect(screen.getByText(part)).toBeInTheDocument();
     unmount();
 
     renderSection(<RequestsSection companyId="c1" periodId="p1" editable />);
@@ -459,6 +464,46 @@ describe("RequestsSection", () => {
     expect(
       await screen.findByText(/Przeczyta to tylko kierownik/),
     ).toBeInTheDocument();
+  });
+
+  it("starts with examples that fill the field and send nothing", async () => {
+    const calls = mockApi(() => [200, []]);
+    renderSection(
+      <RequestsSection companyId="c1" periodId="p1" editable assistantReads />,
+    );
+    await openChat();
+    fireEvent.click(await screen.findByRole("button", { name: "Oddaj moją zmianę" }));
+    const field = screen.getByLabelText("Twoja wiadomość");
+    expect(field).toHaveValue("Oddaj moją zmianę w ");
+    await waitFor(() => expect(field).toHaveFocus());
+    expect(calls.some((c) => c.method === "POST")).toBe(false);
+  });
+
+  it("says when the conversation cannot be read, instead of looking empty", async () => {
+    mockApi(() => [500, { detail: "Błąd" }]);
+    renderSection(
+      <RequestsSection companyId="c1" periodId="p1" editable assistantReads />,
+    );
+    await openChat();
+    const chat = await screen.findByRole("dialog");
+    expect(await within(chat).findByRole("alert")).toHaveTextContent("Nie udało się wczytać rozmowy.");
+    expect(within(chat).queryByText("W czym mogę pomóc?")).not.toBeInTheDocument();
+  });
+
+  it("removes an answered message from the chat after a confirmation", async () => {
+    const calls = mockApi((method) =>
+      method === "DELETE"
+        ? [204, null]
+        : [200, [request({ status: "answered", summary: null, reply: "Masz wolne." })]],
+    );
+    renderSection(<RequestsSection companyId="c1" periodId="p1" editable assistantReads />);
+    await openChat();
+    const remove = await screen.findByRole("button", { name: "Usuń wiadomość" });
+    expect(remove).toHaveTextContent("Usuń");
+    fireEvent.click(remove);
+    expect(screen.getByText("Usunąć tę wiadomość?")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tak, usuń" }));
+    await waitFor(() => expect(calls.some((c) => c.method === "DELETE")).toBe(true));
   });
 
   it("keeps superseded requests visible without an edit action", async () => {
@@ -541,7 +586,6 @@ describe("RequestsSection", () => {
         "Ile najwyżej godzin w tygodniu chcesz pracować?",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByText("Asystent dopytuje")).toBeInTheDocument();
     expect(
       screen.getByText("Odpowiedz niżej. Do tego czasu niczego nie zapisuję."),
     ).toBeInTheDocument();
@@ -692,7 +736,7 @@ it("lets the employee forward a rejected request to the manager without claiming
     screen.queryByText("Zapisane w Twoich prośbach"),
   ).not.toBeInTheDocument();
   expect(screen.queryByText("Wysłane do kierownika")).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: "Przekaż kierownikowi" }));
+  fireEvent.click(screen.getByRole("button", { name: "Niech przeczyta kierownik" }));
   await waitFor(() =>
     expect(calls.some((c) => c.method === "PATCH")).toBe(true),
   );
@@ -935,9 +979,50 @@ describe("reports of other hours in the chat", () => {
 
     fireEvent.click(within(card).getByRole("button", { name: "Oddaj zmianę" }));
 
-    expect(await within(card).findByText(/Daliśmy znać 2 osobom z Twojego lokalu/)).toBeInTheDocument();
+    expect(await within(card).findByText(/Powiadomienie poszło do 2 osób z Twojego lokalu/)).toBeInTheDocument();
     expect(within(card).queryByRole("button")).not.toBeInTheDocument();
     expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+  });
+
+  it("puts the card with its button right under the answer, before the way round to the manager", async () => {
+    mockApi(() => [
+      200,
+      [
+        request({
+          status: "answered",
+          summary: null,
+          reply: "To ta zmiana.",
+          question: "Czy chodzi też o sobotę?",
+          give_away: [
+            {
+              date: "2026-11-20",
+              start_time: "06:00",
+              end_time: "14:00",
+              position_name: "Sala",
+              location_name: "Rynek",
+              assignment_id: "as1",
+              at_once: false,
+              status: null,
+            },
+          ],
+        }),
+      ],
+    ]);
+    renderSection(
+      <RequestsSection companyId="c1" periodId="p1" editable assistantReads />,
+    );
+    await openChat();
+    const chat = await screen.findByRole("dialog");
+    const order = [
+      await within(chat).findByText("To ta zmiana."),
+      within(chat).getByRole("button", { name: "Oddaj zmianę" }),
+      within(chat).getByText("Czy chodzi też o sobotę?"),
+      within(chat).getByRole("button", { name: "Niech przeczyta kierownik" }),
+    ];
+    for (const [i, element] of order.slice(1).entries())
+      expect(order[i].compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The answer speaks for itself: no line saying that it is one.
+    expect(within(chat).queryByText("Odpowiedź asystenta")).not.toBeInTheDocument();
   });
 
   it("takes a given-away shift and marks days only when the person presses the buttons", async () => {
@@ -1156,7 +1241,7 @@ describe("requests that last", () => {
     );
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Zaznacz „Mogę” do 9:00 i od 11:00",
+        name: "Zapisz w kalendarzu",
       }),
     );
     await waitFor(() =>

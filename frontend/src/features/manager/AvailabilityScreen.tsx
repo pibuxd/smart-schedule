@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { CalendarPlus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 
@@ -11,6 +12,7 @@ import {
 } from '../../api/generated/availability/availability'
 import type {
   AvailabilityGridOut,
+  GenerationRunOut,
   GridEmployeeOut,
   LocationOut,
   ManagerRequestOut,
@@ -33,20 +35,24 @@ import { Section } from '../../components/ui/field'
 import { SectionTitle } from '../../components/ui/heading'
 import { SelectField } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
+import { Slip } from '../../components/ui/slip'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { Tag } from '../../components/ui/tag'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
-import { sinceWords, toIsoDate } from '../../lib/dates'
+import { cn } from '../../lib/cn'
+import { sinceWords } from '../../lib/dates'
+import { ArrangeButton, RunProgress } from './ArrangeSchedule'
 import { useChatPeriod } from './assistant-drawer'
 import { AssistantRulesTable } from './AssistantRulesTable'
-import { AskAvailabilityButton } from './AskAvailabilityButton'
+import { AskAvailabilityButton, AskedForAvailability } from './AskAvailabilityButton'
+import { AvailabilityDayList } from './AvailabilityDayList'
 import { AvailabilityGrid, GridLegend } from './AvailabilityGrid'
 import { useManager } from './ManagerContext'
 import { PersonAvailabilitySheet } from './PersonAvailabilitySheet'
-import { nextPeriodDates, pickPeriod, useChosenPeriod } from './periods'
+import { nextPeriodDates, noteRuns, periodTarget, pickPeriod, useChosenPeriod } from './periods'
 import { CAN_RESTORE, deletionId, useUndo } from './undo'
 import { Progress } from './OverviewScreen'
-import { countWords, daysUntil, deadlineWords, namesList, PERIOD_STATUS, periodTitle, shortDay, STATUS_TONE } from './words'
+import { countWords, daysUntil, deadlineWords, namesList, periodOptions, periodTag, periodTitle, shortDay } from './words'
 
 export function AvailabilityOverviewScreen({ locationId, today = new Date() }: { locationId: string; today?: Date }) {
   const periods = useLocationPeriods(locationId)
@@ -67,37 +73,37 @@ export function AvailabilityOverviewScreen({ locationId, today = new Date() }: {
 
   return (
     <div className="grid gap-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3 empty:hidden">
         {list.length > 1 && period ? (
           <SelectField
             label="Okres grafiku"
             value={period.id}
             onChange={setChosen}
             className="min-w-64"
-            options={[...list]
-              .sort((a, b) => b.start.localeCompare(a.start))
-              .map((p) => ({
-                value: p.id,
-                label: `${periodTitle(p.start, p.end)} (${PERIOD_STATUS[p.status].toLowerCase()})`,
-              }))}
+            options={periodOptions(list)}
           />
         ) : (
-          <span />
+          period && <span />
         )}
-        <Button variant="secondary" size="normal" disabled={readOnly} onClick={() => setAdding(true)}>
-          <CalendarPlus aria-hidden="true" size={20} />
-          Nowy okres grafiku
-        </Button>
+        {period && (
+          <Button variant="secondary" size="normal" disabled={readOnly} onClick={() => setAdding(true)}>
+            <CalendarPlus aria-hidden="true" size={20} />
+            Nowy okres grafiku
+          </Button>
+        )}
       </div>
 
       {period ? (
         <PeriodView key={period.id} period={period} today={today} />
       ) : (
         <EmptyState title="Nie ma jeszcze okresu grafiku">
-          <p className="m-0">
-            Ustal daty grafiku i termin dyspozycji.
-          </p>
-          <Button disabled={readOnly} onClick={() => setAdding(true)}>Ustal daty grafiku</Button>
+          <p className="m-0">Wybierz dni, na które układasz grafik, i termin dyspozycji.</p>
+          <div>
+            <Button disabled={readOnly} onClick={() => setAdding(true)}>
+              <CalendarPlus aria-hidden="true" size={20} />
+              Wybierz okres grafiku
+            </Button>
+          </div>
         </EmptyState>
       )}
       <NewPeriodSheet open={adding} onOpenChange={setAdding} locationId={locationId} periods={list} onCreated={setChosen} />
@@ -124,54 +130,70 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
   const missing = data.employees.filter((e) => !e.submitted_at)
   const late = data.employees.filter((e) => e.late_days > 0)
   const collecting = period.status === 'collecting'
+  const tag = periodTag(period)
   const total = data.employees.length
   const passed = daysUntil(period.deadline, today) < 0
+  const open = collecting && !period.active_run_id
+  const complete = open && total > 0 && missing.length === 0
+  const change = readOnly
+    ? undefined
+    : (person: GridEmployeeOut, day?: string) => {
+        setSaved(null)
+        setChanging({ person, day })
+      }
 
   return (
     <div className="grid gap-8">
-      <Card as="section" className="grid gap-5 md:grid-cols-[1.2fr_1fr_auto]">
-        <div className="grid content-start gap-2">
-          <SectionTitle>Grafik {periodTitle(period.start, period.end)}</SectionTitle>
-          <span>
-            <Tag tone={STATUS_TONE[period.status]}>{PERIOD_STATUS[period.status]}</Tag>
-          </span>
-          <DeadlineEditor period={period} today={today} disabled={readOnly || !collecting} />
-          {period.status !== 'published' && !period.published_version_id && <DeletePeriod period={period} disabled={readOnly} />}
-        </div>
-        <div className="grid content-start gap-2">
-          <Progress done={total - missing.length} total={total} />
-          {collecting && total > 0 && missing.length === 0 && (
-            <p className="m-0 font-semibold text-ink">Wszyscy wysłali dyspozycje. Możesz układać grafik.</p>
-          )}
-          {collecting && passed && missing.length > 0 && (
-            <p className="m-0 font-semibold text-ink">
-              Termin minął. Możesz układać grafik. Kto nie wysłał, może dostać zmianę w każdy dzień.
-            </p>
-          )}
-          {period.availability_requested_at && (
-            <p className="m-0 text-sm text-ink-muted">
-              Prośba wysłana {shortDay(toIsoDate(new Date(period.availability_requested_at)))}.
-            </p>
-          )}
-        </div>
-        {collecting && (
-          <AskAvailabilityButton
-            periodId={period.id}
-            missing={missing.length}
-            asked={period.availability_requested_at !== null}
-            disabled={readOnly}
-          />
-        )}
-      </Card>
-
-      {missing.length > 0 && (
-        <Section
-          title={`Jeszcze nie wysłali (${missing.length})`}
-          description="Nie nacisnęli jeszcze „Wyślij kierownikowi”."
+      <div>
+        <Card
+          as="section"
+          className={cn('grid gap-5 md:grid-cols-[1.2fr_1fr_auto]', complete && 'rounded-b-none border-b-0 shadow-none')}
         >
-          <p className="m-0">{namesList(missing.map((e) => e.name), 12)}</p>
-        </Section>
-      )}
+          <div className="grid content-start gap-2">
+            <SectionTitle>Grafik {periodTitle(period.start, period.end)}</SectionTitle>
+            <span>
+              <Tag tone={tag.tone}>{tag.words}</Tag>
+            </span>
+            <DeadlineEditor period={period} today={today} disabled={readOnly || !collecting} />
+            {period.status !== 'published' && !period.published_version_id && <DeletePeriod period={period} disabled={readOnly} />}
+          </div>
+          <div className="grid content-start gap-2">
+            <Progress done={total - missing.length} total={total} />
+            {missing.length > 0 && (
+              <p className="m-0 text-sm">
+                <span className="text-ink-muted">Jeszcze nie: </span>
+                {namesList(missing.map((e) => e.name), 12)}
+              </p>
+            )}
+            {open && passed && missing.length > 0 && (
+              <p className="m-0 font-semibold text-ink">
+                Termin minął. Możesz układać grafik. Kto nie wysłał, może dostać zmianę w każdy dzień.
+              </p>
+            )}
+            {period.active_run_id && <RunProgress runId={period.active_run_id} locationId={period.location_id} compact />}
+            <AskedForAvailability period={period} employees={data.employees} />
+          </div>
+          {open && (
+            <div className="grid content-start gap-2">
+              {passed && missing.length > 0 && <ArrangePeriod period={period} today={today} />}
+              <AskAvailabilityButton
+                period={period}
+                missing={missing.length}
+                nobodyJoined={data.employees.every((e) => e.invited)}
+                secondary={passed || complete}
+                disabled={readOnly}
+              />
+            </div>
+          )}
+        </Card>
+        {complete && (
+          // The second moment of the month that matters to a manager: from now on there is nobody to wait for.
+          <Slip word="Komplet." attached>
+            <p className="m-0">Wszyscy wysłali dyspozycje.</p>
+            <ArrangePeriod period={period} today={today} />
+          </Slip>
+        )}
+      </div>
 
       {late.length > 0 && (
         <Section
@@ -191,26 +213,22 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
 
       <Section
         title="Kto kiedy może"
-        description="Naciśnij „Zmień” przy osobie, żeby wpisać lub poprawić jej dyspozycje. Pracownik dostanie powiadomienie. Przewiń tabelę w bok, żeby zobaczyć kolejne dni."
+        description="Naciśnij nazwisko albo dzień, żeby wpisać lub poprawić dyspozycje tej osoby. Pracownik dostanie powiadomienie. Dzień jest na czerwono, gdy nie może co najmniej co trzecia osoba."
       >
-        <GridLegend />
         {total === 0 ? (
           <EmptyState title="Nikt jeszcze nie pracuje w tym lokalu">
             <p className="m-0">Zaproś pracowników w zakładce „Pracownicy”. Od razu pojawią się tutaj.</p>
           </EmptyState>
         ) : (
-          <AvailabilityGrid
-            data={data}
-            savedId={saved?.id}
-            onChange={
-              readOnly
-                ? undefined
-                : (person, day) => {
-                    setSaved(null)
-                    setChanging({ person, day })
-                  }
-            }
-          />
+          <>
+            <div className="grid gap-3 max-md:hidden">
+              <GridLegend />
+              <AvailabilityGrid data={data} savedId={saved?.id} onChange={change} />
+            </div>
+            <div className="md:hidden">
+              <AvailabilityDayList data={data} savedId={saved?.id} onChange={change} today={today} />
+            </div>
+          </>
         )}
         <p role="status" className="sr-only">
           {saved && `Zapisano dyspozycje: ${saved.name}`}
@@ -236,6 +254,20 @@ function PeriodView({ period, today }: { period: PeriodOut; today: Date }) {
       <RequestsSection periodId={period.id} />
     </div>
   )
+}
+
+/** "Ułóż grafik" on this screen: once it starts, the schedule's own screen shows how it goes. */
+function ArrangePeriod({ period, today }: { period: PeriodOut; today: Date }) {
+  const { readOnly } = useManager()
+  const navigate = useNavigate()
+  // Read by the location's layout already, so no extra request.
+  const location = useLocationDetail(period.location_id)
+  const name = location.data?.status === 200 ? (location.data.data as LocationOut).name : ''
+  const onStarted = (runs: GenerationRunOut[]) => {
+    noteRuns(runs, [period])
+    void navigate({ to: '/kierownik/lokal/$locationId/grafik', params: { locationId: period.location_id } })
+  }
+  return <ArrangeButton targets={[periodTarget(period, name, today)]} disabled={readOnly} onStarted={onStarted} />
 }
 
 /** For a period added by mistake (e.g. wrong dates). A period with a published schedule stays, also when "Usuń grafik"
@@ -429,7 +461,7 @@ function NewPeriodForm({
       />
       {create.isError && <InlineError>{errorMessage(create.error, NETWORK_PROBLEM)}</InlineError>}
       <Button type="submit" wide disabled={create.isPending}>
-        Zapisz
+        Zapisz okres grafiku
       </Button>
     </form>
   )

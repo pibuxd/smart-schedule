@@ -95,6 +95,8 @@ class MyInvitationOut(Schema):
     role: InvitationRole
     # Who sent it, e.g. "Teresa Gawlik", so the person recognises the invitation ("" when unknown).
     invited_by_name: str
+    # The first name the manager wrote, so a person without an account name yet sees that it is for them.
+    first_name: str = ""
     created_at: datetime
 
 
@@ -172,6 +174,7 @@ def _my_invitation_out(invitation: Invitation) -> MyInvitationOut:
         location_address=invitation.location.address,
         role=invitation.role,
         invited_by_name=invitation.invited_by.shown_name if invitation.invited_by else "",
+        first_name=invitation.first_name,
         created_at=invitation.created_at,
     )
 

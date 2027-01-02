@@ -17,4 +17,6 @@ export interface ScoresOut {
   is_complete: boolean;
   is_valid: boolean;
   notes: string[];
+  rules_measured?: boolean;
+  requests_measured?: boolean;
 }

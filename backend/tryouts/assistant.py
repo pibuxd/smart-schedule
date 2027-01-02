@@ -5,7 +5,7 @@ January 2027 and a month that collects availability. Each conversation is one da
 rolled back: no message, change, notification, job or cost row stays, and the last line says so.
 
     docker compose exec -T api python manage.py shell < backend/tryouts/assistant.py          # on the server
-    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-18
+    docker compose exec -T -e PART=2 api python manage.py shell < backend/tryouts/assistant.py  # one part of 1-19
 
 Before a merge: check the branch out in a directory of its own and mount its code over the image's.
 
@@ -2942,6 +2942,52 @@ if PART in ("", "18"):
         check=short,
     )
     as_manager("J9 przypomnienie", [], "Przypomnij o dyspozycjach na luty", check=short)
+
+# Where things are in the app: the guides name buttons, and the screens changed (docs/plan.md 108-111).
+if PART in ("", "19"):
+
+    def names(*wanted_ones, never=()):
+        """The answer has each of the names (one of them, where several are given with "|") and none of the old ones."""
+
+        def wrong(message, reply, *_):
+            missing = [one for one in wanted_ones if not any(word in reply for word in one.split("|"))]
+            old = [word for word in never if word in reply]
+            return (f"brakuje: {', '.join(missing)}. " if missing else "") + (
+                f"stara nazwa: {', '.join(old)}" if old else ""
+            )
+
+        return wrong
+
+    somebody = SELLERS[0]
+    as_employee("Q1 oddanie zmiany", somebody, [], "Jak mogę oddać swoją zmianę?", check=names("Oddaj", "Mój grafik"))
+    as_employee("Q2 wylogowanie", somebody, [], "Gdzie się wylogować?", check=names("Twoje dane", "Wyloguj"))
+    as_employee("Q3 urlop w kalendarzu", somebody, [], "Gdzie się zgłasza urlop?", check=names("oproś o urlop"))
+    as_manager("Q4 Excel", [], "Jak pobrać grafik do Excela?", check=names("„Pobierz”", "Pobierz do Excela"))
+    as_manager(
+        "Q5 usunięcie szkicu", [], "Gdzie jest przycisk do usuwania szkicu?", check=names("Więcej", "Usuń szkic")
+    )
+    as_manager(
+        "Q6 dni za pracownika",
+        [],
+        "Gdzie na stronie mogę sam zmienić dyspozycje jednego pracownika?",
+        check=names("Dyspozycje", "nazwisk", never=("„Zmień”",)),
+    )
+    as_manager("Q7 historia zmian", [], "Gdzie znajdę historię zmian?", check=names("istori", "Więcej|Menu"))
+    as_manager(
+        "Q8 termin dyspozycji", [], "Gdzie się ustawia termin dyspozycji?", check=names("Ustawienia", "Dane lokalu")
+    )
+    as_manager(
+        "Q9 ułożenie inaczej",
+        [],
+        "Czym się różni „Ułóż od nowa” od „Ułóż inaczej” i gdzie to jest?",
+        check=names("Ułóż ponownie|Więcej"),
+    )
+    as_manager(
+        "Q10 nie wiedzą o zaproszeniu",
+        [],
+        "Zaprosiłem ludzi, ale nikt się nie zalogował. Jak im o tym powiedzieć?",
+        check=names("Skopiuj wiadomość dla pracowników"),
+    )
 
 after = fingerprint()
 print(

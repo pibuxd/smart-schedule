@@ -726,7 +726,7 @@ _PROMISE = re.compile(
 )
 
 
-# "Nic więcej nie trzeba." above a button that still has to be pressed ("Zaznacz „nie mogę”").
+# "Nic więcej nie trzeba." above a button that still has to be pressed ("Zapisz w kalendarzu").
 NOTHING_MORE = re.compile(r"\s*\bnic więcej nie (?:trzeba|musisz|potrzeba)\b[^.!?,;–]*[.!?,;–]?\s*(?P<next>\w?)", re.I)
 
 
@@ -2347,7 +2347,7 @@ ARRANGE_PUBLISHED = (
 ARRANGE_BUSY = "Grafik na ten okres właśnie się układa. Poczekaj na wynik i napisz polecenie jeszcze raz."
 STALE_RULES = "Zasady z tego planu ktoś zmienił po jego przygotowaniu. Nic nie zapisałem. Wyślij polecenie ponownie."
 KEPT_WHEN_ARRANGED = "Przypięte zmiany, osoby wpisane mimo przeszkód i minione dni zostają bez zmian."
-BACK_TO_THE_DRAFT = "Gdy nowy szkic będzie gorszy, usuń go koszem w „Grafik”, a wróci obecny"
+BACK_TO_THE_DRAFT = "Gdy nowy szkic będzie gorszy, usuń go („Grafik”, „Więcej”, „Usuń szkic”), a wróci obecny"
 STALE_ARRANGE = "Grafiku z tego planu nie da się już ułożyć. Napisz polecenie jeszcze raz."
 NOTHING_SAVED = "Nic z tego planu się nie zapisało."
 
@@ -3712,7 +3712,7 @@ def _period_label(period: SchedulePeriod) -> str:
 def _personal_effects(sc, location, additions, removed, names, shift_names, period=None) -> list[str]:
     from dataclasses import replace
 
-    from apps.rules.api import _period_words, preview_version
+    from apps.rules.api import preview_version
     from apps.scheduling.problem_builder import build_problem_for_version, instruction_request
     from engine.validator import validate
 
@@ -3723,7 +3723,7 @@ def _personal_effects(sc, location, additions, removed, names, shift_names, peri
     problem = built.problem
     start, end = problem.period_start, problem.period_end
     status = "opublikowany" if version.published_at else "szkic"
-    when = f"{_period_words(start, end)} (wersja {version.number}, {status})"
+    when = f"{start:%d.%m}–{end:%d.%m.%Y} (wersja {version.number}, {status})"
     new_requests = []
     lines = []
     for i, entry in enumerate(additions):

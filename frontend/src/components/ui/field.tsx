@@ -70,8 +70,11 @@ export function Section({
   defaultOpen = false,
   alwaysExplain = false,
   status,
+  id,
 }: {
   title: string
+  /** Only for `collapsible`: names the fold, so that a button elsewhere can open it (`openFold`). */
+  id?: string
   action?: ReactNode
   description?: ReactNode
   collapsible?: boolean
@@ -87,6 +90,8 @@ export function Section({
     return (
       <Disclosure
         boxed
+        id={id}
+        className="[&>summary]:scroll-mt-3"
         open={defaultOpen || undefined}
         contentClassName="grid gap-2"
         summary={
