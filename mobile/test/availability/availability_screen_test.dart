@@ -6,8 +6,9 @@ import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:grafikomat/features/availability/availability_bar.dart';
 import 'package:grafikomat/features/availability/availability_data.dart';
-import 'package:grafikomat/features/availability/availability_screen.dart';
+import 'package:grafikomat/features/schedule/my_schedule_screen.dart';
 
 import '../helpers.dart';
 
@@ -139,7 +140,7 @@ Finder day(String label) => find.byWidgetPredicate((w) => w is Semantics && w.pr
 Finder inSheet(Finder finder) => find.descendant(of: find.byType(BottomSheet), matching: finder);
 
 /// One of the three states in the bar at the bottom.
-Finder tool(String label) => find.descendant(of: find.byType(StateBar), matching: find.text(label));
+Finder tool(String label) => find.descendant(of: find.byType(BrushPicker), matching: find.text(label));
 
 /// A December day by its number.
 Finder cell(int number) => find.byKey(ValueKey('2026-12-${'$number'.padLeft(2, '0')}'));
@@ -233,10 +234,9 @@ void main() {
     await open(tester, api, link: '/kiedy-moge?miesiac=2027-03');
     expect(find.text('Marzec 2027'), findsOneWidget);
     expect(rich('Zaznacz, kiedy możesz pracować w marcu'), findsOneWidget);
-    final forward = tester.widget<IconButton>(
-      find.ancestor(of: find.byTooltip('Następny miesiąc'), matching: find.byType(IconButton)),
-    );
-    expect(forward.onPressed, isNull);
+    // The last month that can be opened has no arrow to a further one.
+    expect(find.byTooltip('Następny miesiąc').hitTestable(), findsNothing);
+    expect(find.byTooltip('Poprzedni miesiąc').hitTestable(), findsOneWidget);
     expect(api.sent('GET /api/me/calendar').any((s) => s.query['start'] == '2027-03-01'), isTrue);
     // April has no open period, so its link falls back to the period the manager asked about.
     await open(tester, api, link: '/kiedy-moge?miesiac=2027-04');
@@ -283,19 +283,52 @@ void main() {
     expect(find.text('Nie zapisano'), findsOneWidget);
   });
 
-  testWidgets('sends the marks to the manager and says when', (tester) async {
+  testWidgets('sends with one tap also while the last day is being saved, and says what the manager has now', (
+    tester,
+  ) async {
     final api = server();
+    final release = Completer<void>();
+    api.on('PUT /api/me/calendar', (_) async {
+      await release.future;
+      return const Reply(204);
+    });
     await open(tester, api);
+    await tap(tester, day('wtorek 1 grudnia: mogę'));
     await tap(tester, find.text('Wyślij kierownikowi'));
+    // The tap is not lost: it waits for the day, and the button says that it is working.
+    expect(find.text('Wysyłam…'), findsOneWidget);
+    expect(api.sent('POST /api/me/availability/submit'), isEmpty);
+    release.complete();
+    await settle(tester);
     expect(api.sent('POST /api/me/availability/submit').single.body, {'company_id': 'c1', 'period_id': 'p1'});
-    expect(rich('Wysłane do kierownika 13 listopada'), findsOneWidget);
+    expect(find.text('Wysłane. Kierownik ma Twoje dyspozycje na grudzień.'), findsOneWidget);
+    expect(rich('Wysłane 13 listopada. Do wtorku 24 listopada możesz jeszcze coś zmienić.'), findsOneWidget);
     expect(find.text('Wyślij kierownikowi'), findsNothing);
+  });
+
+  testWidgets('forgets "Wyślij kierownikowi" when the last day did not save', (tester) async {
+    final api = server();
+    final release = Completer<void>();
+    api.on('PUT /api/me/calendar', (_) async {
+      await release.future;
+      return const Reply(403, {'detail': 'x'});
+    });
+    await open(tester, api);
+    await tap(tester, day('wtorek 1 grudnia: mogę'));
+    await tap(tester, find.text('Wyślij kierownikowi'));
+    release.complete();
+    await settle(tester);
+    expect(api.sent('POST /api/me/availability/submit'), isEmpty);
+    // One thing to do at a time: first the days.
+    expect(find.text('Wyślij kierownikowi'), findsNothing);
+    expect(find.text('Zapisz jeszcze raz'), findsOneWidget);
   });
 
   testWidgets('says that the manager entered the availability, so there is nothing to send', (tester) async {
     await open(tester, server(submittedAt: '2026-11-13T09:00:00Z', byManager: true));
     expect(rich('Kierownik wpisał Twoje dyspozycje 13 listopada. Nie musisz ich wysyłać. Dopóki'), findsOneWidget);
-    expect(rich('Wysłane do kierownika'), findsNothing);
+    expect(find.text('Kierownik ma już Twoje dyspozycje na grudzień.'), findsOneWidget);
+    expect(rich('Wysłane'), findsNothing);
     expect(find.text('Wyślij kierownikowi'), findsNothing);
   });
 
@@ -305,7 +338,50 @@ void main() {
     await tap(tester, day('wtorek 1 grudnia: mogę, nie da się zmienić'));
     expect(day('wtorek 1 grudnia: mogę, nie da się zmienić'), findsOneWidget);
     expect(api.sent('PUT /api/me/calendar'), isEmpty);
-    expect(rich('Na szare dni grafik jest już opublikowany'), findsOneWidget);
+    expect(
+      find.text('Dni z cienką ramką są zamknięte: grafik na nie jest opublikowany. Zmianę oddasz w Moim grafiku.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('answers a tap on a closed day: why it is closed and what to do', (tester) async {
+    final api = server(locked: ['2026-12-01', '2026-12-02', '2026-12-03'], unpublished: ['2026-12-02'], days: const [])
+      ..on('GET /api/me/schedule', (_) => Reply(200, scheduleJson()));
+    await open(tester, api, now: DateTime(2026, 12, 2));
+    Finder closed(String name) => day('$name grudnia: mogę, nie da się zmienić');
+    await tap(tester, closed('wtorek 1'));
+    expect(find.text('Ten dzień już minął, więc go nie zmienisz.'), findsOneWidget);
+    await tap(tester, closed('środa 2'));
+    expect(find.textContaining('Kierownik układa już grafik na ten dzień.'), findsOneWidget);
+    expect(find.textContaining('Ten dzień już minął'), findsNothing);
+
+    // The answer goes away with the next mark.
+    await tap(tester, day('piątek 4 grudnia: mogę'));
+    expect(find.textContaining('Kierownik układa już grafik'), findsNothing);
+
+    await tap(tester, closed('czwartek 3'));
+    expect(find.textContaining('Jeśli masz wtedy zmianę, możesz ją oddać.'), findsOneWidget);
+    await tap(tester, find.text('Zobacz „Mój grafik”'));
+    ScheduleTab schedule() => tester.widget<ScheduleTab>(find.byType(ScheduleTab));
+    expect(schedule().focusDay, '2026-12-03');
+
+    // The same day asked for again is shown again, not the place where the person left the schedule.
+    final first = schedule().key;
+    await tap(tester, find.text('Kiedy mogę'));
+    await tap(tester, closed('czwartek 3'));
+    await tap(tester, find.text('Zobacz „Mój grafik”'));
+    expect(schedule().focusDay, '2026-12-03');
+    expect(schedule().key, isNot(first));
+  });
+
+  testWidgets('cannot be changed when the company is read-only, and says so after a tap', (tester) async {
+    final api = server(readOnly: true);
+    await open(tester, api);
+    expect(find.byType(BrushPicker), findsNothing);
+    expect(find.textContaining('Firma ma teraz wstrzymany dostęp do aplikacji'), findsOneWidget);
+    await tap(tester, day('wtorek 1 grudnia: mogę, nie da się zmienić'));
+    expect(find.text('Firma ma teraz wstrzymany dostęp do aplikacji, więc nic nie zaznaczysz.'), findsOneWidget);
+    expect(api.sent('PUT /api/me/calendar'), isEmpty);
   });
 
   testWidgets('lets a person answer when another location has already arranged every asked day', (tester) async {
@@ -317,14 +393,14 @@ void main() {
       locationNames: const ['Rynek', 'Dworcowa'],
     );
     await open(tester, api);
-    expect(rich('na szare dni grafik jest już ułożony. Wyślij mu odpowiedź bez zaznaczania.'), findsOneWidget);
+    expect(rich('ale grafik na dni z tego ekranu jest już ułożony. Wyślij odpowiedź bez zaznaczania.'), findsOneWidget);
     expect(rich('Zaznacz, kiedy możesz pracować'), findsNothing);
-    expect(find.byType(StateBar), findsNothing);
+    expect(find.byType(BrushPicker), findsNothing);
     expect(rich('Wszystko zapisuje się samo'), findsNothing);
     await tap(tester, find.text('Wyślij kierownikowi'));
     expect(api.sent('POST /api/me/availability/submit').single.body, {'company_id': 'c1', 'period_id': 'p1'});
-    expect(find.text('Wysłane do kierownika 13 listopada.'), findsOneWidget);
-    expect(rich('Wyślij mu odpowiedź'), findsNothing);
+    expect(rich('Wysłane 13 listopada. Grafik na dni z tego ekranu jest już ułożony.'), findsOneWidget);
+    expect(rich('Wyślij odpowiedź'), findsNothing);
     expect(rich('możesz jeszcze coś zmienić'), findsNothing);
   });
 
@@ -356,9 +432,23 @@ void main() {
   testWidgets('says when the locked days are still being arranged, not published', (tester) async {
     // Piotr, 23.11.2026: "Kiedy mogę" said December was arranged while "Mój grafik" showed nothing of it.
     await open(tester, server(locked: ['2026-12-01', '2026-12-02'], unpublished: ['2026-12-01', '2026-12-02']));
-    expect(rich('Grafik na szare dni jest w przygotowaniu'), findsOneWidget);
-    expect(rich('gdy kierownik go opublikuje'), findsOneWidget);
-    expect(rich('grafik jest już opublikowany'), findsNothing);
+    expect(
+      find.text(
+        'Dni z cienką ramką są zamknięte: grafik na nie jest w przygotowaniu. Zobaczysz go w Moim grafiku, gdy '
+        'kierownik go opublikuje.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('says in one sentence when the whole month is closed', (tester) async {
+    final december = [for (var d = 1; d <= 31; d++) '2026-12-${'$d'.padLeft(2, '0')}'];
+    await open(tester, server(asked: null, locked: december, unpublished: december));
+    expect(
+      find.textContaining('Grafik na grudzień jest w przygotowaniu, więc tych dni już nie zmienisz.'),
+      findsOneWidget,
+    );
+    expect(find.byType(BrushPicker), findsNothing);
   });
 
   testWidgets('says that availability is shared when the person works in several locations', (tester) async {
@@ -646,6 +736,24 @@ void main() {
     await tap(tester, inSheet(find.text('Zmień miesiąc bez zapisu')));
     expect(find.text('Styczeń 2027'), findsOneWidget);
     expect(find.text('Zapisane'), findsOneWidget);
+  });
+
+  testWidgets('asks once about marks that did not save, however often the arrow was tapped meanwhile', (tester) async {
+    final answer = Completer<Reply>();
+    final api = server()..on('PUT /api/me/calendar', (_) => answer.future);
+    await open(tester, api);
+    await tap(tester, day('wtorek 1 grudnia: mogę'));
+    await tester.pump(const Duration(seconds: 2));
+    for (var i = 0; i < 3; i++) {
+      await tap(tester, find.byTooltip('Następny miesiąc'));
+    }
+    api.on('PUT /api/me/calendar', (_) => const Reply(503, {'detail': 'x'}));
+    answer.complete(const Reply(503, {'detail': 'x'}));
+    await tester.pump(const Duration(seconds: 30)); // the app's own retries
+    await settle(tester);
+    expect(find.text('Zmiany się nie zapisały', skipOffstage: false), findsOneWidget);
+    await tap(tester, inSheet(find.text('Zmień miesiąc bez zapisu')));
+    expect(find.text('Styczeń 2027'), findsOneWidget);
   });
 
   testWidgets('keeps a mark that did not save when the calendar is read again', (tester) async {

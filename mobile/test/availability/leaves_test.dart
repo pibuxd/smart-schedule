@@ -72,32 +72,60 @@ void main() {
     await tap(tester, day('wtorek 8 grudnia: mogę'));
     await tap(tester, day('środa 9 grudnia: mogę'));
     await tap(tester, day('piątek 11 grudnia: mogę'));
-    expect(rich('Czy to urlop? Zaznaczasz „nie mogę”: 8–9 grudnia, 11 grudnia.'), findsOneWidget);
-    await tap(tester, find.text('Tak, poproś o urlop'));
+    expect(rich('8–9 grudnia, 11 grudnia: czy to urlop?'), findsOneWidget);
+    // One filled button at a time.
+    expect(find.text('Wyślij kierownikowi'), findsNothing);
+    await tap(tester, find.text('Poproś o urlop'));
     expect(api.sent('POST /api/me/leaves').single.body, {
       'company_id': 'c1',
       'days': ['2026-12-08', '2026-12-09', '2026-12-11'],
     });
-    expect(rich('Czy to urlop?'), findsNothing);
+    expect(rich('czy to urlop?'), findsNothing);
+    expect(rich('Wysłane. Prośba o urlop 8–9 grudnia, 11 grudnia czeka na kierownika.'), findsOneWidget);
     expect(day('wtorek 8 grudnia: nie mogę, urlop'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Czeka na kierownika'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('8–9 grudnia, 11 grudnia'), findsOneWidget);
+    // The answer goes away with the next mark.
+    await tap(tester, day('poniedziałek 7 grudnia: mogę'));
+    expect(rich('Prośba o urlop'), findsNothing);
+  });
+
+  testWidgets('says that a leave waits also where leaves are approved automatically', (tester) async {
+    final api = december(const [], true)
+      ..on(
+        'POST /api/me/leaves',
+        (sent) =>
+            Reply(201, {'id': 'u9', 'status': 'pending', 'days': (sent.body! as Map)['days'], 'own_decision': false}),
+      );
+    await open(tester, api);
+    await tap(tester, day('wtorek 8 grudnia: mogę'));
+    await tap(tester, find.text('Tak, urlop'));
+    expect(rich('Wysłane. Urlop 8 grudnia musi zatwierdzić kierownik.'), findsOneWidget);
+  });
+
+  testWidgets('keeps the question when sending fails', (tester) async {
+    final api = december()..on('POST /api/me/leaves', (_) => const Reply(409, {'detail': 'Te dni już minęły.'}));
+    await open(tester, api);
+    await tap(tester, day('wtorek 8 grudnia: mogę'));
+    await tap(tester, find.text('Poproś o urlop'));
+    expect(find.text('Te dni już minęły.'), findsOneWidget);
+    expect(find.text('Poproś o urlop'), findsOneWidget);
   });
 
   testWidgets('does not ask about days the manager has asked about, and forgets a day changed back', (tester) async {
     final api = december();
     await open(tester, api);
     await tap(tester, day('poniedziałek 7 grudnia: mogę'));
-    expect(rich('Czy to urlop?'), findsNothing);
+    expect(rich('czy to urlop?'), findsNothing);
     await tap(tester, day('wtorek 8 grudnia: mogę'));
-    expect(rich('„nie mogę”: 8 grudnia.'), findsOneWidget);
+    expect(rich('8 grudnia: czy to urlop?'), findsOneWidget);
     await tap(tester, find.text('Mogę'));
     await tap(tester, day('wtorek 8 grudnia: nie mogę'));
-    expect(rich('Czy to urlop?'), findsNothing);
+    expect(rich('czy to urlop?'), findsNothing);
     await tap(tester, find.text('Nie mogę'));
     await tap(tester, day('środa 9 grudnia: mogę'));
     await tap(tester, find.text('Nie'));
-    expect(rich('Czy to urlop?'), findsNothing);
+    expect(rich('czy to urlop?'), findsNothing);
     expect(api.sent('POST /api/me/leaves'), isEmpty);
   });
 
@@ -113,6 +141,7 @@ void main() {
     await tap(tester, find.text('Mogę'));
     await tap(tester, day('wtorek 8 grudnia: nie mogę, urlop'));
     expect(api.sent('PUT /api/me/calendar'), isEmpty);
+    expect(find.textContaining('Na ten dzień masz urlop.'), findsOneWidget);
     // The manager agreed to it, so withdrawing asks first.
     final withdraw = find.text('Wycofaj urlop');
     await tester.scrollUntilVisible(withdraw, 200, scrollable: find.byType(Scrollable).first);
@@ -121,13 +150,15 @@ void main() {
     await tap(tester, inSheet(withdraw));
     expect(api.sent('POST /api/leaves/u1/cancel'), hasLength(1));
     expect(find.text('Twoje urlopy'), findsNothing);
+    expect(find.textContaining('Na ten dzień masz urlop.'), findsNothing);
   });
 
   testWidgets("does not ask anybody about a manager's own leave", (tester) async {
     final api = december(const [], true);
     await open(tester, api);
     await tap(tester, day('wtorek 8 grudnia: mogę'));
-    await tap(tester, find.text('Tak, to urlop'));
+    await tap(tester, find.text('Tak, urlop'));
+    expect(rich('Zapisane. Urlop 8 grudnia jest zatwierdzony.'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Wycofaj urlop'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Zatwierdzony'), findsOneWidget);
     // Nobody else agreed to it, so withdrawing needs no question.
@@ -157,7 +188,7 @@ void main() {
     await settle(tester);
     // An overflow fails the test by itself.
     await tap(tester, day('wtorek 8 grudnia: mogę'));
-    expect(rich('Czy to urlop?'), findsOneWidget);
+    expect(rich('czy to urlop?'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Wycofaj urlop'), 150, scrollable: find.byType(Scrollable).first);
     expect(find.text('Niezatwierdzony'), findsOneWidget);
   });

@@ -12,6 +12,7 @@ class Fold extends StatefulWidget {
     required this.title,
     required this.child,
     this.status,
+    this.tags = const [],
     this.description,
     this.initiallyOpen = false,
   });
@@ -21,6 +22,9 @@ class Fold extends StatefulWidget {
 
   /// A few words at the end of the folded heading ("2 zmiany · czeka na kierownika: 1").
   final InlineSpan? status;
+
+  /// Tags beside the heading. Not in [status]: a widget inside a text grows twice when the phone's text is enlarged.
+  final List<Widget> tags;
   final String? description;
 
   /// Open at first, e.g. when a tapped notification is about something inside.
@@ -51,16 +55,24 @@ class _FoldState extends State<Fold> {
             child: Row(
               children: [
                 Expanded(
-                  child: Text.rich(
-                    TextSpan(
-                      children: [
-                        TextSpan(text: widget.title, style: heading),
-                        if (widget.status != null) ...[
-                          const TextSpan(text: '  '),
-                          TextSpan(style: const TextStyle(fontSize: 14), children: [widget.status!]),
-                        ],
-                      ],
-                    ),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(text: widget.title, style: heading),
+                            if (widget.status != null) ...[
+                              const TextSpan(text: '  '),
+                              TextSpan(style: const TextStyle(fontSize: 14), children: [widget.status!]),
+                            ],
+                          ],
+                        ),
+                      ),
+                      ...widget.tags,
+                    ],
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -70,7 +82,7 @@ class _FoldState extends State<Fold> {
           ),
         ),
         AnimatedSize(
-          duration: const Duration(milliseconds: 150),
+          duration: AppMotion.quick,
           alignment: Alignment.topCenter,
           child: _open
               ? Padding(
@@ -157,11 +169,83 @@ class _InlineFoldState extends State<InlineFold> {
             ),
           ),
         AnimatedSize(
-          duration: const Duration(milliseconds: 150),
+          duration: AppMotion.quick,
           alignment: Alignment.topCenter,
           child: _open ? widget.child : const SizedBox(width: double.infinity),
         ),
       ],
+    );
+  }
+}
+
+/// A row that opens, the website's `boxed` `Disclosure`: closed, a raised box with [summary]; open, one frame around
+/// the row and [child]. The chevron stands at the right edge, so those of a list are one under another.
+class RowFold extends StatefulWidget {
+  const RowFold({super.key, required this.summary, required this.child, this.initiallyOpen = false});
+
+  final Widget summary;
+  final Widget child;
+
+  /// Open at first, e.g. when a tapped notification is about this row.
+  final bool initiallyOpen;
+
+  @override
+  State<RowFold> createState() => _RowFoldState();
+}
+
+class _RowFoldState extends State<RowFold> {
+  late bool _open = widget.initiallyOpen;
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.surface,
+      // Open, it lies flat: there is more to tap in it than its first line.
+      shape: RaisedBorder(
+        side: const BorderSide(color: AppColors.control, width: 2),
+        edgeColor: _open ? const Color(0x00000000) : AppColors.control,
+        sunk: _down && !_open ? 1 : 0,
+      ),
+      clipBehavior: Clip.antiAlias,
+      animationDuration: AppMotion.press,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // One sentence for a screen reader, whatever the row is drawn of.
+          MergeSemantics(
+            child: Semantics(
+              button: true,
+              expanded: _open,
+              child: InkWell(
+                onTap: () => setState(() => _open = !_open),
+                onHighlightChanged: (down) => setState(() => _down = down),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: touch),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
+                    child: Row(
+                      children: [
+                        Expanded(child: widget.summary),
+                        const SizedBox(width: 4),
+                        _Chevron(open: _open, size: 24),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AnimatedSize(
+            duration: AppMotion.quick,
+            alignment: Alignment.topCenter,
+            child: _open
+                ? Padding(padding: const EdgeInsets.fromLTRB(12, 4, 12, 12), child: widget.child)
+                : const SizedBox(width: double.infinity),
+          ),
+          const SizedBox(height: buttonEdge),
+        ],
+      ),
     );
   }
 }
@@ -177,7 +261,7 @@ class _Chevron extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedRotation(
       turns: open ? 0.5 : 0,
-      duration: const Duration(milliseconds: 150),
+      duration: AppMotion.quick,
       child: Icon(Icons.expand_more, size: size, color: AppColors.accent),
     );
   }

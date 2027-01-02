@@ -43,20 +43,17 @@ class ChatColumn extends StatelessWidget {
 
 /// The assistant's square sign next to its messages.
 class AssistantMark extends StatelessWidget {
-  const AssistantMark({super.key, this.large = false});
-
-  final bool large;
+  const AssistantMark({super.key});
 
   @override
   Widget build(BuildContext context) {
-    final size = large ? 56.0 : 32.0;
     return ExcludeSemantics(
       child: Container(
-        width: size,
-        height: size,
+        width: 32,
+        height: 32,
         // Pale, not a blue square with a white icon, which is what a button looks like.
         decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(AppRadius.md)),
-        child: Icon(Icons.chat_bubble_outline, size: large ? 28 : 18, color: AppColors.accentStrong),
+        child: const Icon(Icons.chat_bubble_outline, size: 18, color: AppColors.accentStrong),
       ),
     );
   }
@@ -81,13 +78,13 @@ class ChatMessage extends StatelessWidget {
         children: [
           Text(
             label ?? (mine ? 'Ty' : 'Asystent'),
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.inkMuted),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.inkMuted),
           ),
           if (time != null) ...[
             const SizedBox(width: 8),
             Text(
               '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}',
-              style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+              style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
             ),
           ],
         ],
@@ -108,10 +105,10 @@ class ChatMessage extends StatelessWidget {
                 decoration: const BoxDecoration(
                   color: AppColors.accentSoft,
                   borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                    topRight: Radius.circular(4),
-                    bottomLeft: Radius.circular(16),
-                    bottomRight: Radius.circular(16),
+                    topLeft: Radius.circular(AppRadius.lg),
+                    topRight: Radius.circular(AppRadius.sm),
+                    bottomLeft: Radius.circular(AppRadius.lg),
+                    bottomRight: Radius.circular(AppRadius.lg),
                   ),
                 ),
                 child: child,
@@ -383,13 +380,13 @@ class ChatComposer extends StatelessWidget {
                       Expanded(
                         child: Text(
                           sending ? 'Wysyłam…' : footer!,
-                          style: const TextStyle(fontSize: 12, color: AppColors.inkMuted),
+                          style: const TextStyle(fontSize: 13, color: AppColors.inkMuted),
                         ),
                       )
                     else
                       const Spacer(),
                     if (text.length > 800)
-                      Text('${text.length}/1000', style: const TextStyle(fontSize: 12, color: AppColors.inkMuted)),
+                      Text('${text.length}/1000', style: const TextStyle(fontSize: 13, color: AppColors.inkMuted)),
                   ],
                 ),
               ),

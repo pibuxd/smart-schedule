@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/errors.dart';
+import 'package:grafikomat/api/generated/exports.dart';
 import 'package:grafikomat/features/notifications/notifications_data.dart';
+import 'package:grafikomat/features/notifications/target.dart';
 import 'package:grafikomat/native/phone.dart';
 import 'package:grafikomat/router.dart';
 import 'package:grafikomat/session/prefs.dart';
@@ -21,16 +23,15 @@ Map<String, Object?> notification(
   String id,
   String text, {
   required DateTime at,
-  String link = 'schedule',
+  required String kind,
+  String? path,
   bool read = false,
-  String? month,
-  String? kind,
 }) => {
   'id': id,
-  'kind': kind ?? (link == 'availability' ? 'availability_requested' : 'shift_offered'),
+  'kind': kind,
   'text': text,
-  'link': link,
-  'month': ?month,
+  'link': 'none',
+  'path': path,
   'created_at': at.toUtc().toIso8601String(),
   'read': read,
 };
@@ -39,12 +40,16 @@ final offered = notification(
   'n1',
   'Ola Kos oddaje zmianę: pt. 04.12, 06:00–14:00, Sprzedawca, Rynek.',
   at: DateTime(2026, 12, 3, 14, 5),
+  kind: 'shift_offered',
+  path: '/grafik?oferta=o1',
 );
 
 final published = notification(
   'n2',
   'Jest nowy grafik na okres pon. 07.12 – niedz. 13.12 (Rynek). Sprawdź swoje zmiany.',
   at: DateTime(2026, 12, 1, 9, 30),
+  kind: 'schedule_published',
+  path: '/grafik?dzien=2026-12-07',
   read: true,
 );
 
@@ -125,6 +130,48 @@ Finder get pushSwitch => find.byType(SwitchListTile);
 bool switchedOn(WidgetTester tester) => tester.widget<SwitchListTile>(pushSwitch).value;
 
 void main() {
+  // The website's `target.test.ts`.
+  group('the button', () {
+    ({String to, String label})? target(String kind, String? path) =>
+        targetOf(NotificationOut.fromJson(notification('n', '', at: now, kind: kind, path: path)));
+    String? label(String kind, String? path) => target(kind, path)?.label;
+
+    test('opens exactly what the notification is about and says what it is', () {
+      expect(target('shift_offered', '/grafik?oferta=o1'), (to: '/grafik?oferta=o1', label: 'Zobacz tę zmianę'));
+      expect(target('availability_requested', '/kiedy-moge?miesiac=2027-02'), (
+        to: '/kiedy-moge?miesiac=2027-02',
+        label: 'Zaznacz, kiedy możesz',
+      ));
+      expect(label('claim_approved', '/grafik?dzien=2027-02-04'), 'Zobacz tę zmianę');
+      // The shift is not mine any more: its day is there to see, the shift is not.
+      expect(label('shift_unassigned', '/grafik?dzien=2027-02-04'), 'Zobacz „Mój grafik”');
+      expect(label('schedule_published', '/grafik?dzien=2027-02-01'), 'Zobacz „Mój grafik”');
+      expect(label('leave_approved', '/kiedy-moge?miesiac=2027-04'), 'Zobacz „Kiedy mogę”');
+    });
+
+    test("names the manager's screens, and says which of them are on the website", () {
+      expect(target('offer_made', '/kierownik/oddane-zmiany?oferta=o1'), (
+        to: '/kierownik/oddane-zmiany?oferta=o1',
+        label: 'Otwórz „Oddane zmiany”',
+      ));
+      expect(label('leave_requested', '/kierownik/urlopy'), 'Otwórz „Urlopy”');
+      expect(label('hours_reported', '/kierownik/godziny'), 'Otwórz „Godziny”');
+      expect(target('request_for_manager', '/kierownik/lokal/l1/dyspozycje'), (
+        to: '/kierownik/na-stronie?adres=%2Fkierownik%2Flokal%2Fl1%2Fdyspozycje',
+        label: 'Otwórz „Dyspozycje” na stronie',
+      ));
+      expect(label('rules_changed', '/kierownik/historia?lokal=l1'), 'Otwórz „Historia zmian” na stronie');
+      expect(label('shifts_freed', '/kierownik/lokal/l1/grafik?okres=p1'), 'Otwórz „Grafik” na stronie');
+      expect(label('invitation_declined', '/kierownik/lokal/l1/pracownicy'), 'Otwórz „Pracownicy” na stronie');
+      expect(label('made_manager', '/kierownik'), 'Otwórz „Lokale” na stronie');
+    });
+
+    test('is not there when there is nothing to open, or nothing this app knows', () {
+      expect(target('bank_account_set', null), isNull);
+      expect(target('something_new', '/nowy-ekran'), isNull);
+    });
+  });
+
   group('the list', () {
     testWidgets('marks older unread items without deleting the newest page', (tester) async {
       final rows = List.generate(50, (i) => {...published, 'id': 'item-$i'});
@@ -164,7 +211,8 @@ void main() {
       expect(find.text('Nowe'), findsOneWidget);
       expect(find.text('dzisiaj, 14:05'), findsOneWidget);
       expect(find.text('1.12, 9:30'), findsOneWidget);
-      expect(find.text('Zobacz „Mój grafik”'), findsNWidgets(2));
+      expect(find.text('Zobacz tę zmianę'), findsOneWidget);
+      expect(find.text('Zobacz „Mój grafik”'), findsOneWidget);
       expect(api.sent('POST /api/me/notifications/read').single.body, {
         'company_id': 'c1',
         'ids': ['n1'],
@@ -177,8 +225,8 @@ void main() {
         'n3',
         'Kierownik prosi o dyspozycje na okres pt. 01.01 – niedz. 31.01 (Rynek).',
         at: DateTime(2026, 12, 1, 9, 30),
-        link: 'availability',
-        month: '2027-01',
+        kind: 'availability_requested',
+        path: '/kiedy-moge?miesiac=2027-01',
         read: true,
       );
       final container = await start(tester, server(list: () => [asked]));
@@ -192,9 +240,8 @@ void main() {
         'n4',
         'Kierownik zmienił Twoje dyspozycje: wt. 05.01.',
         at: DateTime(2026, 12, 1, 9, 30),
-        link: 'availability',
         kind: 'availability_set',
-        month: '2027-01',
+        path: '/kiedy-moge?miesiac=2027-01',
         read: true,
       );
       final container = await start(tester, server(list: () => [entered]));
@@ -209,8 +256,8 @@ void main() {
         'n3',
         'Zaznacz dyspozycje na okres pt. 01.01 – niedz. 31.01 (Rynek).',
         at: DateTime(2026, 12, 1, 9, 30),
-        link: 'availability',
-        month: '2027-01',
+        kind: 'availability_requested',
+        path: '/kiedy-moge?miesiac=2027-01',
         read: true,
       );
       final phone = FakePhone(available: true);
@@ -288,7 +335,7 @@ void main() {
     testWidgets('explains what will appear when there is nothing', (tester) async {
       await start(tester, server(list: () => []));
       expect(find.text('Nie masz powiadomień'), findsOneWidget);
-      expect(find.textContaining('gdy kierownik poprosi o dyspozycje'), findsOneWidget);
+      expect(find.text('Zobaczysz tu prośbę o dyspozycje, nowy grafik i zmiany do wzięcia.'), findsOneWidget);
     });
 
     testWidgets('shows a plain error with a retry button', (tester) async {
@@ -358,7 +405,8 @@ void main() {
 
     testWidgets('says "9+" above nine', (tester) async {
       final many = [
-        for (var i = 0; i < 12; i++) notification('m$i', 'Powiadomienie $i', at: DateTime(2026, 12, 3, 10, i)),
+        for (var i = 0; i < 12; i++)
+          notification('m$i', 'Powiadomienie $i', at: DateTime(2026, 12, 3, 10, i), kind: 'shift_offered'),
       ];
       await start(tester, server(list: () => many), at: '/grafik');
       expect(badge('9+'), findsWidgets);

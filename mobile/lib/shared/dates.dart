@@ -91,6 +91,9 @@ String shortTime(String value) {
   return '${int.parse(parts[0])}:${parts[1]}';
 }
 
+/// "6:00–14:00"
+String timeRange(String start, String end) => '${shortTime(start)}–${shortTime(end)}';
+
 /// 112 -> "112 godz.", 7.5 -> "7,5 godz."
 String hoursText(num hours) {
   final rounded = (hours * 10).round() / 10;
@@ -137,6 +140,12 @@ String periodWords(String startIso, String endIso) {
   if (wholeMonth) return 'w ${_monthsLocative[start.month - 1]}';
   if (start.month == end.month) return '${start.day}–${end.day} ${monthGenitive(end)}';
   return '${dayAndMonth(start)} – ${dayAndMonth(end)}';
+}
+
+/// The same after "na": "luty" for a whole month, otherwise "7–13 grudnia".
+String periodFor(String startIso, String endIso) {
+  final words = periodWords(startIso, endIso);
+  return words.startsWith('w ') ? _monthsNominative[parseDate(startIso).month - 1] : words;
 }
 
 /// Days in words, neighbours together: "1–5 lutego, 10 lutego", "28 stycznia – 3 lutego". [days] in order.

@@ -23,6 +23,7 @@ class AvailabilityCalendar extends StatefulWidget {
     required this.locked,
     this.leave = const {},
     required this.onTapDay,
+    required this.onClosedDay,
     required this.onStrokeDay,
     required this.onStrokeEnd,
   });
@@ -35,12 +36,15 @@ class AvailabilityCalendar extends StatefulWidget {
   final Marks marks;
   final bool disabled;
 
-  /// Days that cannot be changed (past days, days with an arranged schedule): dimmed, nothing marks them.
+  /// Days that cannot be changed (past days, days with an arranged schedule): in a thin frame, nothing marks them.
   final Set<String> locked;
 
   /// Days of a waiting or approved leave: labelled, nothing marks them until it is withdrawn.
   final Set<String> leave;
   final ValueChanged<String> onTapDay;
+
+  /// A tap on a day that cannot be changed: the screen says why.
+  final ValueChanged<String> onClosedDay;
 
   /// A day under the finger in a stroke, as it passes and maybe more than once; [onStrokeEnd] when the finger is up.
   final ValueChanged<String> onStrokeDay;
@@ -95,11 +99,11 @@ class _AvailabilityCalendarState extends State<AvailabilityCalendar> {
   }
 
   static const double _gap = 3;
-  static const _headers = TextStyle(fontFamily: appFont, fontSize: 12, fontWeight: FontWeight.w600);
+  static const _headers = TextStyle(fontFamily: appFont, fontSize: 13, fontWeight: FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
-    final AvailabilityCalendar(:start, :end, :from, :marks, :disabled, :locked, :leave, :onTapDay) = widget;
+    final AvailabilityCalendar(:start, :end, :from, :marks, :disabled, :locked, :leave) = widget;
     return Semantics(
       label: 'Kalendarz dni',
       container: true,
@@ -126,7 +130,7 @@ class _AvailabilityCalendarState extends State<AvailabilityCalendar> {
                   ...(leave.contains(date) ? 'urlop' : cellHours(markOf(marks, date)) ?? '').split(RegExp('(?<=[–/])')),
               ],
               _DayCell.hoursStyle,
-              cell,
+              cell - 3,
             );
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -173,7 +177,9 @@ class _AvailabilityCalendarState extends State<AvailabilityCalendar> {
                                         onLeave: leave.contains(date),
                                         numberScaler: numbers,
                                         hoursScaler: hours,
-                                        onTap: () => onTapDay(date),
+                                        onTap: () => disabled || locked.contains(date) || leave.contains(date)
+                                            ? widget.onClosedDay(date)
+                                            : widget.onTapDay(date),
                                       ),
                                     ),
                             ),
@@ -217,58 +223,58 @@ class _DayCell extends StatelessWidget {
     height: 1.2,
     fontWeight: FontWeight.w800,
     color: AppColors.ink,
-    fontFeatures: [FontFeature.tabularFigures()],
+    fontFeatures: appDigits,
   );
   static const hoursStyle = TextStyle(
     fontFamily: appFont,
-    fontSize: 12,
+    fontSize: 13,
     height: 1,
     fontWeight: FontWeight.w600,
-    fontFeatures: [FontFeature.tabularFigures()],
+    fontFeatures: appDigits,
   );
 
   @override
   Widget build(BuildContext context) {
     final day = parseDate(date);
     final hours = onLeave ? 'urlop' : cellHours(mark);
-    final fixed = disabled || onLeave;
     final label =
         '${dayTitle(day)}: ${describeMark(mark)}${onLeave ? ', urlop' : ''}${disabled ? ', nie da się zmienić' : ''}';
     return Semantics(
       button: true,
-      enabled: !fixed,
+      enabled: !disabled && !onLeave,
       label: label,
       excludeSemantics: true,
-      onTap: fixed ? null : onTap,
-      child: Opacity(
-        opacity: disabled ? 0.45 : 1,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: fixed ? null : onTap,
-          child: StateBox(
-            state: mark.state,
-            radius: AppRadius.sm,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 64),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 4),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('${day.day}', textScaler: numberScaler, style: numberStyle),
-                    StateIcon(state: mark.state, size: hours == null ? 20 : 16),
-                    if (hours != null)
-                      Text(
-                        // Two windows ("6–10/16–22") may go on two lines.
-                        hours.replaceAll('/', '/\u200b'),
-                        textAlign: TextAlign.center,
-                        textScaler: hoursScaler,
-                        style: hoursStyle.copyWith(color: StateLook.of(mark.state).ink),
-                      )
-                    else
-                      const SizedBox(height: 2),
-                  ],
-                ),
+      onTap: onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: StateBox(
+          state: mark.state,
+          closed: disabled,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 64),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    '${day.day}',
+                    textScaler: numberScaler,
+                    style: disabled ? numberStyle.copyWith(color: AppColors.inkMuted) : numberStyle,
+                  ),
+                  StateIcon(state: mark.state, size: hours == null ? 20 : 16),
+                  if (hours != null)
+                    Text(
+                      // Two windows ("6–10/16–22") may go on two lines.
+                      hours.replaceAll('/', '/\u200b'),
+                      textAlign: TextAlign.center,
+                      textScaler: hoursScaler,
+                      style: hoursStyle.copyWith(color: StateLook.of(mark.state).ink),
+                    )
+                  else
+                    const SizedBox(height: 2),
+                ],
               ),
             ),
           ),

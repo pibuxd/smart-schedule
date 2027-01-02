@@ -46,7 +46,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     expect(find.bySemanticsLabel('Kod z SMS-a, 6 cyfr'), findsOneWidget);
     semantics.dispose();
-    expect(find.textContaining('+48 511 200 002', findRichText: true), findsOneWidget);
+    expect(find.textContaining('+48\u00a0511\u00a0200\u00a0002', findRichText: true), findsOneWidget);
     expect(find.text('Nowy kod możesz dostać za 1:00.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), '123456');
@@ -56,6 +56,37 @@ void main() {
     expect(find.text('Mój grafik'), findsWidgets);
     expect(find.text('Kiedy mogę'), findsOneWidget);
     expect(find.text('Powiadomienia'), findsOneWidget);
+  });
+
+  testWidgets('the new code waits right under the boxes, above the keyboard, and another number right over them', (
+    tester,
+  ) async {
+    final server = FakeServer()
+      ..on('GET /api/me', (_) => const Reply(401))
+      ..on(
+        'POST /api/auth/request-code',
+        (_) => const Reply(200, {'phone': '+48511200002', 'expires_in_s': 600, 'resend_after_s': 2}),
+      );
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(390, 844);
+    addTearDown(tester.view.reset);
+    await pumpApp(tester, server);
+    await tester.enterText(find.byType(TextField), '511 200 002');
+    await tester.tap(find.text('Wyślij kod SMS'));
+    await settle(tester);
+    expect(find.textContaining('SMS poszedł na numer ', findRichText: true), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 336);
+    await tester.pump(const Duration(seconds: 3));
+    final again = tester.getRect(find.widgetWithText(OutlinedButton, 'Wyślij kod jeszcze raz'));
+    final boxes = tester.getRect(find.byType(TextField));
+    expect(again.top, greaterThan(boxes.bottom));
+    expect(again.bottom, lessThan(844 - 336));
+    expect(tester.getRect(find.text('Zmień numer telefonu')).bottom, lessThan(boxes.top));
+
+    await tester.tap(find.text('Zmień numer telefonu'));
+    await settle(tester);
+    expect(find.text('Zaloguj się'), findsOneWidget);
   });
 
   testWidgets('restores a live SMS challenge with the remaining cooldown and forgets an expired one', (tester) async {
@@ -210,6 +241,46 @@ void main() {
     await tester.tap(find.text('Przyjmij zaproszenie'));
     await settle(tester);
     expect(find.text('Mój grafik'), findsWidgets);
+  });
+
+  testWidgets('an invitation says who it is for only to a new person, and asks before it is declined', (tester) async {
+    var waiting = true;
+    final answers = <String>[];
+    const invitation = {
+      'id': 'i1',
+      'company_name': 'Piekarnia Pod Lipą',
+      'location_name': 'Lipowa',
+      'location_address': '',
+      'role': 'employee',
+      'invited_by_name': '',
+      'first_name': 'Zofia',
+      'created_at': '2026-11-27T10:00:00Z',
+    };
+    FakeServer server(Map<String, dynamic> me) => FakeServer()
+      ..on('GET /api/me', (_) => Reply(200, me))
+      ..on('GET /api/me/invitations', (_) => Reply(200, [if (waiting) invitation]))
+      ..on('POST /api/invitations/i1/decline', (_) {
+        answers.add('no');
+        waiting = false;
+        return const Reply(200, invitation);
+      });
+    final newcomer = meJson(companies: [], pendingInvitations: 1)..['first_name'] = '';
+    await pumpApp(tester, server(newcomer), stored: {Prefs.sessionKey: 'k'});
+    expect(find.text('Piekarnia Pod Lipą zaprasza Cię do pracy'), findsOneWidget);
+    expect(find.text('Dla'), findsOneWidget);
+    expect(find.text('Zofia'), findsOneWidget);
+    await tester.tap(find.text('Odrzuć zaproszenie'));
+    await settle(tester);
+    expect(answers, isEmpty);
+    await tester.tap(find.text('Tak, odrzucam'));
+    await settle(tester);
+    expect(answers, ['no']);
+    expect(find.text('Nie masz żadnych zaproszeń'), findsOneWidget);
+
+    waiting = true;
+    await pumpApp(tester, server(meJson(companies: [], pendingInvitations: 1)), stored: {Prefs.sessionKey: 'k'});
+    expect(find.text('Lipowa'), findsOneWidget);
+    expect(find.text('Dla'), findsNothing);
   });
 
   testWidgets('someone who works elsewhere too sees the company they have just joined', (tester) async {

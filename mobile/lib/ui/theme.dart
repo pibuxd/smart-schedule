@@ -4,16 +4,23 @@ import 'dart:ui' show lerpDouble;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// The Grafikomat look in the app: the same colours and sizes as the website (`frontend/src/styles/tokens.css`,
-/// accepted by Piotr on 12.11.2026). Text uses the phone's own font, as native apps do. Availability states are told
-/// apart by colour, icon AND pattern, never by colour alone.
+/// The Grafikomat look in the app: the colours of the website (`frontend/src/styles/tokens.css`, docs/plan.md 107 with
+/// the table of contrasts). `theme_test.dart` compares the two files, so a colour changes in both or the test fails.
 abstract final class AppColors {
-  static const paper = Color(0xFFF3F5F1);
+  /// The worktop under everything, and a hollow in it ([paperDeep]): what is worked out from the fields above it.
+  static const paper = Color(0xFFF5F1E8);
+  static const paperDeep = Color(0xFFEBE6DA);
+
+  /// The sheets that lie on it: cards, windows, bars.
   static const surface = Color(0xFFFFFFFF);
   static const ink = Color(0xFF17212F);
-  static const inkMuted = Color(0xFF4A5566);
-  static const line = Color(0xFFCDD3DA);
-  static const grid = Color(0xFFE1E6EA);
+  static const inkMuted = Color(0xFF465062);
+
+  /// The edge of a sheet, and the lines in it ([grid]).
+  static const line = Color(0xFFD4CEC0);
+  static const grid = Color(0xFFE8E3D8);
+
+  /// Only for what can be tapped. [accentSoft] says "chosen".
   static const accent = Color(0xFF1E44B8);
   static const accentStrong = Color(0xFF163590);
   static const accentInk = Color(0xFFFFFFFF);
@@ -21,21 +28,53 @@ abstract final class AppColors {
   static const cannot = Color(0xFFB3261E);
   static const cannotSoft = Color(0xFFFCE9E7);
   static const preferNot = Color(0xFF7A5300);
-  static const preferNotSoft = Color(0xFFFFF1CC);
   static const prefer = Color(0xFF12663F);
-  static const preferSoft = Color(0xFFDFF2E6);
   static const preferFill = Color(0xFFB4E0C4);
   static const can = Color(0xFF2F7D55);
-  static const canLine = Color(0xFF9FCFB3);
+
+  /// The frame of a "Mogę" day: paler than 3:1 on purpose (docs/spec.md "UX i wygląd"), or the month is a heavy lattice.
+  static const canLine = Color(0xFF6FAE8C);
   static const canSoft = Color(0xFFEDF8F0);
 
-  /// The frame of what can be tapped (a quiet button, a field, a fold, a tile to choose): 4.2:1 on white and 3.8:1 on
-  /// [paper], where [line] (1.5:1) is not seen by everyone (WCAG 1.4.11). [line] stays for cards and dividers.
-  static const control = Color(0xFF737D8B);
+  /// A day off inside a published schedule ("Wolne"): lavender, so it is not read as a state of availability.
+  static const dayOff = Color(0xFFE8E3F2);
 
-  /// The darker edge under a main (filled) button and a red one.
+  /// The strokes of a highlighter under a tag ([Tag]), always with words in ink.
+  static const markFact = Color(0xFFE4E1D8);
+  static const markWait = Color(0xFFFFE58A);
+  static const markDone = Color(0xFFC4ECD2);
+  static const markProblem = Color(0xFFFBD3CF);
+
+  /// The frame of what can be tapped (a quiet button, a field, a fold, a tile to choose): 4.5:1 on white and 4:1 on
+  /// [paper], where [line] (1.6:1) is not seen by everyone (WCAG 1.4.11). [line] stays for cards and dividers.
+  static const control = Color(0xFF6F7886);
+
+  /// The darker edge under a main (filled) button and, only in the app, under a red one.
   static const accentEdge = Color(0xFF0E1F5B);
   static const cannotEdge = Color(0xFF6E140F);
+}
+
+/// Digits of one width stand in even columns, and this typeface gives them a "1" with a foot. Every style of the theme
+/// has them, and a style that only adds to it keeps them.
+const appDigits = [FontFeature.tabularFigures()];
+
+/// A sheet lies on the worktop with a soft shadow; a button stands on a hard edge ([RaisedBorder]). Never the other way
+/// round.
+const cardShadow = [
+  BoxShadow(color: Color(0x1417212F), offset: Offset(0, 1)),
+  BoxShadow(color: Color(0x2917212F), offset: Offset(0, 3), blurRadius: 8, spreadRadius: -4),
+];
+
+/// What moves only for a moment: the website's `--dur-*`.
+abstract final class AppMotion {
+  /// A button or a tile sits down on its edge.
+  static const press = Duration(milliseconds: 80);
+
+  /// A small change: a chevron turns, a fold opens.
+  static const quick = Duration(milliseconds: 140);
+
+  /// Shown once to confirm: the slip.
+  static const slow = Duration(milliseconds: 360);
 }
 
 /// How tall the edge under a button is: it stands on it like a key, and sinks into it under the finger.
@@ -195,7 +234,7 @@ abstract final class AppButtons {
         backgroundColor: AppColors.surface,
         disabledBackgroundColor: AppColors.surface,
         minimumSize: const Size.square(touch),
-        animationDuration: const Duration(milliseconds: 80),
+        animationDuration: AppMotion.press,
       ).copyWith(
         shape: raisedShape(),
         side: WidgetStateProperty.resolveWith(
@@ -214,7 +253,12 @@ abstract final class AppButtons {
         foregroundColor: AppColors.ink,
         iconColor: AppColors.accent,
         iconSize: 16,
-        textStyle: const TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w500),
+        textStyle: const TextStyle(
+          fontFamily: appFont,
+          fontSize: 14,
+          fontWeight: FontWeight.w400,
+          fontFeatures: appDigits,
+        ),
         tapTargetSize: MaterialTapTargetSize.padded,
         foregroundBuilder: raisedLabel(depth: helperEdge),
       ).copyWith(
@@ -237,6 +281,7 @@ abstract final class AppButtons {
       fontFamily: appFont,
       fontSize: 16,
       fontWeight: FontWeight.w600,
+      fontFeatures: appDigits,
       decoration: TextDecoration.underline,
     ),
   );
@@ -307,8 +352,10 @@ TextScaler scalerThatFits(BuildContext context, Iterable<String> words, TextStyl
   return scaler.clamp(minScaleFactor: 0.85, maxScaleFactor: math.max(0.85, room / widest));
 }
 
+/// The shape says what something is: sharp is a field, a cell or a note (what is filled in and read), medium a key to
+/// press, soft a sheet (cards, sheets, windows).
 abstract final class AppRadius {
-  static const sm = 8.0;
+  static const sm = 6.0;
   static const md = 10.0;
   static const lg = 14.0;
 }
@@ -317,6 +364,10 @@ abstract final class AppRadius {
 /// easy to read, with I, l and 1 told apart. Bundled in `assets/fonts` (SIL Open Font License, `OFL.txt`), so the app
 /// looks the same on an iPhone and on Android. Every style the theme sets names it: a style without a family would
 /// fall back to the phone's own font.
+///
+/// Three weights, as on the website: 400 text, 600 labels, buttons, hours and what stands out in a sentence, 800
+/// headings, the number of a day and sums. Hours are never 800: there the slashed "0" of this typeface fills up and looks
+/// like an "8".
 const appFont = 'AtkinsonHyperlegibleNext';
 
 ThemeData appTheme() {
@@ -346,21 +397,26 @@ ThemeData appTheme() {
     outlineVariant: AppColors.line,
   );
   final base = ThemeData(colorScheme: scheme, useMaterial3: true, fontFamily: appFont);
-  final text = base.textTheme
-      .apply(bodyColor: AppColors.ink, displayColor: AppColors.ink)
-      .copyWith(
-        headlineSmall: base.textTheme.headlineSmall?.copyWith(fontSize: 26, height: 1.1, fontWeight: FontWeight.w800),
-        titleLarge: base.textTheme.titleLarge?.copyWith(fontSize: 21, height: 1.2, fontWeight: FontWeight.w800),
-        titleMedium: base.textTheme.titleMedium?.copyWith(fontSize: 18, height: 1.35, fontWeight: FontWeight.w800),
-        bodyLarge: base.textTheme.bodyLarge?.copyWith(fontSize: 16, height: 1.45, color: AppColors.ink),
-        bodyMedium: base.textTheme.bodyMedium?.copyWith(fontSize: 16, height: 1.45, color: AppColors.ink),
-        bodySmall: base.textTheme.bodySmall?.copyWith(fontSize: 14, height: 1.4, color: AppColors.inkMuted),
-        labelLarge: base.textTheme.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
-      );
+  TextStyle? role(TextStyle? of, {double? size, double? height, FontWeight? weight, Color? color}) =>
+      of?.copyWith(fontSize: size, height: height, fontWeight: weight, color: color, fontFeatures: appDigits);
+  final given = base.textTheme.apply(bodyColor: AppColors.ink, displayColor: AppColors.ink);
+  // Headings have one size for each role: [PageTitle], [SectionTitle] (also a sheet's title), [CardTitle].
+  final text = given.copyWith(
+    headlineSmall: role(given.headlineSmall, size: 24, height: 1.12, weight: FontWeight.w800),
+    titleLarge: role(given.titleLarge, size: 20, height: 1.2, weight: FontWeight.w800),
+    titleMedium: role(given.titleMedium, size: 18, height: 1.3, weight: FontWeight.w800),
+    titleSmall: role(given.titleSmall, weight: FontWeight.w600),
+    bodyLarge: role(given.bodyLarge, size: 16, height: 1.45),
+    bodyMedium: role(given.bodyMedium, size: 16, height: 1.45),
+    bodySmall: role(given.bodySmall, size: 14, height: 1.4, color: AppColors.inkMuted),
+    labelLarge: role(given.labelLarge, size: 16, weight: FontWeight.w600),
+    labelMedium: role(given.labelMedium, weight: FontWeight.w600),
+    labelSmall: role(given.labelSmall, weight: FontWeight.w600),
+  );
   const buttonSize = Size(64, touchMain);
-  const buttonText = TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600);
+  const buttonText = TextStyle(fontFamily: appFont, fontSize: 16, fontWeight: FontWeight.w600, fontFeatures: appDigits);
   // A shape change (pressing) takes this long; Material's default is a slow 200 ms.
-  const press = Duration(milliseconds: 80);
+  const press = AppMotion.press;
   return base.copyWith(
     scaffoldBackgroundColor: AppColors.paper,
     textTheme: text,
@@ -371,7 +427,13 @@ ThemeData appTheme() {
       elevation: 0,
       scrolledUnderElevation: 1,
       systemOverlayStyle: SystemUiOverlayStyle.dark,
-      titleTextStyle: TextStyle(fontFamily: appFont, fontSize: 21, fontWeight: FontWeight.w800, color: AppColors.ink),
+      titleTextStyle: TextStyle(
+        fontFamily: appFont,
+        fontSize: 24,
+        fontWeight: FontWeight.w800,
+        fontFeatures: appDigits,
+        color: AppColors.ink,
+      ),
     ),
     // Three kinds of buttons, all boxes on an edge (docs/spec.md "Przyciski odróżnione od tekstu"): the main one
     // filled, a framed one, and a quiet one with a grey frame (a TextButton, once only underlined words).

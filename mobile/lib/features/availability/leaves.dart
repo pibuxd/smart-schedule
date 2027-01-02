@@ -6,6 +6,8 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
 import '../../ui/beside_button.dart';
+import '../../ui/card.dart';
+import '../../ui/heading.dart';
 import '../../ui/refusal.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -18,25 +20,32 @@ bool isActiveLeave(MyLeaveOut leave) =>
 
 /// "Czy to urlop?", asked after marking "nie mogę" on days the manager has not asked about yet (the website's
 /// `LeaveQuestion`). It stays with the brush and gathers the days, so somebody who taps them one by one answers once.
+/// One line: a box covered the very days that were being marked.
 class LeaveQuestion extends ConsumerStatefulWidget {
   const LeaveQuestion({
     super.key,
     required this.companyId,
     required this.days,
     required this.needsApproval,
-    required this.ready,
+    required this.saved,
+    required this.saveFailed,
     required this.onAnswered,
   });
 
   final String companyId;
   final List<String> days;
 
-  /// False for somebody who manages their own location: the leave is approved at once.
+  /// False when the leave is approved at once: the person manages their own location, or it approves automatically.
   final bool needsApproval;
 
-  /// The marks are saved: the server takes only days that are "nie mogę" there.
-  final bool ready;
-  final VoidCallback onAnswered;
+  /// Waits for the marks being saved; the server takes only days that are "nie mogę" there.
+  final Future<bool> Function() saved;
+
+  /// The marks did not save: "Zapisz jeszcze raz" comes first.
+  final bool saveFailed;
+
+  /// With the leave the server made, or without one after "Nie".
+  final ValueChanged<MyLeaveOut?> onAnswered;
 
   @override
   ConsumerState<LeaveQuestion> createState() => _LeaveQuestionState();
@@ -54,14 +63,15 @@ class _LeaveQuestionState extends ConsumerState<LeaveQuestion> {
       _error = null;
     });
     try {
-      await ref
+      if (!await widget.saved() || !mounted) return;
+      final leave = await ref
           .read(apiProvider)
           .leave
           .requestMyLeave(
             body: LeaveIn(companyId: widget.companyId, days: widget.days),
           );
       container.invalidate(myCalendarProvider);
-      if (mounted) widget.onAnswered();
+      if (mounted) widget.onAnswered(leave);
     } catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -71,46 +81,98 @@ class _LeaveQuestionState extends ConsumerState<LeaveQuestion> {
 
   @override
   Widget build(BuildContext context) {
+    const small = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(48, touch)),
+      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)),
+      textStyle: WidgetStatePropertyAll(TextStyle(fontFamily: appFont, fontSize: 14, fontWeight: FontWeight.w600)),
+    );
+    final yes = FilledButton(
+      style: small,
+      onPressed: _sending || widget.saveFailed ? null : _ask,
+      child: Text(
+        _sending
+            ? 'Wysyłam…'
+            : widget.needsApproval
+            ? 'Poproś o urlop'
+            : 'Tak, urlop',
+      ),
+    );
+    final no = OutlinedButton(
+      style: small,
+      onPressed: _sending ? null : () => widget.onAnswered(null),
+      child: const Text('Nie'),
+    );
     return Semantics(
       container: true,
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: Border.all(color: AppColors.line),
-          borderRadius: BorderRadius.circular(AppRadius.md),
-        ),
+      child: AppCard(
+        kind: CardKind.ask,
+        padding: const EdgeInsets.all(8),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Semantics(
-              liveRegion: true,
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    const TextSpan(
-                      text: 'Czy to urlop?',
-                      style: TextStyle(fontWeight: FontWeight.w800),
+            // The words wrap beside the buttons, and the buttons go under them only on the narrowest phones.
+            BesideButton(
+              room: 300,
+              button: Wrap(spacing: 8, runSpacing: 8, children: [yes, no]),
+              child: Padding(
+                padding: const EdgeInsets.only(left: 4),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '${dayRanges(widget.days)}:',
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                        const TextSpan(text: ' czy to urlop?'),
+                      ],
                     ),
-                    TextSpan(text: ' Zaznaczasz „nie mogę”: ${dayRanges(widget.days)}.'),
-                  ],
+                    style: const TextStyle(fontSize: 14),
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                FilledButton(
-                  onPressed: widget.ready && !_sending ? _ask : null,
-                  child: Text(widget.needsApproval ? 'Tak, poproś o urlop' : 'Tak, to urlop'),
-                ),
-                OutlinedButton(onPressed: _sending ? null : widget.onAnswered, child: const Text('Nie')),
-              ],
-            ),
             if (_error != null) ...[const SizedBox(height: 8), InlineError(errorMessage(_error, networkProblem))],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What came of the answer, in the place of the question until the next tap. In the words of the server's answer: a
+/// leave can wait for the manager also where they are approved automatically (a shift on those days, an earlier
+/// refusal).
+class LeaveAnswer extends StatelessWidget {
+  const LeaveAnswer({super.key, required this.leave, required this.expectedAtOnce});
+
+  final MyLeaveOut leave;
+  final bool expectedAtOnce;
+
+  @override
+  Widget build(BuildContext context) {
+    final days = dayRanges(leave.days);
+    final waits = leave.status == MyLeaveOutStatus.pending;
+    return NoteBox(
+      tone: NoteTone.done,
+      small: true,
+      announce: true,
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: waits ? 'Wysłane.' : 'Zapisane.',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            TextSpan(
+              text: !waits
+                  ? ' Urlop $days jest zatwierdzony.'
+                  : expectedAtOnce
+                  ? ' Urlop $days musi zatwierdzić kierownik.'
+                  : ' Prośba o urlop $days czeka na kierownika.',
+            ),
           ],
         ),
       ),
@@ -136,7 +198,7 @@ class MyLeaves extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(header: true, child: Text('Twoje urlopy', style: Theme.of(context).textTheme.titleMedium)),
+          const SectionTitle('Twoje urlopy'),
           for (final leave in leaves) ...[
             const SizedBox(height: 8),
             _LeaveRow(key: ValueKey(leave.id), leave: leave, calendar: calendar, readOnly: readOnly),
@@ -217,18 +279,12 @@ class _LeaveRowState extends ConsumerState<_LeaveRow> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(dayRanges(leave.days), style: const TextStyle(fontWeight: FontWeight.w800)),
+          Text(dayRanges(leave.days), style: const TextStyle(fontWeight: FontWeight.w600)),
           Text(status, style: muted),
         ],
       ),
     );
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
+    return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

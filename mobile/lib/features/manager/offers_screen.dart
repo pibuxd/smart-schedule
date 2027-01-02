@@ -7,6 +7,9 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../session/session.dart';
+import '../../shared/dates.dart';
+import '../../ui/card.dart';
+import '../../ui/heading.dart';
 import '../../ui/refusal.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -119,10 +122,7 @@ class _OffersTabState extends ConsumerState<OffersTab> {
           for (final offer in active) card(offer, readOnly: company.readOnly),
           if (done.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Semantics(
-              header: true,
-              child: Text('Ostatnie dwa tygodnie', style: Theme.of(context).textTheme.titleMedium),
-            ),
+            const SectionTitle('Ostatnie dwa tygodnie'),
             const SizedBox(height: 12),
             for (final offer in done) card(offer, readOnly: true),
           ],
@@ -202,27 +202,14 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
     final readOnly = widget.readOnly;
     return FocusOutline(
       focused: widget.focused,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-          // A waiting offer has a stripe at the left in the colour of "czeka"; a blue frame is what a button has.
-          border: waiting
-              ? const Border(
-                  left: BorderSide(color: AppColors.preferNot, width: 6),
-                  top: BorderSide(color: AppColors.preferNot),
-                  right: BorderSide(color: AppColors.preferNot),
-                  bottom: BorderSide(color: AppColors.preferNot),
-                )
-              : Border.all(color: AppColors.line),
-        ),
+      child: AppCard(
+        kind: waiting ? CardKind.ask : CardKind.normal,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               '${shortDay(shift.date)}, ${timeRange(shift.startTime, shift.endTime)}',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 2),
             Text(shiftLine(shift)),
@@ -230,9 +217,11 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
             const SizedBox(height: 6),
             Text(
               _status(offer),
-              style: TextStyle(fontWeight: FontWeight.w600, color: waiting ? AppColors.preferNot : AppColors.inkMuted),
+              style: TextStyle(fontWeight: FontWeight.w600, color: waiting ? AppColors.ink : AppColors.inkMuted),
             ),
             for (final claim in pending) ...[
+              const SizedBox(height: 12),
+              const CardLine(),
               const SizedBox(height: 12),
               _ClaimRow(
                 claim: claim,
@@ -304,41 +293,30 @@ class _ClaimRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final possible = claim.problems.isEmpty;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.paper,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text('Chce wziąć: ${claim.name}', style: const TextStyle(fontWeight: FontWeight.w600)),
-          if (claim.homeLocationName != location)
-            Text(
-              'Na co dzień: ${claim.homeLocationName}',
-              style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
-            ),
-          for (final problem in claim.problems)
-            Text(problem, style: const TextStyle(fontSize: 14, color: AppColors.cannot)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton(
-                onPressed: disabled || !possible ? null : onApprove,
-                child: Text('Zatwierdź: ${claim.name}'),
-              ),
-              OutlinedButton(
-                onPressed: disabled ? null : onReject,
-                child: Semantics(label: 'Odrzuć: ${claim.name}', excludeSemantics: true, child: const Text('Odrzuć')),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Chce wziąć: ${claim.name}', style: const TextStyle(fontWeight: FontWeight.w600)),
+        if (claim.homeLocationName != location)
+          Text(
+            'Na co dzień: ${claim.homeLocationName}',
+            style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
           ),
-        ],
-      ),
+        for (final problem in claim.problems)
+          Text(problem, style: const TextStyle(fontSize: 14, color: AppColors.cannot)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            FilledButton(onPressed: disabled || !possible ? null : onApprove, child: Text('Zatwierdź: ${claim.name}')),
+            OutlinedButton(
+              onPressed: disabled ? null : onReject,
+              child: Semantics(label: 'Odrzuć: ${claim.name}', excludeSemantics: true, child: const Text('Odrzuć')),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

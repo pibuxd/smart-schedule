@@ -5,11 +5,13 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
+import '../../shared/words.dart';
+import '../../ui/card.dart';
 import '../../ui/fold.dart';
 import '../../ui/sheet.dart';
+import '../../ui/slip.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
-import 'rows.dart';
 import 'schedule_data.dart';
 
 /// "Zmiany do wzięcia": shifts that colleagues give away and that I can take (the server checks my calendar, my other
@@ -69,7 +71,7 @@ class _OffersToTakeState extends ConsumerState<OffersToTake> {
           status: TextSpan(
             children: [
               TextSpan(
-                text: shiftsWord(list.length),
+                text: shiftsWords(list.length),
                 style: const TextStyle(fontWeight: FontWeight.w600),
               ),
               if (waiting > 0) ...[
@@ -119,31 +121,16 @@ class _TakenNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      liveRegion: true,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.preferSoft,
-          // A card, not a button: a thin frame in the colour of the news.
-          border: Border.all(color: AppColors.prefer),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
+    return Slip(
+      word: 'Zmiana jest Twoja.',
+      children: [
+        const Text('Masz ją już w swoim grafiku. Przyjdź do pracy o tej godzinie.'),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size(64, touch)),
+          onPressed: onClose,
+          child: const Text('Rozumiem'),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('Zmiana jest Twoja.', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            const Text('Masz ją już w swoim grafiku. Przyjdź do pracy o tej godzinie.'),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              style: OutlinedButton.styleFrom(minimumSize: const Size(64, touch)),
-              onPressed: onClose,
-              child: const Text('Rozumiem'),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 }
@@ -228,25 +215,14 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
 
     return FocusOutline(
       focused: widget.focused,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          // A thin line: a blue frame is what a button has.
-          border: Border.all(color: AppColors.line),
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
+      child: AppCard(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(dayTitle(parseDate(shift.date)), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text(dayTitle(parseDate(shift.date)), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
             Text(
-              '${shortTime(shift.startTime)}–${shortTime(shift.endTime)}',
-              style: const TextStyle(
-                fontSize: 21,
-                fontWeight: FontWeight.w800,
-                fontFeatures: [FontFeature.tabularFigures()],
-              ),
+              timeRange(shift.startTime, shift.endTime),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
             ),
             Text('${shift.positionName}$kind', style: const TextStyle(fontWeight: FontWeight.w600)),
             Text(
@@ -255,13 +231,11 @@ class _OfferCardState extends ConsumerState<_OfferCard> {
             ),
             const SizedBox(height: 12),
             if (waiting) ...[
-              Semantics(
-                liveRegion: true,
-                child: const NoteBox(
-                  icon: Icons.hourglass_top,
-                  color: AppColors.preferNot,
-                  child: Text('Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać.'),
-                ),
+              const NoteBox(
+                tone: NoteTone.warn,
+                icon: Icons.hourglass_empty,
+                announce: true,
+                child: Text('Zgłoszone. Kierownik musi to zatwierdzić. Dostaniesz powiadomienie.'),
               ),
               const SizedBox(height: 8),
               TextButton(

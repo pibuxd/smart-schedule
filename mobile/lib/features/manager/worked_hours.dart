@@ -8,7 +8,9 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
 import '../../ui/beside_button.dart';
+import '../../ui/card.dart';
 import '../../ui/fold.dart';
+import '../../ui/heading.dart';
 import '../../ui/refusal.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -82,13 +84,7 @@ class HoursReports extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final change in data.recent) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(AppRadius.md),
-                        border: Border.all(color: AppColors.line),
-                      ),
+                    AppCard(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -98,7 +94,7 @@ class HoursReports extends ConsumerWidget {
                               children: [
                                 TextSpan(
                                   text: change.employeeName,
-                                  style: const TextStyle(fontWeight: FontWeight.w700),
+                                  style: const TextStyle(fontWeight: FontWeight.w600),
                                 ),
                                 TextSpan(
                                   text:
@@ -132,11 +128,7 @@ class HoursReports extends ConsumerWidget {
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Semantics(header: true, child: Text('Zgłoszone godziny', style: Theme.of(context).textTheme.titleMedium)),
-        const SizedBox(height: 12),
-        content,
-      ],
+      children: [SectionTitle('Zgłoszone godziny'), const SizedBox(height: 12), content],
     );
   }
 }
@@ -212,17 +204,12 @@ class _PendingReportState extends ConsumerState<_PendingReport> {
     final change = widget.change;
     final api = ref.read(apiProvider);
     final disabled = widget.readOnly || _busy;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.ink, width: 2),
-      ),
+    return AppCard(
+      kind: CardKind.ask,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(change.employeeName, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(change.employeeName, style: const TextStyle(fontWeight: FontWeight.w600)),
           Text(
             '${shortDay(change.date)}, ${change.positionName}${widget.showLocation ? ', ${change.locationName}' : ''}',
             style: _small,
@@ -233,12 +220,12 @@ class _PendingReportState extends ConsumerState<_PendingReport> {
               children: [
                 TextSpan(
                   text: timeRange(change.startTime, change.endTime),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
                 TextSpan(text: ' zamiast ${timeRange(change.plannedStartTime, change.plannedEndTime)}: '),
                 TextSpan(
                   text: differenceText(change.differenceMinutes),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
               ],
             ),
@@ -310,13 +297,8 @@ class _BrokenRules extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: Border.all(color: AppColors.ink, width: 2),
-      ),
+    return AppCard(
+      kind: CardKind.ask,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -532,13 +514,8 @@ class _MonthShiftsState extends ConsumerState<_MonthShifts> {
         ),
         const SizedBox(height: 12),
         for (final s in rows.where((s) => s.shift.date == shown)) ...[
-          Container(
+          AppCard(
             padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.line),
-            ),
             child: BesideButton(
               room: 280,
               gap: 8,
@@ -554,7 +531,7 @@ class _MonthShiftsState extends ConsumerState<_MonthShifts> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(s.employeeName, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(s.employeeName, style: const TextStyle(fontWeight: FontWeight.w600)),
                     Text(
                       '${timeRange(s.shift.startTime, s.shift.endTime)}'
                       '${s.changedFrom == null ? '' : ' (wcześniej ${timeRange(s.changedFrom!.startTime, s.changedFrom!.endTime)})'}'
@@ -708,9 +685,7 @@ class _WorkedHoursFormState extends ConsumerState<_WorkedHoursForm> {
         ),
         if (report != null) ...[
           const SizedBox(height: 12),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: AppColors.paper, borderRadius: BorderRadius.circular(AppRadius.md)),
+          Hollow(
             child: Text(
               '${target.name} zgłasza ${timeRange(report.startTime, report.endTime)} '
               '(${differenceText(report.differenceMinutes)})'

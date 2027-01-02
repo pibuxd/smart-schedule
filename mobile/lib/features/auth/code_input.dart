@@ -68,7 +68,7 @@ class _CodeInputState extends State<CodeInput> {
                       ),
                       child: Text(
                         i < value.length ? value[i] : '',
-                        style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800),
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),

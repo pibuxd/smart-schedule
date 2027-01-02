@@ -102,12 +102,14 @@ Map<String, Object?> scheduleJson({
   List<Object?>? recent,
   List<Object?>? months,
   String? publishedUntil,
+  List<Object?>? published,
   List<Object?>? preparing,
 }) => {
   'home_location_name': 'Wieliczka – Rynek',
   'shifts': shifts,
   'recent': ?recent,
   'published_until': ?publishedUntil,
+  'published': ?published,
   'months':
       months ??
       [

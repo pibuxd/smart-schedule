@@ -27,11 +27,10 @@ class ShiftsToGive extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final (i, shift) in shifts.indexed)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: _ShiftToGive(key: ValueKey(i), shift: shift, readOnly: readOnly),
-            ),
+          for (final (i, shift) in shifts.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _ShiftToGive(key: ValueKey(i), shift: shift, readOnly: readOnly),
+          ],
         ],
       ),
     );
@@ -76,6 +75,21 @@ class _ShiftToGiveState extends ConsumerState<_ShiftToGive> {
     if (old.shift.status != null && widget.shift.status == null) _made = null;
   }
 
+  /// [before], then in bold whose the shift still is.
+  Widget _words(String before, {String after = ''}) => Text.rich(
+    TextSpan(
+      text: '$before ',
+      children: [
+        TextSpan(
+          text: stillMine(widget.shift.atOnce),
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        TextSpan(text: after),
+      ],
+    ),
+    style: const TextStyle(fontSize: 14),
+  );
+
   @override
   Widget build(BuildContext context) {
     final shift = widget.shift;
@@ -96,10 +110,9 @@ class _ShiftToGiveState extends ConsumerState<_ShiftToGive> {
         if (offered)
           Semantics(
             liveRegion: true,
-            child: Text(
-              '${made != null ? offerSentText(made) : 'Oddajesz tę zmianę. Jeszcze nikt się nie zgłosił.'} '
-              '${stillMine(shift.atOnce)} Cofniesz to w „Mój grafik”.',
-              style: const TextStyle(fontSize: 14),
+            child: _words(
+              made != null ? offerSentText(made) : 'Oddajesz tę zmianę. Jeszcze nikt się nie zgłosił.',
+              after: ' Cofniesz to w „Mój grafik”.',
             ),
           )
         else if (status != null)
@@ -107,10 +120,7 @@ class _ShiftToGiveState extends ConsumerState<_ShiftToGive> {
         else if (widget.readOnly)
           const Text('Firma ma teraz wstrzymany dostęp do aplikacji, więc tej zmiany nie oddasz.', style: cardSmall)
         else ...[
-          Text(
-            'Damy znać osobom, które mogą ją wziąć. ${stillMine(shift.atOnce)}',
-            style: const TextStyle(fontSize: 14),
-          ),
+          _words('Powiadomienie dostaną osoby, które mogą ją wziąć.'),
           if (assignmentId != null)
             CardButton(label: 'Oddaj zmianę', busyLabel: 'Oddaję…', action: () => _offer(assignmentId)),
         ],

@@ -6,6 +6,9 @@ import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
 import '../../shared/money.dart';
+import '../../shared/words.dart';
+import '../../ui/card.dart';
+import '../../ui/heading.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../availability/state_look.dart';
@@ -17,6 +20,9 @@ import 'worked_hours.dart';
 
 const _small = TextStyle(fontSize: 14, color: AppColors.inkMuted);
 const _warning = TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.preferNot);
+
+/// The room in a row of the list, the same for every person and for the sum.
+const _row = EdgeInsets.symmetric(horizontal: 16, vertical: 12);
 
 /// 81.5 -> "81,5", 1.25 -> "1,25", 8 -> "8" (the website's `toLocaleString('pl-PL', { maximumFractionDigits: 2 })`).
 String hoursNumber(num value) {
@@ -93,7 +99,7 @@ class _HoursTabState extends ConsumerState<HoursTab> {
         const SizedBox(height: 16),
         ChangeHours(companyId: company.id, readOnly: company.readOnly),
         const SizedBox(height: 24),
-        Semantics(header: true, child: Text('Godziny w miesiącu', style: Theme.of(context).textTheme.titleMedium)),
+        const SectionTitle('Godziny w miesiącu'),
         const SizedBox(height: 4),
         const Text(
           'Zmiany z opublikowanych grafików, z zatwierdzonymi nadgodzinami i krótszymi zmianami.',
@@ -115,7 +121,7 @@ class _HoursTabState extends ConsumerState<HoursTab> {
   }
 }
 
-/// The month's hours per person, as cards instead of the website's wide table.
+/// The month's hours per person, a row for each instead of the website's wide table.
 class _HoursList extends StatelessWidget {
   const _HoursList({
     required this.data,
@@ -188,88 +194,81 @@ class _HoursList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final row in data.rows) ...[
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: AppColors.line),
-            ),
+        ListCard(
+          total: Padding(
+            padding: _row,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(row.name, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const Expanded(
+                      child: Text('Razem', style: TextStyle(fontWeight: FontWeight.w800)),
                     ),
-                    Text('${hoursNumber(row.total)} h', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text('${hoursNumber(data.total)} h', style: const TextStyle(fontWeight: FontWeight.w800)),
                   ],
                 ),
-                Text('${row.homeLocationName} · ${shiftsWords(row.shifts)}', style: _small),
-                if (many)
-                  Text(
-                    [for (final h in row.byLocation) '${names[h.locationId] ?? ''}: ${hoursNumber(h.hours)} h']
-                        .join(' · '),
-                    style: _small,
-                  ),
-                if (other && (row.longer > 0 || row.shorter > 0))
-                  Text(
-                    [
-                      if (row.longer > 0) 'nadgodziny +${hoursNumber(row.longer)} h',
-                      if (row.shorter > 0) 'krócej −${hoursNumber(row.shorter)} h',
-                    ].join(' · '),
-                    style: const TextStyle(fontSize: 14),
-                  ),
-                if (row.elsewhere)
-                  const Text(
-                    'Pracuje też w lokalach, których nie prowadzisz, więc suma jest niepełna.',
-                    style: _warning,
-                  ),
                 if (pay) ...[
-                  const SizedBox(height: 4),
                   Text(
-                    'Wypłata brutto: ${row.pay != null ? moneyText(row.pay!) : '–'}',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+                    'Wypłata brutto: ${moneyText(data.pay ?? 0)}',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
-                  if (row.unpricedHours > 0) Text('${hoursNumber(row.unpricedHours)} h bez stawki', style: _warning),
-                  if (row.elsewhere && row.pay != null) const Text('bez innych lokali', style: _warning),
+                  if ((data.supplementsPay ?? 0) > 0)
+                    Text('w tym dodatki ${moneyText(data.supplementsPay ?? 0)}', style: const TextStyle(fontSize: 14)),
                 ],
               ],
             ),
           ),
-          const SizedBox(height: 8),
-        ],
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-            border: Border.all(color: AppColors.ink, width: 2),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text('Razem', style: TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                  Text('${hoursNumber(data.total)} h', style: const TextStyle(fontWeight: FontWeight.w800)),
-                ],
-              ),
-              if (pay) ...[
-                Text(
-                  'Wypłata brutto: ${moneyText(data.pay ?? 0)}',
-                  style: const TextStyle(fontWeight: FontWeight.w800),
+          children: [
+            for (final row in data.rows)
+              Padding(
+                padding: _row,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(row.name, style: const TextStyle(fontWeight: FontWeight.w600)),
+                        ),
+                        Text('${hoursNumber(row.total)} h', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      ],
+                    ),
+                    Text('${row.homeLocationName} · ${shiftsWords(row.shifts)}', style: _small),
+                    if (many)
+                      Text(
+                        [for (final h in row.byLocation) '${names[h.locationId] ?? ''}: ${hoursNumber(h.hours)} h']
+                            .join(' · '),
+                        style: _small,
+                      ),
+                    if (other && (row.longer > 0 || row.shorter > 0))
+                      Text(
+                        [
+                          if (row.longer > 0) 'nadgodziny +${hoursNumber(row.longer)} h',
+                          if (row.shorter > 0) 'krócej −${hoursNumber(row.shorter)} h',
+                        ].join(' · '),
+                        style: const TextStyle(fontSize: 14),
+                      ),
+                    if (row.elsewhere)
+                      const Text(
+                        'Pracuje też w lokalach, których nie prowadzisz, więc suma jest niepełna.',
+                        style: _warning,
+                      ),
+                    if (pay) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Wypłata brutto: ${row.pay != null ? moneyText(row.pay!) : '–'}',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      if (row.unpricedHours > 0)
+                        Text('${hoursNumber(row.unpricedHours)} h bez stawki', style: _warning),
+                      if (row.elsewhere && row.pay != null) const Text('bez innych lokali', style: _warning),
+                    ],
+                  ],
                 ),
-                if ((data.supplementsPay ?? 0) > 0)
-                  Text('w tym dodatki ${moneyText(data.supplementsPay ?? 0)}', style: const TextStyle(fontSize: 14)),
-              ],
-            ],
-          ),
+              ),
+          ],
         ),
         if (open || other) ...[
           const SizedBox(height: 8),
@@ -314,21 +313,22 @@ class _WeeksList extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final row in data.rows) ...[
-          _WeeksCard(
-            name: row.name,
-            under: row.homeLocationName,
-            total: row.total,
-            weeks: [for (final (n, week) in weeks.indexed) (weekWords(week), row.byWeek?.elementAtOrNull(n) ?? 0)],
-            partial: row.elsewhere,
+        ListCard(
+          total: _WeeksRow(
+            name: 'Razem',
+            total: data.total,
+            weeks: [for (final week in weeks) (weekWords(week), week.hours)],
           ),
-          const SizedBox(height: 8),
-        ],
-        _WeeksCard(
-          name: 'Razem',
-          total: data.total,
-          weeks: [for (final week in weeks) (weekWords(week), week.hours)],
-          frame: Border.all(color: AppColors.ink, width: 2),
+          children: [
+            for (final row in data.rows)
+              _WeeksRow(
+                name: row.name,
+                under: row.homeLocationName,
+                total: row.total,
+                weeks: [for (final (n, week) in weeks.indexed) (weekWords(week), row.byWeek?.elementAtOrNull(n) ?? 0)],
+                partial: row.elsewhere,
+              ),
+          ],
         ),
         if (cut) ...[
           const SizedBox(height: 8),
@@ -339,15 +339,8 @@ class _WeeksList extends StatelessWidget {
   }
 }
 
-class _WeeksCard extends StatelessWidget {
-  const _WeeksCard({
-    required this.name,
-    required this.total,
-    required this.weeks,
-    this.under,
-    this.partial = false,
-    this.frame,
-  });
+class _WeeksRow extends StatelessWidget {
+  const _WeeksRow({required this.name, required this.total, required this.weeks, this.under, this.partial = false});
 
   final String name;
   final String? under;
@@ -356,18 +349,12 @@ class _WeeksCard extends StatelessWidget {
 
   /// Some of the person's hours are in locations this manager does not run.
   final bool partial;
-  final BoxBorder? frame;
 
   @override
   Widget build(BuildContext context) {
-    const bold = TextStyle(fontWeight: FontWeight.w700);
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        border: frame ?? Border.all(color: AppColors.line),
-      ),
+    const bold = TextStyle(fontWeight: FontWeight.w600);
+    return Padding(
+      padding: _row,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

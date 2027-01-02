@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/ui/sheet.dart';
+import 'package:grafikomat/ui/tag.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../helpers.dart';
@@ -128,6 +129,18 @@ void main() {
     expect(server.sent('POST /api/assignments/a1/reassign').single.body, {'employee_id': 'e2', 'force': true});
     // The sheet closes after the change.
     expect(find.text('Zmień osobę'), findsNothing);
+  });
+
+  testWidgets('tags who wants the shift as on the website, in the size of the phone\'s text', (tester) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await startManager(tester, api(), now: now);
+    await tapOn(tester, find.text('Wybierz osobę sam'));
+    Tag tag(String text) => tester.widget<Tag>(find.widgetWithText(Tag, text));
+    expect(tag('chce wziąć: 1').tone, TagTone.done);
+    expect(tag('mogą przyjść: 1').tone, TagTone.fact);
+    // One line of 14 px text half as big again.
+    expect(tester.getSize(find.widgetWithText(Tag, 'chce wziąć: 1')).height, lessThan(36));
   });
 
   testWidgets('folds people from other locations under "Z innych lokali" and puts one of them on the shift', (

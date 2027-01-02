@@ -11,8 +11,9 @@ import { fileURLToPath } from 'node:url'
 const { chromium } = createRequire(import.meta.url)('playwright')
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-// lib/ui/theme.dart (AppColors.paper, accent, surface); android/app/src/main/res/values/colors.xml and
-// ios/Runner/Base.lproj/LaunchScreen.storyboard use the same paper colour.
+// The paper of the icons and the launch screen, a little paler than the screens' (docs/plan.md 107, point 3 of the
+// assumptions); android/app/src/main/res/values/colors.xml and ios/Runner/Base.lproj/LaunchScreen.storyboard use it too.
+// The accent and the surface are lib/ui/theme.dart's.
 const PAPER = '#f3f5f1'
 const ACCENT = '#1e44b8'
 const SURFACE = '#ffffff'

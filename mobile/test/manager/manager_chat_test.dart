@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/features/requests/chat_parts.dart';
+import 'package:grafikomat/ui/status.dart';
 import 'package:grafikomat/ui/theme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -163,6 +164,13 @@ ButtonStyleButton buttonWith(WidgetTester tester, String text) => tester.widget<
 );
 
 void main() {
+  testWidgets('says how the assistant works from one button, under the field', (tester) async {
+    await openChat(tester, chatApi());
+    expect(find.byIcon(Icons.info_outline), findsOneWidget);
+    await tapOn(tester, find.text('Jak działa asystent'));
+    expect(find.textContaining('Ty decydujesz: to, co proponuje asystent'), findsOneWidget);
+  });
+
   group('Consent to the assistant', () {
     testWidgets('is asked before the first message and opens the chat on „Zgadzam się”', (tester) async {
       final server = chatApi();
@@ -600,7 +608,10 @@ void main() {
       expect(find.textContaining('To już jest ustawione: dyspozycje'), findsOneWidget);
       expect(find.text('Zasada „Dni pracy z rzędu”: liczba dni: 4 (teraz 6).'), findsNothing);
       Color? color(String words) => tester.widget<Text>(find.text(words)).style?.color;
-      expect(color('Nie znalazłem osoby „Olek”.'), AppColors.preferNot);
+      NoteBox note(String words) =>
+          tester.widget<NoteBox>(find.ancestor(of: find.text(words), matching: find.byType(NoteBox)));
+      expect(note('Nie znalazłem osoby „Olek”.').tone, NoteTone.warn);
+      expect(find.bySemanticsLabel(RegExp('^Uwaga')), findsOneWidget);
       expect(color('Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu.'), AppColors.inkMuted);
       expect(find.text('Po zatwierdzeniu'), findsOneWidget);
       // The warning is read before the button.
@@ -731,8 +742,13 @@ void main() {
       await tapOn(tester, find.text('Rynek'));
       await tester.showKeyboard(field);
       await turnPhone(tester, const Size(844, 390), keyboard: 200);
-      expectAboveKeyboard(tester, find.widgetWithText(FilledButton, 'Wyślij'));
-      expectAboveKeyboard(tester, field);
+      for (final text in [1.5, 1.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await settle(tester);
+        expectAboveKeyboard(tester, find.widgetWithText(FilledButton, 'Wyślij'));
+        expectAboveKeyboard(tester, field);
+      }
       await tester.enterText(field, 'Ania i Kasia nie razem');
       await settle(tester);
       await tester.tap(find.text('Wyślij'));

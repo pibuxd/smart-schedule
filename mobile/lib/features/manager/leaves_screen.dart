@@ -8,6 +8,8 @@ import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/dates.dart';
+import '../../ui/card.dart';
+import '../../ui/heading.dart';
 import '../../ui/refusal.dart';
 import '../../ui/sheet.dart';
 import '../../ui/status.dart';
@@ -48,7 +50,7 @@ class LeavesTab extends ConsumerWidget {
     List<Widget> group(String title, List<ManagerLeaveOut> leaves, {required bool readOnly}) => [
       if (leaves.isNotEmpty) ...[
         const SizedBox(height: 12),
-        Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+        SectionTitle(title),
         const SizedBox(height: 12),
         ...cards(leaves, readOnly: readOnly),
       ],
@@ -67,8 +69,8 @@ class LeavesTab extends ConsumerWidget {
         title: 'Nikt nie prosi teraz o urlop',
         children: [
           Text(
-            'Gdy pracownik zaznaczy „nie mogę” na dni, o które nie było jeszcze prośby o dyspozycje, zapytamy go, czy '
-            'to urlop. Jeśli tak, zobaczysz go tutaj.',
+            'Gdy pracownik zaznaczy „nie mogę” na dni, o które nie było jeszcze prośby o dyspozycje, dostanie pytanie, '
+            'czy to urlop. Jeśli tak, zobaczysz go tutaj.',
           ),
         ],
       );
@@ -177,21 +179,8 @@ class _LeaveCardState extends ConsumerState<_LeaveCard> {
         : !leave.ownDecision && leave.decidedByName.isNotEmpty
         ? ', decyzja: ${leave.decidedByName}'
         : '';
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        // A waiting leave has a stripe at the left in the colour of "czeka", like a waiting offer.
-        border: waiting
-            ? const Border(
-                left: BorderSide(color: AppColors.preferNot, width: 6),
-                top: BorderSide(color: AppColors.preferNot),
-                right: BorderSide(color: AppColors.preferNot),
-                bottom: BorderSide(color: AppColors.preferNot),
-              )
-            : Border.all(color: AppColors.line),
-      ),
+    return AppCard(
+      kind: waiting ? CardKind.ask : CardKind.normal,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -199,7 +188,7 @@ class _LeaveCardState extends ConsumerState<_LeaveCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text(leave.employeeName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                Text(leave.employeeName, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 2),
                 Text('${dayRanges(leave.days)} ($days ${days == 1 ? 'dzień' : 'dni'})'),
                 Text(

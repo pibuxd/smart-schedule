@@ -185,10 +185,14 @@ class TabScreen extends ConsumerWidget {
           );
     final crowded = (manager && company != null && company.worksShifts) || !_wordsFit(context, title, contentWidth);
     final appBar = AppBar(
-      toolbarHeight: low ? 44 : null,
+      toolbarHeight: low
+          ? 44
+          : companyName == null
+          ? null
+          : twoLineBar(context),
       centerTitle: wide ? false : null,
       titleSpacing: wide ? 0 : side,
-      actionsPadding: EdgeInsetsDirectional.only(end: side - gutter),
+      actionsPadding: EdgeInsetsDirectional.only(end: side),
       title: wide
           ? Padding(
               padding: EdgeInsetsDirectional.only(start: side),
@@ -201,8 +205,8 @@ class TabScreen extends ConsumerWidget {
             child: TextButton(onPressed: () => context.go('/grafik'), child: const Text('Mój grafik')),
           ),
         // With words where there is room: a lone icon was not seen as a button. Beside "Mój grafik" (a manager who
-        // also works shifts) and beside a title that would have to shrink ("Kiedy mogę pracować" on a narrow phone or
-        // in large text) the icon is framed.
+        // also works shifts) and beside a title that would have to shrink ("Powiadomienia" on a narrow phone in
+        // large text) the icon is framed.
         if (crowded)
           IconButton(
             tooltip: 'Twoje dane',
@@ -218,7 +222,6 @@ class TabScreen extends ConsumerWidget {
               label: const Text('Twoje dane'),
             ),
           ),
-        const SizedBox(width: 8),
       ],
     );
     final refreshing = onRefresh == null ? list : RefreshIndicator.adaptive(onRefresh: onRefresh!, child: list);
@@ -266,7 +269,7 @@ bool _wordsFit(BuildContext context, String title, double width) {
   final theme = Theme.of(context);
   final words = theme.appBarTheme.titleTextStyle ?? const TextStyle();
   final button = theme.textButtonTheme.style?.textStyle?.resolve({}) ?? const TextStyle();
-  // The icon with its gap (30), the button's padding (24), the end of the bar (8) and the title's sides.
-  final taken = textWidth(context, 'Twoje dane', button, scaler: scaler) + 30 + 24 + 8 + 2 * gutter;
+  // The icon with its gap (30), the button's padding (24), the end of the bar and the title's sides.
+  final taken = textWidth(context, 'Twoje dane', button, scaler: scaler) + 30 + 24 + 3 * gutter;
   return textWidth(context, title, words, scaler: scaler) * 0.85 + taken <= width;
 }

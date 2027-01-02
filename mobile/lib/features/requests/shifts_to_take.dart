@@ -26,11 +26,10 @@ class ShiftsToTake extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final shift in shifts)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: _ShiftToTake(key: ValueKey(shift.offerId), shift: shift, readOnly: readOnly),
-            ),
+          for (final (i, shift) in shifts.indexed) ...[
+            if (i > 0) const SizedBox(height: 8),
+            _ShiftToTake(key: ValueKey(shift.offerId), shift: shift, readOnly: readOnly),
+          ],
         ],
       ),
     );
@@ -39,7 +38,7 @@ class ShiftsToTake extends StatelessWidget {
 
 String _now(ShiftToTakeOutStatus status) => switch (status) {
   ShiftToTakeOutStatusKnown(value: ShiftToTakeOutStatusValue.waiting) =>
-    'Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać. Cofniesz to w „Mój grafik”.',
+    'Zgłoszone. Kierownik musi to zatwierdzić. Dostaniesz powiadomienie. Cofniesz to w „Mój grafik”.',
   ShiftToTakeOutStatusKnown(value: ShiftToTakeOutStatusValue.mine) =>
     'Ta zmiana jest Twoja. Zobaczysz ją w „Mój grafik”.',
   ShiftToTakeOutStatusKnown(value: ShiftToTakeOutStatusValue.rejected) => 'Kierownik nie zgodził się na to zgłoszenie.',

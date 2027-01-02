@@ -92,11 +92,12 @@ void main() {
     expect(
       read,
       readsInOrder([
+        'Kolejne dni',
+        'grafik do 31 grudnia',
+        // With the shift of 16 December, which is over.
+        'Tydzień 14–20 grudnia\n3 zmiany · 24 godz.',
         'sobota 19 grudnia: wolne',
-        'niedziela 20 grudnia',
-        '6:00–14:00\nSprzedawca, ranna',
-        'Oddaj',
-        'Z Tobą: 2 osoby',
+        'niedziela 20 grudnia\n6:00–14:00\nSprzedawca, ranna',
         'Tydzień 21–27 grudnia',
         'poniedziałek 21 grudnia: wolne',
       ]),

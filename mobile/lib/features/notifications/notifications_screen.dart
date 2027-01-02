@@ -15,6 +15,7 @@ import '../employee/employee_shell.dart';
 import '../schedule/schedule_data.dart';
 import 'notifications_data.dart';
 import 'phone_push_switch.dart';
+import 'target.dart';
 
 /// "Powiadomienia" (the website's `NotificationsScreen`): newest first, the switch for this phone on top. Opening
 /// the tab marks them as seen; new ones stay highlighted until the next refresh. The manager has the same list on
@@ -40,28 +41,6 @@ class NotificationsTab extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// Where a notification's link goes.
-({String to, String label})? notificationLink(NotificationOut notification) {
-  final link = notification.link;
-  if (link is! NotificationOutLinkKnown) return null;
-  return switch (link.value) {
-    NotificationOutLinkValue.schedule => (to: '/grafik', label: 'Zobacz „Mój grafik”'),
-    NotificationOutLinkValue.availability => (
-      // A request for availability (or the manager's change of it) opens "Kiedy mogę" on its month, not on today's.
-      to: notification.month == null ? '/kiedy-moge' : '/kiedy-moge?miesiac=${notification.month}',
-      // The manager has marked the days or decided about leave: there is something to look at, nothing to mark.
-      label: const {'availability_set', 'leave_approved', 'leave_rejected'}.contains(notification.kind)
-          ? 'Zobacz „Kiedy mogę”'
-          : 'Zaznacz, kiedy możesz',
-    ),
-    NotificationOutLinkValue.offers => (to: '/kierownik/oddane-zmiany', label: 'Otwórz „Oddane zmiany”'),
-    NotificationOutLinkValue.hours => (to: '/kierownik/godziny', label: 'Otwórz „Godziny”'),
-    NotificationOutLinkValue.leaves => (to: '/kierownik/urlopy', label: 'Otwórz „Urlopy”'),
-    NotificationOutLinkValue.changes => (to: '/kierownik/historia', label: 'Otwórz „Historia zmian”'),
-    NotificationOutLinkValue.none => null,
-  };
 }
 
 class NotificationsList extends ConsumerStatefulWidget {
@@ -183,10 +162,8 @@ class _NotificationsListState extends ConsumerState<NotificationsList> {
         children: [
           Text(
             widget.forManager
-                ? 'Damy Ci tu znać, gdy ktoś odda zmianę albo zgłosi się, żeby ją wziąć.'
-                : 'Damy Ci tu znać, gdy kierownik poprosi o dyspozycje, pokaże nowy grafik albo ktoś odda zmianę, '
-                      'którą możesz wziąć.',
-            style: const TextStyle(color: AppColors.inkMuted),
+                ? 'Zobaczysz tu, że ktoś oddaje zmianę albo chce ją wziąć.'
+                : 'Zobaczysz tu prośbę o dyspozycje, nowy grafik i zmiany do wzięcia.',
           ),
         ],
       );
@@ -212,8 +189,7 @@ class _NotificationsListState extends ConsumerState<NotificationsList> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        const SizedBox(height: 4),
+        const SizedBox(height: 12),
         for (final notification in data.notifications) ...[
           _NotificationCard(
             key: ValueKey(notification.id),
@@ -237,85 +213,88 @@ class _NotificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final link = notificationLink(notification);
+    final target = targetOf(notification);
     final fresh = !notification.read;
-    final open = link == null ? null : () => openLink(GoRouter.of(context), link.to);
+    final open = target == null ? null : () => openLink(GoRouter.of(context), target.to);
     final shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(AppRadius.lg),
       side: const BorderSide(color: AppColors.line),
     );
     // A card with a link opens with a tap anywhere on it: people tap the message, not only the button under it.
-    return Material(
-      color: AppColors.surface,
-      shape: shape,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: open,
-        // The button under the text says the same to a screen reader.
-        excludeFromSemantics: true,
-        child: Container(
-          padding: EdgeInsets.fromLTRB(fresh ? 12 : 16, 8, 4, 12),
-          decoration: fresh
-              ? const BoxDecoration(
-                  border: Border(left: BorderSide(color: AppColors.accent, width: 6)),
-                )
-              : null,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 6),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppRadius.lg), boxShadow: cardShadow),
+      child: Material(
+        color: AppColors.surface,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: open,
+          // The button under the text says the same to a screen reader.
+          excludeFromSemantics: true,
+          child: Container(
+            padding: EdgeInsets.fromLTRB(fresh ? 8 : 16, 8, 4, 12),
+            decoration: fresh
+                ? const BoxDecoration(
+                    border: Border(left: BorderSide(color: AppColors.accent, width: 8)),
+                  )
+                : null,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 12,
+                              children: [
+                                Text(
+                                  whenText(notification.createdAt, now),
+                                  style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
+                                ),
+                                // Black, not blue: blue is what can be tapped.
+                                if (fresh)
+                                  const Text('Nowe', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Text(notification.text),
+                          ],
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Usuń powiadomienie',
+                      onPressed: onDismiss,
+                      color: AppColors.inkMuted,
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                if (open != null) ...[
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: TextButton(
+                      onPressed: open,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Wrap(
-                            spacing: 12,
-                            children: [
-                              Text(
-                                whenText(notification.createdAt, now),
-                                style: const TextStyle(fontSize: 14, color: AppColors.inkMuted),
-                              ),
-                              // Black, not blue: blue is what can be tapped.
-                              if (fresh)
-                                const Text('Nowe', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-                            ],
-                          ),
-                          const SizedBox(height: 8),
-                          Text(notification.text),
+                          Flexible(child: Text(target!.label)),
+                          const SizedBox(width: 4),
+                          const Icon(Icons.chevron_right, size: 22),
                         ],
                       ),
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Usuń powiadomienie',
-                    onPressed: onDismiss,
-                    color: AppColors.inkMuted,
-                    icon: const Icon(Icons.close),
-                  ),
                 ],
-              ),
-              if (open != null) ...[
-                const SizedBox(height: 8),
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: TextButton(
-                    onPressed: open,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(child: Text(link!.label)),
-                        const SizedBox(width: 4),
-                        const Icon(Icons.chevron_right, size: 22),
-                      ],
-                    ),
-                  ),
-                ),
               ],
-            ],
+            ),
           ),
         ),
       ),

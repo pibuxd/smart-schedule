@@ -5,6 +5,8 @@ import '../../api/client.dart';
 import '../../api/errors.dart';
 import '../../api/generated/exports.dart';
 import '../../shared/dates.dart';
+import '../../ui/card.dart';
+import '../../ui/heading.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import 'chat_parts.dart';
@@ -200,13 +202,8 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
     );
 
     const gap = SizedBox(height: 12);
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.all(gutter),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border.all(color: AppColors.line),
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -216,7 +213,7 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              Semantics(header: true, child: Text('Twoje prośby', style: Theme.of(context).textTheme.titleMedium)),
+              const CardTitle('Twoje prośby'),
               if (editable || list.isNotEmpty)
                 OutlinedButton.icon(
                   onPressed: _openChat,
@@ -256,7 +253,6 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
                   for (final request in waiting) ...[
                     gap,
                     _Row(
-                      dashed: true,
                       child: _editing?.id == request.id
                           ? editForm(request)
                           : Column(
@@ -373,14 +369,13 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
                   for (final request in carried) ...[
                     gap,
                     _Row(
-                      dashed: request.ended,
                       child: _Carried(
                         request: request,
                         since: since,
                         marks: editable && !request.ended
                             ? [
                                 for (final mark in request.cannotMarks ?? const <CannotMarkOut>[])
-                                  CannotMarkCard(
+                                  CannotMark(
                                     mark: mark,
                                     disabled: _finishing,
                                     marking: _marking,
@@ -432,47 +427,20 @@ class _RequestsWindowState extends ConsumerState<RequestsWindow> {
   }
 }
 
-/// One request in the window: a box with a solid edge, or a dashed one for what does not count (yet).
+/// One request in the window, under a thin line.
 class _Row extends StatelessWidget {
-  const _Row({required this.child, this.dashed = false});
+  const _Row({required this.child});
 
   final Widget child;
-  final bool dashed;
 
   @override
-  Widget build(BuildContext context) {
-    final box = Padding(padding: const EdgeInsets.fromLTRB(12, 10, 4, 10), child: child);
-    if (dashed) return CustomPaint(painter: const _DashedEdge(), child: box);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        border: Border.all(color: AppColors.grid, width: 1.5),
-        borderRadius: BorderRadius.circular(AppRadius.md),
-      ),
-      child: box,
-    );
-  }
-}
-
-class _DashedEdge extends CustomPainter {
-  const _DashedEdge();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.line
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final edge = Path()
-      ..addRRect(RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(AppRadius.md)).deflate(0.75));
-    for (final metric in edge.computeMetrics()) {
-      for (var at = 0.0; at < metric.length; at += 9) {
-        canvas.drawPath(metric.extractPath(at, at + 5), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedEdge old) => false;
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.only(top: 12),
+    decoration: const BoxDecoration(
+      border: Border(top: BorderSide(color: AppColors.grid)),
+    ),
+    child: child,
+  );
 }
 
 /// A saved request: its words, how it was understood, how long it counts, and (while editable) edit and remove.
@@ -620,40 +588,37 @@ class _EditForm extends StatelessWidget {
       listenable: controller,
       builder: (context, _) {
         final text = controller.text.trim();
-        return Padding(
-          padding: const EdgeInsets.only(right: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TextField(
-                controller: controller,
-                minLines: 3,
-                maxLines: 6,
-                maxLength: 1000,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: const InputDecoration(labelText: 'Treść prośby', counterText: ''),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                '${request.waiting ? 'Napisz całą prośbę razem z odpowiedzią na pytanie.' : 'Kierownik zobaczy '
-                          'poprawioną treść. Jego wcześniejsza decyzja i nadana prośbie ważność pozostaną w mocy.'}'
-                '${assistantReads ? ' Po zmianie tekstu zewnętrzny asystent AI przeczyta prośbę ponownie.' : ''}',
-                style: _muted,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 4,
-                children: [
-                  FilledButton(
-                    onPressed: busy || text.isEmpty || text == request.text ? null : onSave,
-                    child: const Text('Zapisz prośbę'),
-                  ),
-                  TextButton(onPressed: busy ? null : onCancel, child: const Text('Anuluj')),
-                ],
-              ),
-            ],
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            TextField(
+              controller: controller,
+              minLines: 3,
+              maxLines: 6,
+              maxLength: 1000,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(labelText: 'Treść prośby', counterText: ''),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${request.waiting ? 'Napisz całą prośbę razem z odpowiedzią na pytanie.' : 'Kierownik zobaczy '
+                        'poprawioną treść. Jego wcześniejsza decyzja i nadana prośbie ważność pozostaną w mocy.'}'
+              '${assistantReads ? ' Po zmianie tekstu zewnętrzny asystent AI przeczyta prośbę ponownie.' : ''}',
+              style: _muted,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                FilledButton(
+                  onPressed: busy || text.isEmpty || text == request.text ? null : onSave,
+                  child: const Text('Zapisz prośbę'),
+                ),
+                TextButton(onPressed: busy ? null : onCancel, child: const Text('Anuluj')),
+              ],
+            ),
+          ],
         );
       },
     );

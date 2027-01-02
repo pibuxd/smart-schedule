@@ -285,7 +285,7 @@ void main() {
       expect(find.text('Asystent zrozumiał: Wolne w piątki, jeśli się da.'), findsOneWidget);
 
       await openChat(tester);
-      expect(rich('Tak to zrozumieliśmy: Wolne w piątki, jeśli się da.'), findsOneWidget);
+      expect(rich('Rozumiem to tak: Wolne w piątki, jeśli się da.'), findsOneWidget);
       await tap(tester, find.text('Nie o to mi chodziło'));
       // First a chance to write it again; handing it to the manager is the second choice.
       expect(tester.widget<TextField>(field('Napisz to inaczej')).controller!.text, 'Wolałabym nie pracować w piątki.');
@@ -328,7 +328,7 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       await settle(tester);
       expect(find.text('Myślę…'), findsNothing);
-      expect(rich('Tak to zrozumieliśmy'), findsOneWidget);
+      expect(rich('Rozumiem to tak'), findsOneWidget);
       expect(find.text('Zapisane w Twoich prośbach'), findsOneWidget);
     });
 
@@ -357,7 +357,7 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
       await settle(tester);
       expect(find.text('Myślę…'), findsNothing);
-      expect(rich('Tak to zrozumieliśmy'), findsOneWidget);
+      expect(rich('Rozumiem to tak'), findsOneWidget);
     });
 
     testWidgets('says when the answer takes longer than usual and looks again on request', (tester) async {
@@ -377,7 +377,7 @@ void main() {
       read = true;
       await tap(tester, find.text('Sprawdź odpowiedź'));
       expect(find.text('Odpowiedź zajmuje więcej czasu niż zwykle.'), findsNothing);
-      expect(rich('Tak to zrozumieliśmy'), findsOneWidget);
+      expect(rich('Rozumiem to tak'), findsOneWidget);
     });
 
     testWidgets('offers to mark the days the person cannot work and shows calendar notes', (tester) async {
@@ -400,8 +400,11 @@ void main() {
       await openChat(tester);
       expect(find.text('Powodzenia na sesji.'), findsOneWidget);
       expect(find.textContaining('masz „Chętnie”'), findsOneWidget);
-      expect(find.textContaining('nadal do pracy: 14.12, 15.12'), findsOneWidget);
-      await tap(tester, find.text('Zaznacz „nie mogę”'));
+      expect(
+        find.text('W kalendarzu te dni są nadal do pracy. Zaznaczę „Nie mogę” na cały dzień: 14.12, 15.12.'),
+        findsOneWidget,
+      );
+      await tap(tester, find.text('Zapisz w kalendarzu'));
       expect(body(api, 'PUT /api/me/calendar'), {
         'company_id': 'c1',
         'days': [
@@ -432,7 +435,7 @@ void main() {
       )..on('PUT /api/me/calendar', (_) => saved.future);
       await open(tester, api);
       await openChat(tester);
-      await tap(tester, find.text('Zaznacz „nie mogę”'));
+      await tap(tester, find.text('Zapisz w kalendarzu'));
       await back(tester);
       final reads = api.sent('GET /api/me/calendar').length;
 
@@ -475,16 +478,20 @@ void main() {
       );
       await open(tester, api);
       await openChat(tester);
+      // Opening a whole day says what it costs, and that a whole day off can stay.
       expect(
-        find.textContaining('mają „Nie mogę” przez cały dzień, a prośba mówi tylko o godzinach 9:00–11:00: 1.12'),
+        find.text(
+          'W kalendarzu te dni mają „Nie mogę” przez cały dzień, a prośba mówi tylko o godzinach 9:00–11:00. '
+          'Zaznaczę „Mogę” do 9:00 i od 11:00: 1.12. Nie możesz przez cały dzień? Zostaw tak, jak jest.',
+        ),
         findsOneWidget,
       );
-      expect(find.textContaining('nadal do pracy także w godzinach 9:00–11:00: 8.12, 15.12'), findsOneWidget);
-      // Opening a whole day says what it costs, and that a whole day off can stay.
-      expect(find.textContaining('Nie możesz przez cały dzień? Zostaw tak, jak jest'), findsOneWidget);
-      // Until the button is pressed the generator knows nothing about those hours, so the text says so.
-      expect(find.textContaining('Tego jeszcze nie ma w kalendarzu. Naciśnij przycisk'), findsOneWidget);
-      final buttons = find.text('Zaznacz „Mogę” do 9:00 i od 11:00');
+      // Until the button is pressed the schedule knows nothing about those hours, so the text says so.
+      expect(
+        find.text('Te godziny liczą się dopiero w kalendarzu. Zaznaczę „Mogę” do 9:00 i od 11:00: 8.12, 15.12.'),
+        findsOneWidget,
+      );
+      final buttons = find.text('Zapisz w kalendarzu');
       expect(buttons, findsNWidgets(2));
       await tap(tester, buttons.first);
       expect(body(api, 'PUT /api/me/calendar'), {
@@ -562,21 +569,23 @@ void main() {
       await open(tester, api);
       await openChat(tester);
       expect(
-        find.text('W kalendarzu masz w te dni godziny 8:00–18:00, a prośba mówi, że nie możesz 9:00–11:00: 7.12.'),
+        find.text(
+          'W kalendarzu te dni mają godziny 8:00–18:00, a prośba mówi, że nie możesz 9:00–11:00. Zaznaczę „Mogę” '
+          '8:00–9:00 i 11:00–18:00: 7.12.',
+        ),
         findsOneWidget,
       );
-      expect(find.textContaining('godzinach 9:00–11:00 i 14:00–16:00: 8.12'), findsOneWidget);
       expect(
-        find.textContaining('Kalendarz mieści dwa przedziały godzin dziennie, więc 11:00–14:00 też będzie bez pracy'),
+        find.text(
+          'Te godziny liczą się dopiero w kalendarzu. Zaznaczę „Mogę” do 9:00 i od 16:00: 8.12. Kalendarz mieści dwa '
+          'przedziały godzin dziennie, więc 11:00–14:00 też będzie bez pracy.',
+        ),
         findsOneWidget,
       );
-      // Nothing reaches the generator until the button: the card says so instead of "Generator spróbuje".
-      expect(
-        find.textContaining('Generator nie dostaje tej prośby. Godziny, w których nie możesz, zaczną obowiązywać'),
-        findsOneWidget,
-      );
+      // Nothing counts until the button, so nothing promises that the schedule will keep it.
+      expect(find.textContaining('spróbuję'), findsNothing);
       expect(find.text('Na stałe'), findsNothing);
-      await tap(tester, find.text('Zaznacz „Mogę” 8:00–9:00 i 11:00–18:00'));
+      await tap(tester, find.text('Zapisz w kalendarzu').first);
       expect(body(api, 'PUT /api/me/calendar'), {
         'company_id': 'c1',
         'days': [
@@ -593,7 +602,7 @@ void main() {
       });
     });
 
-    testWidgets('in a mixed request says what the generator gets and what counts only here', (tester) async {
+    testWidgets('in a mixed request says what the schedule will try to keep and what counts only here', (tester) async {
       // Piotr, 26.11.2026: "w piątki wolę salę, a we wtorki nie mogę od 9 do 11" may last only in its position wish.
       final api = server(
         assistantReads: true,
@@ -617,8 +626,8 @@ void main() {
       await openChat(tester);
       expect(
         find.text(
-          'Generator grafiku spróbuje spełnić: chętniej stanowisko „Sala” w piątki (inne też mogą być). Godziny, w '
-          'których nie możesz, obowiązują tak, jak są zaznaczone w kalendarzu.',
+          'Przy układaniu grafiku spróbuję spełnić: chętniej stanowisko „Sala” w piątki (inne też mogą być). Godziny, '
+          'w których nie możesz, liczą się tak, jak są w kalendarzu.',
         ),
         findsOneWidget,
       );
@@ -636,7 +645,7 @@ void main() {
       await open(tester, api);
       await openChat(tester);
       expect(find.textContaining('Kierownik przeczyta tę prośbę sam'), findsOneWidget);
-      expect(rich('Tak to zrozumieliśmy'), findsNothing);
+      expect(rich('Rozumiem to tak'), findsNothing);
       expect(
         find.text('Prośby na ten okres są już zamknięte. Jeśli coś się zmieniło, porozmawiaj z kierownikiem.'),
         findsOneWidget,
@@ -644,24 +653,30 @@ void main() {
       expect(find.byType(ChatComposer), findsNothing);
     });
 
-    testWidgets('says that the assistant also reads the request, only when it does', (tester) async {
-      await open(tester, server(rows: () => [], assistantReads: true));
+    testWidgets('starts with examples that fill the field and send nothing', (tester) async {
+      final api = server(rows: () => [], assistantReads: true);
+      await open(tester, api);
       await openChat(tester);
-      expect(find.text('W czym pomóc?'), findsOneWidget);
-      await tap(tester, find.byTooltip('O prośbach i Twoich danych'));
-      expect(find.textContaining('sprawdza to, co widzisz w aplikacji'), findsOneWidget);
-      expect(find.textContaining('nazwy zmian i nazwy Twoich lokali'), findsOneWidget);
-      expect(find.textContaining('Reszty rozmowy nie widzą'), findsOneWidget);
-      expect(find.textContaining('Przeczyta to tylko kierownik'), findsNothing);
+      expect(find.text('W czym mogę pomóc?'), findsOneWidget);
+      await tap(tester, find.text('Poproś o urlop'));
+      final composer = tester.widget<TextField>(field('Twoja wiadomość'));
+      expect(composer.controller!.text, 'Chcę urlop od ');
+      // The person ends the sentence: the cursor stands at its end.
+      expect(composer.controller!.selection, const TextSelection.collapsed(offset: 14));
+      expect(composer.focusNode!.hasFocus, isTrue);
+      expect(api.sent('POST /api/me/requests'), isEmpty);
     });
 
-    testWidgets('keeps who reads the messages one tap away under the field, in short paragraphs', (tester) async {
+    testWidgets('keeps who reads the messages one tap away under the field, in short parts', (tester) async {
       await open(tester, server(rows: () => [], assistantReads: true));
       await openChat(tester);
-      await tap(tester, find.widgetWithText(TextButton, 'O prośbach i Twoich danych'));
-      final text = tester.widget<Text>(find.textContaining('Reszty rozmowy nie widzą')).data!;
-      expect(text.split('\n\n'), hasLength(4));
-      expect(text.split('\n\n').last, startsWith('Kierownik i jego asystent AI widzą'));
+      await tap(tester, find.text('O prośbach i Twoich danych'));
+      for (final title in ['Co napisać', 'Co czyta asystent AI', 'Kto to widzi', 'Jak długo', 'Jak usunąć']) {
+        expect(find.textContaining('$title\n', findRichText: true), findsOneWidget);
+      }
+      expect(rich('sprawdza to, co widzisz w aplikacji'), findsOneWidget);
+      expect(rich('Reszty rozmowy nie widzą'), findsOneWidget);
+      expect(rich('Przeczyta to tylko kierownik'), findsNothing);
     });
 
     testWidgets('says that only the manager reads the request when the assistant is off', (tester) async {
@@ -671,9 +686,11 @@ void main() {
       expect(find.text('Prośby do kierownika'), findsOneWidget);
       expect(find.text('Co warto uwzględnić w Twoim grafiku?'), findsOneWidget);
       expect(find.text('Wiadomość dla kierownika.'), findsOneWidget);
-      await tap(tester, find.byTooltip('O prośbach i Twoich danych'));
-      expect(find.textContaining('Przeczyta to tylko kierownik'), findsOneWidget);
-      expect(find.textContaining('sprawdza to, co widzisz'), findsNothing);
+      // Examples of questions are for the assistant.
+      expect(find.text('Ile zarobię w tym miesiącu?'), findsNothing);
+      await tap(tester, find.text('O prośbach i Twoich danych'));
+      expect(rich('Przeczyta to tylko kierownik'), findsOneWidget);
+      expect(rich('sprawdza to, co widzisz'), findsNothing);
     });
 
     testWidgets('keeps superseded requests visible without an edit action', (tester) async {
@@ -711,7 +728,6 @@ void main() {
       expect(find.text('W listopadzie masz 120 godzin.'), findsOneWidget);
       expect(find.text('Starsza odpowiedź zapisana jako opis.'), findsOneWidget);
       expect(find.text('Niech przeczyta kierownik'), findsNWidgets(2));
-      expect(find.text('Odpowiedź asystenta'), findsNWidgets(2));
       expect(find.text('Zapisane w Twoich prośbach'), findsNothing);
     });
 
@@ -741,7 +757,6 @@ void main() {
       expect(part('Zapisane prośby'), findsNothing);
       await tap(tester, within(waiting, find.text('Odpowiedz')));
       expect(find.text('Ile najwyżej godzin w tygodniu chcesz pracować?'), findsOneWidget);
-      expect(find.text('Asystent dopytuje'), findsOneWidget);
       expect(find.text('Odpowiedz niżej. Do tego czasu niczego nie zapisuję.'), findsOneWidget);
       final composer = tester.widget<TextField>(find.byType(TextField));
       expect(composer.decoration!.labelText, 'Twoja wiadomość');
@@ -874,7 +889,7 @@ void main() {
       expect(find.text('Pomagam tylko ustalać preferencje.'), findsOneWidget);
       expect(find.text('Odrzucona'), findsOneWidget);
       expect(find.text('Zapisane w Twoich prośbach'), findsNothing);
-      await tap(tester, find.text('Przekaż kierownikowi'));
+      await tap(tester, find.text('Niech przeczyta kierownik'));
       expect(body(api, 'PATCH /api/me/requests/r1'), {'understood': false});
     });
 
@@ -890,10 +905,11 @@ void main() {
       await open(tester, api);
       await openChat(tester);
       await tap(tester, find.text('Usuń'));
+      expect(find.text('Usunąć tę wiadomość?'), findsOneWidget);
       expect(api.sent('DELETE /api/me/requests/r1'), isEmpty);
       await tap(tester, find.text('Tak, usuń'));
       expect(api.sent('DELETE /api/me/requests/r1'), hasLength(1));
-      expect(find.text('W czym pomóc?'), findsOneWidget);
+      expect(find.text('W czym mogę pomóc?'), findsOneWidget);
     });
   });
 
@@ -1277,12 +1293,15 @@ void main() {
       final card = part('Zmiany do oddania');
       expect(within(card, find.text('piątek 20 listopada, 6:00–14:00')), findsOneWidget);
       expect(within(card, find.text('Sprzedawca, Rynek')), findsOneWidget);
-      expect(within(card, find.textContaining('Dopóki kierownik nie zdecyduje')), findsOneWidget);
+      expect(within(card, find.textContaining('Dopóki kierownik nie zdecyduje', findRichText: true)), findsOneWidget);
       expect(api.sent('POST /api/me/shifts/as1/offer'), isEmpty); // nothing goes by itself
 
       await tap(tester, within(card, find.text('Oddaj zmianę')));
       expect(api.sent('POST /api/me/shifts/as1/offer'), hasLength(1));
-      expect(within(card, find.textContaining('Daliśmy znać 2 osobom z Twojego lokalu')), findsOneWidget);
+      expect(
+        within(card, find.textContaining('Powiadomienie poszło do 2 osób z Twojego lokalu', findRichText: true)),
+        findsOneWidget,
+      );
       expect(within(card, find.text('Oddaj zmianę')), findsNothing);
     });
 
@@ -1505,6 +1524,11 @@ void main() {
       final card = part('Dni do zaznaczenia');
       expect(within(card, find.text('sob. 21.11: „nie mogę”')), findsOneWidget);
       expect(api.sent('PUT /api/me/calendar'), isEmpty);
+      // The card's button comes first, the way round the assistant after it.
+      expect(
+        tester.getTopLeft(find.text('Niech przeczyta kierownik')).dy,
+        greaterThan(tester.getBottomLeft(within(card, find.text('Zapisz w kalendarzu'))).dy),
+      );
 
       await tap(tester, within(card, find.text('Zapisz w kalendarzu')));
       final put = api.sent('PUT /api/me/calendar').single;
@@ -1769,7 +1793,7 @@ void main() {
       );
       await open(tester, api);
       final calendarReads = api.sent('GET /api/me/calendar').length;
-      await tap(tester, find.text('Zaznacz „Mogę” do 9:00 i od 11:00'));
+      await tap(tester, find.text('Zapisz w kalendarzu'));
       expect(body(api, 'PUT /api/me/calendar'), {
         'company_id': 'c1',
         'days': [
@@ -1815,7 +1839,7 @@ void main() {
           ],
         ),
       );
-      expect(find.text('Zaznacz „nie mogę”'), findsNothing);
+      expect(find.text('Zapisz w kalendarzu'), findsNothing);
     });
 
     testWidgets('does not bring back a request the manager ended', (tester) async {
@@ -1905,7 +1929,7 @@ void main() {
       await tap(tester, find.byTooltip('Następny miesiąc'));
       expect(find.text('Styczeń 2027'), findsOneWidget);
       await tap(tester, chatTab('Asystent'));
-      expect(find.text('W czym pomóc?'), findsOneWidget);
+      expect(find.text('W czym mogę pomóc?'), findsOneWidget);
       expect(find.text('Prośby na styczeń 2027.'), findsOneWidget);
       expect(asked(api).last, {'company_id': 'c1', 'month': '2027-01-01'});
 

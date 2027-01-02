@@ -2,7 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../shared/dates.dart';
 import '../../ui/beside_button.dart';
+import '../../ui/card.dart';
 import '../../ui/sheet.dart';
+import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import 'marks.dart';
 import 'state_look.dart';
@@ -124,34 +126,27 @@ class _DayHoursState extends State<DayHours> {
           ),
           if (longNight) ...[
             const SizedBox(height: 12),
-            Semantics(
-              liveRegion: true,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.cannotSoft,
-                  border: Border.all(color: AppColors.cannot, width: 2),
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'To ${hoursText(spanHours(_from, _to))}: od ${shortTime(_from)} do ${shortTime(_to)} '
-                      'następnego dnia. Może godziny są zamienione?',
-                      style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.cannot),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      onPressed: () => setState(() {
-                        final from = _from;
-                        _from = _to;
-                        _to = from;
-                      }),
-                      child: Text('Zamień: od ${shortTime(_to)} do ${shortTime(_from)}'),
-                    ),
-                  ],
-                ),
+            NoteBox(
+              tone: NoteTone.error,
+              announce: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'To ${hoursText(spanHours(_from, _to))}: od ${shortTime(_from)} do ${shortTime(_to)} '
+                    'następnego dnia. Może godziny są zamienione?',
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
+                    onPressed: () => setState(() {
+                      final from = _from;
+                      _from = _to;
+                      _to = from;
+                    }),
+                    child: Text('Zamień: od ${shortTime(_to)} do ${shortTime(_from)}'),
+                  ),
+                ],
               ),
             ),
           ] else if (empty || overnight(draft)) ...[
@@ -165,13 +160,7 @@ class _DayHoursState extends State<DayHours> {
           ],
           const SizedBox(height: 12),
           if (two)
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppColors.surface,
-                border: Border.all(color: AppColors.line),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
+            AppCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -219,13 +208,7 @@ class _DayHoursState extends State<DayHours> {
             ),
           if (!empty) ...[
             const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: AppColors.paper,
-                border: Border.all(color: AppColors.line),
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
+            Hollow(
               child: Text(
                 'Zmiany spoza godzin ${shortTime(_from)}–${_endWords(_to)}'
                 '${two ? ' i ${shortTime(_from2)}–${_endWords(_to2)}' : ''} '
@@ -324,12 +307,7 @@ class _TimeSelect extends StatelessWidget {
       isExpanded: true,
       menuMaxHeight: 320,
       decoration: InputDecoration(labelText: label),
-      style: const TextStyle(
-        fontFamily: appFont,
-        fontSize: 18,
-        color: AppColors.ink,
-        fontFeatures: [FontFeature.tabularFigures()],
-      ),
+      style: const TextStyle(fontFamily: appFont, fontSize: 18, color: AppColors.ink, fontFeatures: appDigits),
       items: [
         for (final time in _timesWith(value))
           DropdownMenuItem(

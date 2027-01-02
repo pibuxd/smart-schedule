@@ -1,26 +1,41 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:grafikomat/api/generated/exports.dart';
+import 'package:grafikomat/features/schedule/coworkers.dart';
+import 'package:grafikomat/features/schedule/day_line.dart';
 import 'package:grafikomat/features/schedule/hours.dart';
 import 'package:grafikomat/features/schedule/hours_sheet.dart';
 import 'package:grafikomat/features/schedule/rows.dart';
 import 'package:grafikomat/shared/dates.dart';
 import 'package:grafikomat/shared/money.dart';
+import 'package:grafikomat/shared/words.dart';
 
-// The website's tests of `rows.ts`, `hours.ts`, `dates.ts` and `money.ts`, with the same cases.
+// The website's tests of `rows.ts`, `coworkers.ts`, `hours.ts`, `dates.ts` and `money.ts`, with the same cases.
 
-MyShiftOut shift(String date, {String? id}) => MyShiftOut.fromJson({
+MyShiftOut shift(String date, {String? id, num hours = 8}) => MyShiftOut.fromJson({
   'id': id ?? date,
   'date': date,
   'start_at': '${date}T06:00:00+01:00',
   'end_at': '${date}T14:00:00+01:00',
   'start_time': '06:00',
   'end_time': '14:00',
-  'hours': 8,
+  'hours': hours,
   'location_name': 'Wieliczka – Rynek',
   'position_name': 'Sprzedawca',
   'shift_type_name': 'Ranna',
   'away': false,
   'coworkers': <String>[],
+});
+
+CoworkerOut person(String name, String start, String end) =>
+    CoworkerOut(name: name, positionName: 'Sprzedawca', startTime: start, endTime: end);
+
+/// My shift [start]–[end] with [people] on it.
+MyShiftOut mine(String start, String end, List<CoworkerOut> people) => MyShiftOut.fromJson({
+  ...shift('2027-02-01').toJson(),
+  'start_time': start,
+  'end_time': end,
+  'coworkers': [for (final p in people) p.name],
+  'coworker_shifts': [for (final p in people) p.toJson()],
 });
 
 String kinds(List<ScheduleRow> rows) => rows
@@ -38,13 +53,34 @@ void main() {
   group('Mój grafik list', () {
     test('shows days off between shifts and a line at each new week', () {
       final rows = buildRows(shift('2026-11-13'), [shift('2026-11-14'), shift('2026-11-16')]);
-      expect(kinds(rows), 'shift off week shift');
-      expect((rows[2] as WeekRow).label, 'Tydzień 16–22 listopada');
+      expect(kinds(rows), 'week shift off week shift');
+      expect((rows[3] as WeekRow).label, 'Tydzień 16–22 listopada');
+    });
+
+    test('sums up each week, with the nearest shift and those that are over', () {
+      final rows = buildRows(
+        shift('2026-11-13'),
+        [shift('2026-11-14'), shift('2026-11-16', hours: 7.5)],
+        publishedUntil: '2026-11-24',
+        // One given twice, one of an earlier week.
+        earlier: [shift('2026-11-12'), shift('2026-11-13'), shift('2026-11-02')],
+      );
+      expect(
+        [for (final row in rows.whereType<WeekRow>()) '${row.label}: ${row.total ?? 'bez zmian'}'],
+        [
+          'Tydzień 9–15 listopada: 3 zmiany · 24 godz.',
+          'Tydzień 16–22 listopada: 1 zmiana · 7,5 godz.',
+          'Tydzień 23–29 listopada: bez zmian',
+        ],
+      );
     });
 
     test('goes on to the end of the published schedule, so a free last day is shown', () {
-      expect(kinds(buildRows(shift('2026-12-29'), [shift('2026-12-30')], publishedUntil: '2026-12-31')), 'shift off');
-      expect(kinds(buildRows(shift('2026-12-30'), [], publishedUntil: '2026-12-31')), 'off');
+      expect(
+        kinds(buildRows(shift('2026-12-29'), [shift('2026-12-30')], publishedUntil: '2026-12-31')),
+        'week shift off',
+      );
+      expect(kinds(buildRows(shift('2026-12-30'), [], publishedUntil: '2026-12-31')), 'week off');
     });
 
     test('calls a day off only a day of a published schedule', () {
@@ -71,26 +107,84 @@ void main() {
         shift('2026-11-13', id: 'evening'),
         shift('2026-11-14'),
       ], publishedUntil: '2026-11-15');
-      expect(kinds(rows), 'shift shift off');
-      expect((rows[0] as ShiftRow).shift.id, 'evening');
-      expect((rows[0] as ShiftRow).showDate, isTrue);
+      expect(kinds(rows), 'week shift shift off');
+      expect((rows[1] as ShiftRow).shift.id, 'evening');
       // The nearest shift itself is on the card, never in the list, also on a day outside my locations' schedules.
       final published = [const DaysOut(start: '2026-11-14', end: '2026-11-30')];
-      expect(kinds(buildRows(shift('2026-11-13'), [], publishedUntil: '2026-11-14', published: published)), 'off');
+      expect(kinds(buildRows(shift('2026-11-13'), [], publishedUntil: '2026-11-14', published: published)), 'week off');
+    });
+  });
+
+  group('co-workers of a shift', () {
+    List<String> titles(MyShiftOut shift) => coworkerGroups(shift).map(groupTitle).toList();
+
+    test('puts first those who are there all the time, then those who leave, then those who come', () {
+      final shift = mine('13:00', '21:00', [
+        person('Dawid Mazurek', '06:00', '14:00'),
+        person('Ewa Bąk', '10:00', '18:00'),
+        person('Adam Szczepański', '13:00', '21:00'),
+        person('Ola Kos', '12:00', '22:00'), // longer than me on both sides: the whole of my shift
+        person('Jan Zych', '17:00', '23:00'),
+        person('Iga Wrona', '15:00', '16:30'),
+      ]);
+      expect(titles(shift), [
+        'Całą zmianę z Tobą (2)',
+        'Do 14:00 (1)',
+        'Do 18:00 (1)',
+        'Od 15:00 do 16:30 (1)',
+        'Od 17:00 (1)',
+      ]);
+      expect([for (final p in coworkerGroups(shift).first.people) p.name], ['Adam Szczepański', 'Ola Kos']);
     });
 
-    test('names a few coworkers and counts the rest with the right Polish form', () {
-      expect(coworkersText(['Anna', 'Marek']), 'Anna, Marek');
-      expect(coworkersText(['A', 'B', 'C', 'D', 'E']), 'A, B, C i 2 inne osoby');
-      expect(coworkersText(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']), 'A, B, C i 5 innych osób');
-      expect(coworkersCount(['Anna Wróbel']), 'Anna Wróbel');
-      expect(coworkersCount(['A', 'B']), '2 osoby');
-      expect(coworkersCount(['A', 'B', 'C', 'D', 'E']), '5 osób');
-      expect(shiftsWord(1), '1 zmiana');
-      expect(shiftsWord(3), '3 zmiany');
-      expect(shiftsWord(12), '12 zmian');
-      expect(shiftsWord(22), '22 zmiany');
+    test('counts a shift over midnight on the right day', () {
+      final night = mine('22:00', '06:00', [
+        person('Całą noc', '22:00', '06:00'),
+        person('Do północy', '16:00', '00:00'),
+        person('Od pierwszej', '01:00', '09:00'), // starts on the next day
+        person('Nad ranem', '04:00', '05:00'),
+      ]);
+      expect(titles(night), ['Całą zmianę z Tobą (1)', 'Do 0:00 (1)', 'Od 1:00 (1)', 'Od 4:00 do 5:00 (1)']);
+      // My morning shift and somebody who finishes the night.
+      expect(titles(mine('04:00', '12:00', [person('Nocna', '20:00', '05:00')])), ['Do 5:00 (1)']);
     });
+
+    test('names in one sentence those of the whole shift and counts the rest', () {
+      List<CoworkerOut> whole(List<String> names) => [for (final name in names) person(name, '13:00', '21:00')];
+      List<CoworkerOut> early(int n) => [for (var i = 0; i < n; i++) person('R$i', '06:00', '14:00')];
+      String text(List<CoworkerOut> people) => coworkersText(coworkerGroups(mine('13:00', '21:00', people)));
+      expect(text(whole(['Anna', 'Marek'])), 'Anna, Marek');
+      expect(text(whole(['A', 'B', 'C', 'D'])), 'A, B, C, D'); // not "i 1 inna osoba"
+      expect(text(whole(['A', 'B', 'C', 'D', 'E'])), 'A, B, C i 2 inne osoby');
+      expect(text(whole(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'])), 'A, B, C i 5 innych osób');
+      expect(
+        text([
+          ...whole(['A', 'B']),
+          ...early(4),
+        ]),
+        'A, B i 4 osoby do 14:00',
+      );
+      expect(
+        text([
+          ...whole(['A', 'B', 'C', 'D']),
+          ...early(4),
+        ]),
+        'A, B, C i 5 innych osób',
+      );
+      expect(text(early(1)), '1 osoba do 14:00');
+      expect(text([...early(1), person('P', '17:00', '23:00')]), '2 osoby przez część zmiany');
+    });
+  });
+
+  test('the line of the day goes over midnight in two parts', () {
+    expect(dayLineParts('06:00', '14:00'), [(360, 840)]);
+    expect(dayLineParts('22:00:00', '06:00:00'), [(1320, 1440), (0, 360)]);
+    expect(dayLineParts('16:00', '00:00'), [(960, 1440)]);
+  });
+
+  test('counts in the right Polish form', () {
+    expect([1, 3, 5, 12, 22].map(shiftsWords), ['1 zmiana', '3 zmiany', '5 zmian', '12 zmian', '22 zmiany']);
+    expect([1, 2, 5, 14].map(peopleWords), ['1 osoba', '2 osoby', '5 osób', '14 osób']);
   });
 
   group('hours', () {

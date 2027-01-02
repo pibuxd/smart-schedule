@@ -8,6 +8,7 @@ import '../../api/generated/exports.dart';
 import '../../session/session.dart';
 import '../../shared/bank_account.dart';
 import '../../shared/phone.dart';
+import '../../ui/heading.dart';
 import '../../ui/status.dart';
 import '../../ui/theme.dart';
 import '../manager/website_screen.dart';
@@ -37,7 +38,7 @@ class MyDataScreen extends ConsumerWidget {
             _MyDataForm(me: me),
             if (me.companies.length > 1) ...[
               const SizedBox(height: 28),
-              Semantics(header: true, child: Text('Firma', style: Theme.of(context).textTheme.titleMedium)),
+              const SectionTitle('Firma'),
               const SizedBox(height: 4),
               const Text('Ekrany pokazują tę firmę.', style: TextStyle(color: AppColors.inkMuted)),
               const SizedBox(height: 8),
@@ -56,10 +57,7 @@ class MyDataScreen extends ConsumerWidget {
             ],
             if (isManager) ...[
               const SizedBox(height: 28),
-              Semantics(
-                header: true,
-                child: Text('Panel kierownika na stronie', style: Theme.of(context).textTheme.titleMedium),
-              ),
+              const SectionTitle('Panel kierownika na stronie'),
               const SizedBox(height: 4),
               const Text(
                 'Grafik, dyspozycje, lokale, ludzi i zasady zmienisz na stronie Grafikomatu.',
@@ -86,7 +84,7 @@ class MyDataScreen extends ConsumerWidget {
             if (ref.watch(aiConsentProvider(me.id)) case final consent
                 when (consent.value?.isNotEmpty ?? false) || consent.hasError || consent.isLoading) ...[
               const SizedBox(height: 28),
-              Semantics(header: true, child: Text('Asystent AI', style: Theme.of(context).textTheme.titleMedium)),
+              const SectionTitle('Asystent AI'),
               const SizedBox(height: 4),
               if (consent.hasError)
                 const InlineError('Nie udało się zapisać zmiany zgody na tym urządzeniu.')
