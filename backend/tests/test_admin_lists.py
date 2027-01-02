@@ -438,7 +438,8 @@ def test_one_long_list_of_people_does_not_push_out_everything_else():
 def test_the_list_ends_where_a_kind_may_have_more_rows_than_were_read(client, boss, make_company, monkeypatch):
     monkeypatch.setattr(admin_news, "ROWS_PER_KIND", 5)
     shop = make_company("Sklep")
-    now = timezone.now()
+    # Noon of yesterday: the list joins the events of one day, and these must not fall on both sides of midnight.
+    now = timezone.localtime().replace(hour=12, minute=0) - timedelta(days=1)
     for model, field in admin_dates():
         model._default_manager.update(**{field: now - timedelta(days=2)})
     for n in range(8):
