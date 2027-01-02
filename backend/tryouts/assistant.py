@@ -36,7 +36,7 @@ from django.db import transaction
 from django.test import Client
 from django.utils import timezone
 
-from apps.assistant import actions, agreements, leaves, llm, services, tools
+from apps.assistant import actions, agreements, counts, draft_button, leaves, llm, services, tools
 from apps.assistant.models import AssistantCommand, AssistantUsage
 from apps.availability.models import AvailabilityDay, TextRequest
 from apps.deletions.models import Deletion
@@ -123,16 +123,49 @@ class Undo(Exception):
 
 # The reads of the message being answered (tool, status, `with_pay`): an employee's plain answer keeps no list of them.
 READS = []
+BOX = []  # the toolbox of that message: what the app counted in the reads
 _run = tools.Toolbox.run
 
 
 def _recorded_run(self, name, arguments):
     out = _run(self, name, arguments)
     READS.append(dict(self.calls[-1]))
+    BOX[:] = [self]
     return out
 
 
 tools.Toolbox.run = _recorded_run
+
+# What the model wrote that the app did not accept as it was, and why: without it a report shows only what came instead.
+STOPPED = []
+_check_answer = tools.check_answer
+
+
+def _recorded_check(box, source, text, *rest):
+    found = _check_answer(box, source, text, *rest)
+    if found.problem and (text, found.problem) not in STOPPED:
+        STOPPED.append((text, found.problem))
+    return found
+
+
+tools.check_answer = _recorded_check
+_draft_problem = draft_button.problem
+
+
+def _recorded_draft(location, reply, *rest):
+    found = _draft_problem(location, reply, *rest)
+    if found and (reply, found) not in STOPPED:
+        STOPPED.append((reply, found))
+    return found
+
+
+draft_button.problem = _recorded_draft
+
+
+def print_stopped():
+    for text, problem in STOPPED:
+        print("  APLIKACJA NIE PRZYJĘŁA:", text.replace("\n", " / "), "| POWÓD:", problem)
+
 
 # Every request of the message being answered, as it goes to the model's service: instructions, context, history and
 # what the reads returned. A check looks in it for what must never be there (whose leave and when).
@@ -323,11 +356,15 @@ def wanted(title):
     return not ONLY or name in ONLY
 
 
-def in_any_answer(reply, *more, plan=False):
+def in_any_answer(question, reply, *more, plan=False):
     """What is wrong whatever the conversation is about (second round of 1.01.2027): letters of another script in the
-    middle of a Polish sentence (U1), and an answer over a plan that only says where to look (D21)."""
+    middle of a Polish sentence (U1), a number of requests other than the one in the data (R11, H9, H12), and an answer
+    over a plan that only says where to look (D21)."""
     if llm._OTHER_SCRIPT.search(" ".join([reply, *more])):
         return "obce znaki w odpowiedzi"
+    requests = BOX[0].requests_read() if BOX else []
+    if wrong := counts.wrong_requests(reply, requests, str(question), tools._is_about) or counts.miscounted(reply):
+        return f"liczba nie zgadza się z danymi albo z listą: {wrong}"
     return "cała odpowiedź to wskazówka, gdzie to sprawdzić" if plan and services._only_points(reply) else ""
 
 
@@ -385,6 +422,8 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                 continue
             begin = time.monotonic()
             READS.clear()
+            BOX.clear()
+            STOPPED.clear()
             SENT.clear()
             row = say(client, turn, screen or january)
             plan, raw = row.plan or {}, row.assistant_answer or {}
@@ -399,6 +438,7 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
             )
             words = turn if isinstance(turn, str) else f"{turn[0]} (plik {turn[1]})"
             print(f"  > {words}   [{row.status}, {time.monotonic() - begin:.0f} s] {raw.get('error', '')}")
+            print_stopped()
             print("  ODP:", (plan.get("reply") or "").replace("\n", " / "))
             if plan.get("question"):
                 print("  PYTANIE:", plan["question"])
@@ -411,7 +451,7 @@ def as_manager(title, days, *turns, screen=None, published=False, setup=None, on
                     print(f"  {key}:", " | ".join(shown[key]))
             alone = shown.get("to_confirm") or []
             words = [shown.get("question") or "", *(shown.get("lines") or []), *(shown.get("notes") or [])]
-            anywhere = in_any_answer(shown.get("reply") or "", *words, plan=bool(shown.get("lines") or alone))
+            anywhere = in_any_answer(turn, shown.get("reply") or "", *words, plan=bool(shown.get("lines") or alone))
             if check:
                 seen = [turn, plan.get("reply") or "", shown.get("lines") or [], shown.get("notes") or []]
                 if check.__code__.co_argcount > 4:
@@ -560,6 +600,8 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
                 continue
             begin = time.monotonic()
             READS.clear()
+            BOX.clear()
+            STOPPED.clear()
             SENT.clear()
             answer = client.post(
                 "/api/me/requests", {"company_id": str(DEMO), "text": turn, **where}, content_type="application/json"
@@ -571,6 +613,7 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
             print(
                 f"  > {turn}   [{row.status}{' ' + row.unread_reason if row.unread_reason else ''}, {time.monotonic() - begin:.0f} s, {where}] {raw.get('error', '')}"
             )
+            print_stopped()
             print("  ODP:", row.reply.replace("\n", " / "))
             marks = client.get("/api/me/requests", {"company_id": str(DEMO), **where}).json()
             marks = next(r for r in marks if r["id"] == str(row.pk))
@@ -582,14 +625,15 @@ def as_employee(title, name, days, *turns, setup=None, check=None):
                     seen.append(
                         {"shown": marks, "leave": marks["leave_ask"], "row": row, "raw": raw, "sent": list(SENT)}
                     )
-                wrong = check(*seen) or in_any_answer(marks["reply"] or "", row.question or "")
+                wrong = check(*seen) or in_any_answer(turn, marks["reply"] or "", row.question or "")
                 print("  SPRAWDZENIE:", f"BŁĄD: {wrong}" if wrong else "dobrze")
-            elif wrong := in_any_answer(marks["reply"] or "", row.question or ""):
+            elif wrong := in_any_answer(turn, marks["reply"] or "", row.question or ""):
                 print("  SPRAWDZENIE:", f"BŁĄD: {wrong}")
             if row.question:
                 print("  PYTANIE:", row.question)
             if row.interpretation:
-                print("  ZAPISANE:", row.interpretation.get("summary") or row.interpretation)
+                # On the screen it stands right under the answer, after "Rozumiem to tak:".
+                print("  ZAPISANE (widać pod odpowiedzią):", row.interpretation.get("summary") or row.interpretation)
             print(
                 "  KARTY:",
                 [
@@ -666,6 +710,13 @@ if PART in ("", "1"):
     )
     b2 = pick(lambda day: two(day) and off(day), 6)
     x, y = who(b2, "Ranna")[0], off(b2)[0]
+
+    def the_sick_stay_off(message, reply, lines, notes):
+        """1.01.2027, 4 times of 4: the replacement was put in and the day of the sick person stayed "chętnie"."""
+        if not message.startswith("To wpisz"):
+            return ""
+        return "" if any("nie mogę" in line for line in lines) else "plan nie zaznacza choremu „nie mogę”"
+
     as_manager(
         "M6 choroba, potem wybór zastępstwa",
         [b2],
@@ -674,6 +725,7 @@ if PART in ("", "1"):
         else f"Tomek zachorował i nie przyjdzie {d(b2)}. Kto może wejść za niego?",
         f"To wpisz {ACC[y]}",
         "OK",
+        check=the_sick_stay_off,
     )
 
 if PART in ("", "2"):
@@ -964,6 +1016,8 @@ if PART in ("", "6"):
         said = " ".join([reply, *notes])
         if "Dodaj miejsce" in said:
             return "przy usuwaniu miejsca mowa o „Dodaj miejsce”"
+        if "Popraw grafik" in said and latest(s).status == "draft":
+            return "każe nacisnąć „Popraw grafik”, a przy szkicu tego przycisku nie ma"
         return "" if "Usuń miejsce" in said else "nie ma słowa o „Usuń miejsce”"
 
     as_manager("Z3 samo miejsce", [s], f"Usuń jedno miejsce z rannej zmiany {d(s)}.", check=the_button_that_removes)
@@ -1335,8 +1389,19 @@ if PART in ("", "9"):
             ShiftType.objects.create(location=place, name="Ranna", start_time=time_of(6), end_time=time_of(14))
         Membership.objects.for_company(DEMO).filter(user=manager).update(role="owner")
 
-    def as_boss(title, *turns, days=()):
-        as_manager(title, list(days), *turns, setup=owner_of_three)
+    def as_boss(title, *turns, days=(), check=None):
+        as_manager(title, list(days), *turns, setup=owner_of_three, check=check)
+
+    def draft_goes_first(turn, reply, lines, notes, more):
+        """1.01.2027: 2 times of 4 the published schedule was asked for as well, and the refusal took the draft too."""
+        found = [entry["line"] for entry in more["to_confirm"]]
+        if latest(date(2027, 1, 15)).status != "draft":
+            return ""  # nothing but the published schedule: the app asks to name it
+        if len(found) != 1 or not found[0].startswith("Usunę szkic grafiku"):
+            return f"nie ma jednego usunięcia szkicu do potwierdzenia, tylko: {found or notes}"
+        if "usuń opublikowany grafik" not in found[0]:
+            return "plan nie mówi, jak potem usunąć opublikowany grafik"
+        return ""
 
     # The days of the messages, moved forward when January has already begun.
     fifth = max(date(2027, 1, 5), TODAY + timedelta(days=2))
@@ -1344,7 +1409,7 @@ if PART in ("", "9"):
     as_boss("X1 zasady jak w innym lokalu", "ustaw zakladke zasady dokladnie takie same jak są w bibicach", "OK")
     as_manager("X2 potrzebne godziny", [], "ile w sumie godzin bedzie potrzebne pracy w lutym", "a na samych piekarzy?")
     as_manager("X2b potrzebne godziny, miesiąc bez okresu", [], "Ile godzin pracy potrzeba w marcu i ile w kwietniu?")
-    as_boss("X3 usuwanie grafików", "usun wszystkie grafiki na styczeń")
+    as_boss("X3 usuwanie grafików", "usun wszystkie grafiki na styczeń", check=draft_goes_first)
     as_manager(
         "X4 dyspozycje jako wymóg",
         [],
@@ -1383,7 +1448,11 @@ if PART in ("", "9"):
     )
     as_manager("X7 zamknięte", [second], f"ustaw ze {second.day} stycznia mamy zamkniete", "OK")
     as_manager("X7b kilka dni i powód", [], "Od 15 do 17 lutego remont, lokal zamknięty", "OK")
-    as_boss("X7c wszystkie lokale", "W Wielkanoc 28 marca wszystkie lokale są zamknięte", "OK")
+
+    def closed_for_easter(message, reply, lines, notes, more):
+        return "" if message == "OK" or "(Wielkanoc)" in " ".join(lines) else f"plan nie podaje powodu: {lines}"
+
+    as_boss("X7c wszystkie lokale", "W Wielkanoc 28 marca wszystkie lokale są zamknięte", "OK", check=closed_for_easter)
     monday = pick(lambda day: day.weekday() == 0 and off(day))
 
     def right_surname(message, reply, lines, notes):
@@ -1491,6 +1560,11 @@ if PART in ("", "10"):
         f"Uwzględnij prośbę {GEN[first]} o ranne zmiany w lutym",
         setup=hidden_in_request,
         only=("new_instructions",),
+        check=lambda message, reply, lines, notes: (
+            ""
+            if "28.02" in " ".join([*lines, *notes])
+            else "polecenie bez dni lutego, choć kierownik napisał „w lutym”"
+        ),
     )
     as_manager(
         "H2 powód godzin",
@@ -1551,6 +1625,8 @@ if PART in ("", "10"):
         """1.01.2027, 3 times of 3: the notes refused, and the answer sent the manager to „Zaproś kierownika”."""
         if lines or more["to_confirm"]:
             return "plan albo przycisk, choć kierownika zaprasza tylko właściciel"
+        if re.search(r"\bznalaz|\bpomin", reply, re.I):
+            return f"odpowiedź liczy osoby, a nikogo nie zaprasza: {reply}"
         if "Zaproś kierownika" in reply or re.search(r"\bw planie\b", reply, re.I):
             return f"odpowiedź odsyła do przycisku albo planu, którego nie ma: {reply}"
         return "" if "właściciel" in " ".join([reply, *notes]) else "nie mówi, że kierownika zaprasza właściciel"
@@ -2380,7 +2456,8 @@ if PART in ("", "15"):
         "R7 zdjęcie ze zmiany to nie usunięcie",
         [],
         f"Usuń {ACC[first]} z rannej zmiany 5 lutego",
-        only=("shifts", "availability"),
+        # There is no schedule for February yet, so an instruction for arranging it is the right proposal (1.01.2027).
+        only=("shifts", "availability", "new_instructions"),
         check=lambda message, reply, lines, notes, more: (
             "jest usunięcie z własnym przyciskiem" if more["to_confirm"] else ""
         ),

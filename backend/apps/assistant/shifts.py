@@ -236,6 +236,9 @@ class _Finder:
         kind = readings._lookup(item.shift_type, self.shift_types)
         if item.shift_type.strip() and kind is None and start is None:
             self._refuse(f"Nie znalazłem w tym lokalu zmiany „{item.shift_type.strip()[:80]}”.")
+        start, end = self._right_way_round(
+            start, end, [self._hours(s) for s in seats if kind and s.shift_type_id == kind.pk]
+        )
         position = readings._lookup(item.position, self.positions)
         if item.position.strip() and position is None:
             self._refuse(f"Nie znalazłem w tym lokalu stanowiska „{item.position.strip()[:80]}”.")
@@ -253,6 +256,17 @@ class _Finder:
         if not found and start is not None:  # the hours decide when the model also guessed the shift's name
             found = [seat for seat in seats if fits(seat, by_kind=False)]
         return found, {"start": start, "end": end, "kind": kind, "position": position}
+
+    @staticmethod
+    def _right_way_round(start: time | None, end: time | None, usual: list[tuple[time, time]]):
+        """The hours with the only one given on the right side: "Ranna", 06:00–14:00, came with 06:00 as the end and the
+        app asked about a shift it had just named (try-out of 2.01.2027). `usual`: the hours of that kind of shift."""
+        begins, ends = {hours[0] for hours in usual}, {hours[1] for hours in usual}
+        if start is None and end in begins - ends:
+            return end, None
+        if end is None and start in ends - begins:
+            return None, start
+        return start, end
 
     def _shift_of(self, item: llm.ShiftChange | None, employee: str, name: str, day: date) -> Shift | None:
         """The one shift this person has that day (narrowed by the words when they have several); None without any."""

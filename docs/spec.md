@@ -1060,6 +1060,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   - Po zdjęciu osoby miejsce zostaje puste i czeka na kogoś innego.
   - Na „daj Ani wolne w piątek”, gdy Ania ma wtedy zmianę w ułożonym grafiku, asystent wymienia osoby, które mogą za nią
     wejść, i pyta, kogo wpisać, czy zdjąć ją bez zastępstwa.
+  - Gdy kierownik pisze, że ktoś zachorował, i dopiero w następnej wiadomości wybiera zastępstwo („To wpisz Martę”),
+    plan zaznacza też chorej osobie „nie mogę” w tym dniu.
 - **Prośba o dyspozycje** („poproś o dyspozycje na luty, termin do 20 stycznia”) to to samo co „Poproś o dyspozycje”. Gdy nie
   ma jeszcze takiego okresu, asystent go doda. Plan podaje daty okresu, termin i liczbę osób, które dostaną prośbę.
   Bez podanego terminu proponuje zwykły termin lokalu. Gdy prośba już była, przypomina tylko tym, którzy nie wysłali.
@@ -1100,6 +1102,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   - Lokal w grupie dostaje własną zasadę tylko tam, gdzie ma być inaczej niż w grupie.
 - Nowa liczba w wyłączonej zasadzie ją włącza. Poprawione polecenie zostaje na swoim miejscu. To samo polecenie nie zapisuje
   się dwa razy.
+- Polecenie z nazwą miesiąca („w lutym tylko ranne”) dotyczy dni tego miesiąca. Gdy rozmowa jest o innym okresie, plan mówi, że te
+  dni są poza nim, i nic nie zmienia. Gdy na okres rozmowy nie ma jeszcze grafiku, plan mówi, przy którym okresie polecenie się
+  liczy, bo skutek pokazuje na ostatnim grafiku.
 - Kierownik może dodać plik CSV, XLSX albo PDF z listą osób. Numery telefonów z pliku i z wiadomości nie trafiają do modelu.
 
 ## Ustalenia asystenta na okres grafiku
@@ -1124,6 +1129,10 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   („kto pracuje jutro w Bibicach?”). Numery telefonów i kont nie trafiają do modelu.
 - **Sumy liczy aplikacja, nie model**: godziny i wypłaty z dowolnego zakresu dni, według lokalu, stanowiska, dnia i osoby. Kwota
   albo suma, której nie ma w danych, zatrzymuje odpowiedź: model poprawia ją raz, a potem kierownik dostaje raport aplikacji.
+- **Próśb pracowników też nie liczy model.** Aplikacja podaje, ile ich jest, ile już odczytała i ile czeka na przeczytanie. Gdy
+  w odpowiedzi jest inna liczba, aplikacja wpisuje prawdziwą.
+- **Asystent odsyła tylko do przycisków, które są na ekranie.** Gdy nad opublikowanym grafikiem jest już szkic, nie każe naciskać
+  „Popraw grafik”.
 - **Model dostaje tylko to, czego potrzebuje pytanie.** Stawki i wypłaty trafiają do niego dopiero, gdy pytanie dotyczy
   pieniędzy: zwykłe pytanie o grafik albo godziny ich nie niesie. Prośby pracowników asystent kierownika zna tak, jak
   zrozumiała je aplikacja (kto, kiedy, co), bez dosłownego tekstu; pełny tekst kierownik czyta w „Dyspozycjach”. Z wcześniejszych
