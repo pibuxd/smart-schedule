@@ -20,7 +20,7 @@ angielsku, teksty interfejsu po polsku.
 | Grafik, oddawanie, godziny, pieniądze | [14](#s14) edycja i publikacja · [109](#s109) ekran „Grafik”: karta, droga do problemu, karta zmiany · [75](#s75) dowolne godziny · [18](#s18), [23](#s23) i [24](#s24) oddawanie i zamiany · [76](#s76), [78](#s78) i [80](#s80) to samo z rozmowy z asystentem · [31](#s31) i [98](#s98) nadgodziny i zmiana godzin · [35](#s35) wypłata · [82](#s82) suma godzin i niedobory · [108](#s108) „Mój grafik”: wiersze, kreska doby, „Z Tobą” · [106](#s106) kogo objęła publikacja, których zmian dotyczy złamana zasada |
 | Asystent | [20](#s20) podstawy · [20a](#s20a) rozmowa, ustalenia, odczyt danych · [30](#s30) OpenRouter · [29](#s29), [47](#s47) i [50](#s50) rodzaje próśb · [34](#s34) dopytywanie · [37](#s37) prośby na stałe · [38](#s38) koszty · [51](#s51) duże lokale · [74](#s74) zmiana dyspozycji za kierownika · [76](#s76) obsada zmian · [81](#s81) zasady wielu lokali · [77](#s77) przypomnienie o dyspozycjach · [78](#s78) oddanie zmiany · [80](#s80) cały miesiąc w rozmowie · [79](#s79) próba na prawdziwym modelu · [59](#s59), [63](#s63) i [70](#s70) przeglądy · [88](#s88) lista działań i dwie części · [89](#s89) potrzebne godziny, dni zamknięcia i obsada dnia · [90](#s90) zabezpieczenia · [92](#s92) jak długo trzymamy rozmowy · [93](#s93) stawki, dodatki i stanowiska z rozmowy · [94](#s94) mniej danych dla modelu · [95](#s95) kierownik kilku lokali · [99](#s99) zdania po zatwierdzeniu z serwera · [100](#s100) własne sprawy kierownika na zmianach · [101](#s101) urlopy bez danych w modelu · [103](#s103) urlop z rozmowy pracownika · [102](#s102) usuwanie i przywracanie z rozmowy · [104](#s104) listy w odpowiedziach · [105](#s105) wygląd propozycji zmian |
 | Aplikacje i sklepy | [46](#s46) sesja aplikacji i push po stronie serwera · [48](#s48) przełącznik push · [49](#s49) Flutter · [112](#s112) wygląd i słowa aplikacji · [54](#s54) sklepy |
-| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [108](#s108) ekrany pracownika na stronie · [112](#s112) to samo w aplikacji · [109](#s109) „Grafik” · [110](#s110) ekrany kierownika: siatka dyspozycji, „Lokale”, „Godziny”, menu, nazwy kart i okresów · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [55](#s55) ikony i tytuł karty przeglądarki · [67](#s67) strona główna · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
+| Strona i wygląd | [107](#s107) wygląd strony: tokeny, części i kiedy której użyć · [108](#s108) ekrany pracownika na stronie · [112](#s112) to samo w aplikacji · [109](#s109) „Grafik” · [110](#s110) ekrany kierownika: siatka dyspozycji, „Lokale”, „Godziny”, menu, nazwy kart i okresów · [12](#s12) początki · [28](#s28) i [32](#s32) zwijane sekcje, mniej napisów · [64](#s64) przyciski · [65](#s65) układ ekranów · [55](#s55) ikony i tytuł karty przeglądarki · [67](#s67) strona główna · [113](#s113) obrazek linku · [106](#s106) dane dla ekranów, tytuły powiadomień, głos |
 | Serwer i niezawodność | [19](#s19) wdrożenie · [63a](#s63a) kopia bazy · [60](#s60) i [61](#s61) przeglądy, blokady i wyścigi |
 | Przeglądy zbiorcze | [22](#s22) audyt · [41](#s41) test na telefonie · [44](#s44) i [45](#s45) raporty z testów |
 
@@ -2949,7 +2949,7 @@ Zakres: spec.md, „Strona główna z logowaniem”.
    aplikacji na serwerze: nic nowego w stosie, a treść jest w źródle strony.
 4. **Dla wyszukiwarek**: opis, `og:*` i dane `WebSite` w `index.html`, `<title>`, opis, `og:*` i `SoftwareApplication`
    w `grafik-pracy.html`. Dłuższy tytuł strony głównej jest tylko w `og:title`, bo `<title>` widać w karcie (sekcja 55).
-   `public/robots.txt`, `public/sitemap.xml`, `data-nosnippet` na formularzu. `robots.txt` nie blokuje `/api`, bo bez
+   Obrazek podglądu linku opisuje sekcja [113](#s113). `public/robots.txt`, `public/sitemap.xml`, `data-nosnippet` na formularzu. `robots.txt` nie blokuje `/api`, bo bez
    odpowiedzi `GET /me` strona główna się nie pokaże. Długości i zgodność tekstów sprawdza `src/index-html.test.ts`.
 
 <a id="s68"></a>
@@ -4911,3 +4911,14 @@ Założenia:
 2. Wybrana zakładka na dole zostaje z pastylką Materiala pod ikoną: tak wyglądają zakładki w telefonach.
 3. Treść zgody na asystenta (`ai_consent.dart`) nie zmieniła się ani o słowo, bo to na nią ludzie się zgodzili. Zostało
    w niej więc „pomijamy”.
+
+<a id="s113"></a>
+
+## 113. Obrazek podglądu linku (2.01.2027)
+
+**Obrazek linku** (`og:image`): `frontend/public/podglad-linku.png`, 1200×630. Rysuje go `npm run link:image`
+(`scripts/link-image.mjs`) z kolorów `tokens.css` i kroju strony, a wynik jest w repozytorium. Kartka „Najbliższa zmiana”
+wygląda jak w „Mój grafik”, więc po zmianie tej kartki, znaku albo kolorów rysuje się go od nowa. Mają go obie strony
+publiczne, razem z `og:image:width`, `og:image:height`, opisem i `twitter:card`; `src/index-html.test.ts` porównuje
+wymiary z plikiem. Komunikatory pamiętają stary obrazek, czasem przez kilka dni: nowy obrazek pod nowym adresem
+widać od razu.
