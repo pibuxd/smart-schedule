@@ -27,10 +27,13 @@ Grafikomat: grafik pracy
 <!-- description -->
 Grafikomat to aplikacja dla lokali, w których pracuje się na zmiany: piekarni, kawiarni, restauracji czy hoteli.
 
-GRAFIK UKŁADA SIĘ SAM, PONIEWAŻ AI ROZUMIE PROŚBY
-To odróżnia Grafikomat od innych aplikacji. Pracownicy piszą prośby słownie, na przykład „w pierwszym tygodniu mogę pracować tylko 10h a w drugim 30h” albo „nie mogę być kelnerem, bo mam skręconą kostkę”. AI analizuje każdą prośbę i zamienia ją na dyspozycję albo zasadę grafiku. Potem grafik generuje się automatycznie korzystając z zaawansowanych algorytmów. Nikt nie musi przepisywać wiadomości z czatu ani układać zmian ręcznie: kierownik sprawdza gotowy grafik i go publikuje.
+Piszesz prośbę zwykłymi słowami
+To odróżnia Grafikomat od innych aplikacji. Napisz na przykład „w pierwszym tygodniu mogę pracować tylko 10h, a w drugim 30h” albo „nie mogę być kelnerem, bo mam skręconą kostkę”. Asystent AI przeczyta prośbę i zamieni ją na dyspozycję do grafiku. Nikt nie przepisuje wiadomości z czatu.
 
-DLA PRACOWNIKA
+Kierownik układa grafik jednym przyciskiem
+Program bierze pod uwagę dyspozycje, prośby i zasady lokalu. Kierownik sprawdza gotowy grafik, poprawia go i publikuje, a zespół dostaje powiadomienie.
+
+Dla pracownika
 • Mój grafik: Twoje zmiany, godziny i wypłata brutto w jednym miejscu.
 • Kiedy mogę: zaznacz dni, w które możesz pracować, i wyślij kierownikowi. Tu też poprosisz o urlop.
 • Zmiany do wzięcia: oddaj zmianę, której nie dasz rady wziąć, albo weź zmianę kogoś z zespołu.
@@ -38,14 +41,14 @@ DLA PRACOWNIKA
 • AI: napisz prośbę zwykłymi słowami, a asystent zamieni ją na dyspozycję do grafiku. Zapytaj też, kiedy pracujesz albo ile godzin masz w tym miesiącu.
 • Powiadomienia: od razu wiesz o nowym grafiku, oddanej zmianie i decyzji kierownika.
 
-DLA KIEROWNIKA
-• Automatyczny grafik: na stronie Grafikomatu grafik powstaje sam, jednym przyciskiem, z dyspozycji zespołu i Twoich zasad. Poprawisz go przeciąganiem.
+Dla kierownika
+• Grafik jednym przyciskiem: na stronie Grafikomatu program układa go z dyspozycji zespołu i Twoich zasad. Poprawisz go przeciąganiem.
 • AI: ustal zasady grafiku w rozmowie, na przykład „Ania nie może być sama na zamknięciu”, i zapytaj, kto jeszcze nie wysłał dyspozycji.
 • Oddane zmiany: zatwierdzaj zamiany i przejęcia zmian jednym dotknięciem.
 • Urlopy: zatwierdzaj prośby o urlop jednym dotknięciem albo automatycznie.
 • Godziny: sprawdzaj przepracowane godziny i decyduj o nadgodzinach.
 
-PROSTO I BEZPIECZNIE
+Prosto i bezpiecznie
 • Logujesz się numerem telefonu i kodem z SMS-a, bez haseł.
 • Bez reklam i bez śledzenia. Konto usuniesz sam w „Twoje dane”.
 
@@ -63,7 +66,7 @@ Grafik zmian dla zespołu
 ### Tekst promocyjny (do 170 znaków; można go zmieniać bez nowej wersji)
 
 <!-- promotional -->
-Zaznacz, kiedy możesz pracować, a asystentowi AI przekaż indywidualne prośby. Grafik generuje się sam korzystając z zaawansowanych algorytmów
+Zaznacz, kiedy możesz pracować, a resztę napisz asystentowi zwykłymi słowami. Kierownik układa grafik jednym przyciskiem, a Ty widzisz swoje zmiany w telefonie.
 <!-- /promotional -->
 
 ### Słowa kluczowe (do 100 znaków, po przecinkach bez spacji; nie powtarzaj słów z nazwy)
@@ -115,7 +118,7 @@ PAYMENTS: Grafikomat is sold directly to businesses for their own staff (guideli
 ### Krótki opis (do 80 znaków)
 
 <!-- short_description -->
-Grafik zmian, który układa się sam. AI zamienia prośby zespołu w dyspozycje.
+Napisz, kiedy możesz. Kierownik układa grafik i każdy widzi swoje zmiany.
 <!-- /short_description -->
 
 ### Informacje o wersji (1.0.7)

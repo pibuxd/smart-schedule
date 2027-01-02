@@ -4901,6 +4901,10 @@ tylko osobie bez własnego (`first_name`, [108](#s108), punkt 6).
 **8. Starszy serwer i starsza aplikacja.** Pole, którego serwer jeszcze nie zna, ma wartość domyślną, a ekran bez niego
 mówi mniej, nie źle. Wcześniejsze napisy w starszej aplikacji: [108](#s108), punkt 9.
 
+**9. Teksty w sklepach** (`mobile/store/listing.md`) mówią tak jak aplikacja (15a, punkt 10): co robisz, zwykłymi
+literami, bez „układa się samo”, bo grafik układa się, gdy kierownik o to poprosi. Wkleja się je ręcznie: tekst
+promocyjny od razu, a opis App Store razem z następną wersją.
+
 Założenia:
 1. Ikona aplikacji i ekran startowy mają dalej jaśniejsze tło, jak na stronie ([107](#s107), założenie 3). Okno Androida
    za ekranami ma już nowy papier.
