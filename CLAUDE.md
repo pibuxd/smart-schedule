@@ -397,7 +397,8 @@ public address, never commit server addresses, passwords or keys.
 - Parts of a web screen (docs/plan.md 107, with a table of what to use when): `Card` (`kind="ask"` for a question or a
   request that waits for a decision, `list`, `aside`), `PageTitle` / `SectionTitle` / `CardTitle`, `Note` and `InlineError` for
   what the program says, `Slip` for the answer to an important tap ("Zmiana jest Twoja."), `Tag`, `PeopleSquares`,
-  `FloatingStrip`. Never draw a card, a tinted box or a heading by hand, and no cards in cards (`border-t border-grid`).
+  `ViewSwitch` (the same things shown two ways), `FloatingStrip`. "Grafik" has two such views being tried out (`ScheduleTable`,
+  `SchedulePeople`; one will stay): what the schedule does belongs in `ScheduleGrid`, so that both have it. Never draw a card, a tinted box or a heading by hand, and no cards in cards (`border-t border-grid`).
 - Frontend layout: screens in `src/features/<area>/`, shadcn/ui-style building blocks in `src/components/ui/`
   (`Button`, `Sheet`, `Loading`/`ErrorState`/`EmptyState`), route files in `src/routes/` only wire them up.
   Employee screens (docs/plan.md 108) get the company from `useEmployee()` and have no title of their own: the header in

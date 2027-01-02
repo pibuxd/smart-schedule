@@ -5,7 +5,7 @@ import csv
 import io
 import re
 import zipfile
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from urllib.parse import unquote
 from xml.etree import ElementTree
 from zoneinfo import ZoneInfo
@@ -16,6 +16,7 @@ from apps.core.xlsx import Cell, Sheet, Style, column_letters, workbook
 from apps.scheduling.editing import publish
 from apps.scheduling.generation import request_generation, run_generation
 from apps.scheduling.models import Assignment, Shift
+from apps.staffing.models import ShiftType
 from tests.test_generation import FAST, MON, _ctx, add_employee, shop  # noqa: F401  (fixture)
 
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
@@ -192,6 +193,24 @@ def test_two_shifts_on_one_day_stand_in_one_cell(api, shop, draft):
     assert sheets["Osoby"][f"C{row}"] == "6–14\n14–18"
     # A shift whose type is gone (or that never had one) keeps a column of its own.
     assert sheets["Grafik"]["C4"] == f"Zmiana · {shop['position'].name}\n14:00–18:00"
+
+
+@pytest.mark.django_db
+def test_kinds_of_shift_that_start_together_stand_as_on_the_screen(api, shop, draft):
+    """By the start, the end, then the name: `buildGrid` in the website's `schedule-grid.ts`."""
+    first, second = Shift.objects.filter(version=draft, date=MON).order_by("slot_key")
+    for name, shift, hours in (("Krótka", first, 6), ("Ostatnia", second, 9)):
+        kind = ShiftType.objects.create(
+            location=shop["location"], name=name, start_time=time(6), end_time=time(6 + hours)
+        )
+        start = first.start_at
+        Shift.objects.filter(pk=shift.pk).update(shift_type=kind, start_at=start, end_at=start + timedelta(hours=hours))
+    api.login(shop["manager"])
+
+    cells = read(api.get(url(draft)).content)["Grafik"]
+
+    headings = [value.split(" · ")[0] for ref, value in cells.items() if re.fullmatch(r"[B-Z]4", ref)]
+    assert headings == ["Krótka", *[h for h in headings if h not in ("Krótka", "Ostatnia")], "Ostatnia"]
 
 
 @pytest.mark.django_db

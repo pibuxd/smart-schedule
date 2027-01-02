@@ -8,6 +8,7 @@ import { buttonLook } from '../../components/ui/button-look'
 import { CardTitle, PageTitle, SectionTitle } from '../../components/ui/heading'
 import { EmptyState, ErrorState, Loading, Note } from '../../components/ui/status'
 import { TableSheet } from '../../components/ui/table-sheet'
+import { ViewSwitch } from '../../components/ui/view-switch'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
 import { monthInText, monthName, parseDate, shiftMonth, weekdayIndex } from '../../lib/dates'
@@ -102,25 +103,6 @@ function CsvButton({ url }: { url: string }) {
   )
 }
 
-/** One of two tables with the same hours. */
-function ViewSwitch({ view, onView }: { view: View; onView: (view: View) => void }) {
-  return (
-    <div role="group" aria-label="Widok godzin" className="flex flex-wrap gap-2">
-      {VIEWS.map(({ value, label }) => (
-        <button
-          key={value}
-          type="button"
-          aria-pressed={view === value}
-          onClick={() => onView(value)}
-          className="choice px-3"
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 function HoursOfMonth({
   data,
   onShowMonth,
@@ -151,7 +133,7 @@ function HoursOfMonth({
   }
   return (
     <div className="grid gap-3">
-      <ViewSwitch view={view} onView={onView} />
+      <ViewSwitch label="Widok godzin" views={VIEWS} view={view} onView={onView} />
       {view === 'weeks' ? <WeeksTable data={data} /> : <MonthTable data={data} today={today} />}
     </div>
   )

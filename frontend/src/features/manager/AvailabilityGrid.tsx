@@ -1,9 +1,9 @@
 import { Check, Clock } from 'lucide-react'
-import { Fragment } from 'react'
 
 import type { AvailabilityGridOut, GridEmployeeOut } from '../../api/generated/model'
 import { TableSheet } from '../../components/ui/table-sheet'
 import { Tag } from '../../components/ui/tag'
+import { breakable } from '../../lib/breakable'
 import { cn } from '../../lib/cn'
 import { dayTitle, monthName, parseDate, weekdayIndex, weekdayShort } from '../../lib/dates'
 import { STATE_LABEL } from '../availability/marks'
@@ -244,13 +244,7 @@ function Row({
               {hours && (
                 <span className="text-center text-cell font-semibold">
                   {/* In a narrow day the hours break ("od" / "14", "6–10/" / "16–22"): a whole month matters more. */}
-                  {hours.split('/').map((part, n) => (
-                    <Fragment key={n}>
-                      {n > 0 && '/'}
-                      {n > 0 && <wbr />}
-                      {part}
-                    </Fragment>
-                  ))}
+                  {breakable(hours)}
                 </span>
               )}
               {day?.one_shift && day.from_time_2 && <span className="text-cell font-semibold">albo</span>}

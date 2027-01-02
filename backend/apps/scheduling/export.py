@@ -147,7 +147,13 @@ def _days_sheet(data: VersionOut, days: list[date], top: list[list[Cell | None]]
         for key, shifts in columns.items()
     }
     keys = sorted(
-        columns, key=lambda key: (key == OWN_HOURS, usual[key][0], polish_order(columns[key][0].position_name))
+        columns,
+        key=lambda key: (
+            key == OWN_HOURS,
+            *usual[key],
+            polish_order(key[0]),
+            polish_order(columns[key][0].position_name),
+        ),
     )
     cells: dict[tuple, list[VersionShiftOut]] = defaultdict(list)
     for shift in data.shifts:
