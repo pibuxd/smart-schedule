@@ -76,6 +76,7 @@ INFORMATION = tuple(
         services.CONFIRM_NOTE,
         services.RULES_GO_TO_AGREEMENTS,
         services.PREFERENCES_NOTE,
+        services.COUNTS_IN,
         services.ORDER_NOTE,
         services.KEPT_WHEN_ARRANGED,
         services.BACK_TO_THE_DRAFT,

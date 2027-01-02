@@ -212,8 +212,15 @@ def _unknown(ctx: TenantContext, name: str, locations: list[Location]) -> str:
     return f"Nie prowadzisz lokalu „{name.strip()[:80]}”. Twoje lokale: {listed}."
 
 
-def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes:
-    """Worker: what accepting the answer would change, per location. Saves nothing."""
+# "W każdym moim lokalu", "wszędzie", "we wszystkich": the model may list the names instead of `EVERYWHERE`.
+_EVERY_LOCATION = re.compile(
+    r"\bwszystki\w*\s+(?:\w+\s+)?lokal|\bka[zż]d\w+\s+(?:\w+\s+)?lokal|\bwsz[eę]dzie\b|^\W*(?:we?\s+|dla\s+)?wszystki\w*\W*$",
+    re.I,
+)
+
+
+def check(ctx: TenantContext | None, answers: list[llm.CompanyRules], text: str = "") -> Changes:
+    """Worker: what accepting the answer would change, per location. Saves nothing. `text`: the manager's message."""
     from apps.assistant.services import MAX_ACTIONS, _changed_items, checked_rule_changes
     from apps.rules.api import RulesIn, _clean_items, _location_preview
 
@@ -241,6 +248,7 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
             handover[pk] = by_id[pk].handover_without_approval
 
     named: list[str] = []  # the locations the plan is about, in the order they were named
+    sources: set[str] = set()  # and those it copies from
     for answer in answers:
         source = readings._lookup(answer.copy_from, ids)
         if answer.copy_from.strip() and source is None:
@@ -258,6 +266,7 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
             out.refuse("Nie wiem, w których lokalach zmienić zasady. Napisz ich nazwy albo „we wszystkich lokalach”.")
         if source:
             read(source)
+            sources.add(source)
         for pk in targets:
             read(pk)
             named.append(pk)
@@ -324,7 +333,9 @@ def check(ctx: TenantContext | None, answers: list[llm.CompanyRules]) -> Changes
         hard = {i.is_hard for pk, codes in changed.items() for i in wanted[pk] if i.enabled and i.code in codes}
         saved = SAVED_NOTE + (SOFT_RULES_NOTE if False in hard else "") + (STRICT_RULES_NOTE if True in hard else "")
         out.notes = [saved, *out.notes, *_warnings(ctx, by_id, before, wanted, changed)]
-        everywhere = any(name.strip() == EVERYWHERE for answer in answers for name in answer.locations)
+        everywhere = any(name.strip() == EVERYWHERE for answer in answers for name in answer.locations) or bool(
+            len({*named, *sources}) == len(locations) and _EVERY_LOCATION.search(text)
+        )
         if everywhere and ctx.qs(Location).filter(archived_at__isnull=True).count() > len(locations):
             # A manager's "wszędzie" is narrower than the company: the plan says which locations it means.
             out.notes.insert(1, ONLY_YOURS.format(names=", ".join(location.name for location in locations)))

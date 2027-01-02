@@ -2450,7 +2450,24 @@ Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
    ma skąd wziąć, `NO_VERIFIED_DATA`. Inne liczby i godziny tylko odsyłają do modelu, nigdy nie zastępują odpowiedzi.
    Pytania ogólne nie wymagają odczytu. Odpowiedź wysłana razem z odczytami czeka na ich wyniki.
    Kwota w nazwie odczytanej rzeczy (dodatek „Noc 6 zł”) nie jest twierdzeniem o pieniądzach, gdy odpowiedź cytuje tę
-   nazwę dosłownie (`ReadEvidence.names`); ta sama kwota podana poza nazwą dalej wymaga danych. Gdy odpowiedź z
+   nazwę dosłownie (`ReadEvidence.names`); ta sama kwota podana poza nazwą dalej wymaga danych. Gdy obok stoi kwota
+   potwierdzona w danych, wystarczy też nazwa skrócona albo w innych znakach i zdanie o samej nazwie
+   (`_amounts_of_names`: „6 zł za godzinę, w nazwie ma dopisek o 99 zł”). Kwota znana tylko z nazwy wraca do modelu z
+   własnym powodem (`IN_A_NAME`). Godziny dodatku liczą się jako odczytane, więc „8 godzin, do 48 zł za noc” przechodzi.
+   Gdy i druga odpowiedź o dodatkach albo stawkach nie zgadza się z `pay_settings`, zamiast odmowy kierownik dostaje
+   ich listę od aplikacji (`pay_lists`, `_own_list`), a pytanie o zarobek dalej kończy się odmową.
+   Liczby próśb liczy aplikacja (`counts.py`): `period_requests` oddaje je gotowe (`counts`: wszystkie, odczytane,
+   czekające na przeczytanie). Odpowiedź z inną liczbą albo z listą, na której kogoś brakuje, wraca do modelu raz z
+   prawdziwymi liczbami i nazwiskami. Gdy liczba dalej jest zła, a także od razu w odpowiedzi nad planem, zdanie z nią
+   zastępuje zdanie aplikacji (`right_requests`: „Wszystkich próśb jest 5 (odczytane: 3, czekają na przeczytanie:
+   2):”), o ile model czytał jeden okres i nie chodzi o jedną osobę. Liczba osób mniejsza niż lista pod nią wraca raz
+   (`counts.miscounted`; liczby jednego zdania się sumują, więc „3 prośby odczytane i 2 czekające” nad pięcioma
+   pozycjami jest w porządku).
+   Nazwa przycisku „Popraw grafik” przechodzi tylko wtedy, gdy ten przycisk jest na ekranie (`draft_button.py`): przy
+   szkicu nad grafikiem, o którym mowa, model dostaje odpowiedź raz z powrotem, a potem znika samo polecenie
+   naciśnięcia go, a gdy tak się nie da, całe zdanie, i aplikacja dopisuje, że szkic już jest i którym przyciskiem
+   go zmienić, jeśli usunięte zdanie taki nazywało („Usuń miejsce”, `IN_A_DRAFT`). Liczbę i rzeczownik uzgadnia na
+   końcu `services.right_words` („są 5 prośby” → „jest 5 próśb”). Gdy odpowiedź z
    „Historii zmian” nazywa zasadę „bez wyjątków”, a najnowszy odczytany wpis tej zasady tego nie mówi
    (`_strict_by_mistake`), model dostaje ją raz z powrotem (`NOT_STRICT`): to, czy zasada ma wyjątki, różni się
    między lokalami.
@@ -2497,6 +2514,11 @@ Zakres: spec.md, „Asystent”. Tylko backend, bez zmian w API i bez migracji.
    - `readings.weekdays_in_ranges` (prośby pracownika i polecenia kierownika): dni tygodnia obok zakresu, który jest
      całym miesiącem albo mieści wszystkie takie dni okresu, znaczą „te dni w tym zakresie”. „Anna w lutym bez niedziel”
      to niedziele lutego, a nie niedziele i cały luty. Krótszy zakres obok dni tygodnia dalej się z nimi sumuje.
+   - `services._month_as_written`: polecenie o osobie z jednym nazwanym miesiącem („ranne zmiany w lutym”) i bez dni
+     dostaje dni tego miesiąca, od dzisiaj, chyba że ustalenia są właśnie na niego. Przy ustaleniach na inny okres plan
+     mówi, że te dni są spoza niego, zamiast zmieniać tamten grafik. Gdy okres ustaleń nie ma jeszcze wersji, skutek
+     liczy się na najnowszym grafiku lokalu, więc uwaga `COUNTS_IN` nazywa okres polecenia. W wiadomości z kilku zdań
+     miesiąc dotyczy osoby nazwanej w tym samym zdaniu, a przy poleceniu ułożenia grafiku jest miesiącem tego grafiku.
    - `services._one_month_only`: „w lutym…” bez „na stałe”, „zawsze” i podobnych (`LASTING_WORDS`) nie jest na stałe.
    - `chce_pracowac` ze zmianą i bez dni staje się `typ_zmiany` z `rather` (chętniej ta zmiana).
    - `_kept_from_the_manager`: gdy odpowiedź mówi, że nie przekazuje wiadomości kierownikowi (`NOT_PASSED_ON`), nic
@@ -2942,8 +2964,10 @@ Zakres: spec.md, „Strona główna z logowaniem”.
    przy 401 zostawia `/` w spokoju. `useSession` przy ponownym pytaniu trzyma „niezalogowany”, żeby formularz nie znikał. Krok kodu i „Załóż firmę” są dalej osobnymi ekranami.
    E-mail i telefon w stopce są w `features/legal/operator.ts`; `/grafik-pracy` ma je wpisane w HTML, a zgodność sprawdza
    `src/index-html.test.ts`.
-2. **Zrzuty** w `features/home/images/` (WebP, 2x) są z aplikacji na danych `seed_demo`: grafik kierownika (1190×720 px)
-   jego wycinek na telefon (dzień i dwie pierwsze zmiany) i trzy ekrany telefonu tej samej wielkości (390×536 px). Po zmianie wyglądu tych ekranów trzeba je zrobić od nowa.
+2. **Zrzuty** w `features/home/images/` (WebP, 2x) są z aplikacji na danych `seed_demo`: grafik kierownika w widoku
+   „Tabela” (1240×800 px z okna o szerokości 1440 px), jego wycinek na telefon (480×500 px: dzień i dwie pierwsze zmiany)
+   i trzy ekrany telefonu tej samej wielkości (390×560 px). Zapisane bez strat w 160 kolorach: litery są ostre, a pliki
+   mniejsze niż ze stratami. Po zmianie wyglądu tych ekranów trzeba je zrobić od nowa.
 3. **`/grafik-pracy`**: `frontend/grafik-pracy.html`, drugie wejście Vite (`build.rollupOptions.input`), sam HTML z klasami
    Tailwinda i `src/public-page.css`. Caddy szuka `{path}.html`, zanim odda aplikację. Wybrane zamiast renderowania
    aplikacji na serwerze: nic nowego w stosie, a treść jest w źródle strony.
@@ -3182,6 +3206,9 @@ Spec: „Kierownik zmienia dyspozycje pracowników” i „Asystent kierownika�
    wycina `readings.windows_left`, ale dnia, który jest już „nie mogę”, nie otwiera. „Chętnie” przy samym „może tylko”
    wraca na „mogę” (`ONLY_CAN`, `GLADLY`). Dni, które minęły, dalsze niż rok i ułożone przez innego kierownika są pominięte
    z dopiskiem. Nieznana osoba, niezrozumiałe dni albo godziny blokują cały plan.
+   Gdy kierownik napisał w poprzedniej wiadomości, że ktoś zachorował albo nie przyjdzie, a teraz wybiera tylko
+   zastępstwo („To wpisz Martę”), aplikacja sama dodaje do planu „nie mogę” zastępowanej osoby w dniu tej zmiany
+   (`absent_before`). Nie robi tego, gdy model zmienia dni tej osoby albo wiadomość mówiła o innym dniu.
 3. **Plan** ma `availability`: osoba, dni do zapisania (tylko te, które się zmienią), `seen` (co było w nich przy
    przygotowaniu) i okres, dla którego zapisać komplet. Kierownik widzi linie „Zmienię dyspozycje: …”; ponad 7 równych dni
    tygodnia to jedno zdanie, także gdy brakuje w nich do 3 dni (`days_words`: „w środy od … do … (51 dni, bez śr. 20.01)”).
@@ -3770,7 +3797,10 @@ Dziesięć prawdziwych poleceń kierownika sprawdzono na asystencie; tu jest to,
    (`people=-1` = bez liczby, `more` = o ile więcej). Resztę znajduje aplikacja albo pyta, podając obecne liczby. Plan pamięta
    obsadę każdej daty (`before`); inna przy zatwierdzeniu to 409. Dopisek o ułożonym grafiku (`about_schedules`) nie
    pojawia się dla okresu, który ten sam plan układa. Wskazuje przycisk „Grafiku” zgodny ze zmianą: „Dodaj miejsce”
-   przy większej obsadzie (`ONE_MORE`), „Usuń miejsce” przy mniejszej (`ONE_LESS`), żadnego przy samych godzinach. Otwarcie zamkniętego dnia usuwa go tak jak ekran
+   przy większej obsadzie (`ONE_MORE`), „Usuń miejsce” przy mniejszej (`ONE_LESS`), żadnego przy samych godzinach. Przy
+   opublikowanym grafiku bez szkicu nad nim dodaje, że najpierw trzeba nacisnąć „Popraw grafik” (`CORRECT_FIRST`).
+   Powód zamknięcia, którego model nie podał, to nazwa święta, gdy kierownik ją napisał („W Wielkanoc 28 marca…”,
+   `_holiday_named`). Otwarcie zamkniętego dnia usuwa go tak jak ekran
    (`staffing.deleting.delete_closure`, `via="assistant"`), więc przez 24 godziny czeka w „Usunięte” ([96](#s96)).
    Testy: `tests/test_assistant_location_days.py`.
 5. **Której zmiany dotyczą godziny** (`which_shift.py`). Puste `HoursSet.date`, albo dzień, którego nie ma ani w wiadomości,
@@ -3819,7 +3849,7 @@ wchodzi pięć zabezpieczeń, każde osobno. O dostępie decyduje zawsze serwer,
    aplikacja pokażą je same. Testy: `tests/test_assistant_sensitive.py`, `Assistant.test.tsx`, `manager_chat_test.dart`.
    Odpowiedź modelu nie odsyła do przycisku, którego plan nie ma: zdanie o przycisku planu, którego wpis nie czeka,
    odpada (`services._without_missing_buttons`), a gdy aplikacja nikogo nie zaprosi, odpadają też zdania modelu
-   o zaproszeniu (`_without_inviting`) i zostają uwagi z powodem.
+   o zaproszeniu i o osobach z listy (`_without_inviting`) i zostają uwagi z powodem.
    Telefon trzyma starszą aplikację jeszcze długo po zmianie serwera, a wersja sprzed tych przycisków nie pokazuje ani
    ich, ani wpisów. Aplikacja mówi więc w nagłówku `X-Grafikomat-Shows`, co umie pokazać (`confirm`), a serwer pyta
    `native.app_shows`: wersja, która tego słowa nie podaje, dostaje zamiast uwagi o przycisku zdanie z samą zmianą i
@@ -3991,7 +4021,8 @@ modelu: `PART=8` (rozmowy L10 i L16–L19) i `PART=13` (rozmowy N1–N9, [79](#s
    jego nazwę tak, jak ją napisano, a aplikacja odpowiada, że kierownik go nie prowadzi (z listy model nie wie, czy firma
    ma taki lokal, i w próbie z 1.01.2027 pisał, że go nie ma). `apply` szuka lokali planu znowu wśród `managed_locations`: lokal,
    którym osoba przestała kierować, to 403 (`NOT_YOURS`) i brak zmian. Gdy „wszystkie lokale” kierownika to mniej niż
-   lokale firmy, plan dopisuje, których dotyczy (`ONLY_YOURS`). Zasad grupy asystent dalej nie zmienia: lokal dostaje
+   lokale firmy, plan dopisuje, których dotyczy (`ONLY_YOURS`), także gdy model zamiast `*` wymienił nazwy
+   (`_EVERY_LOCATION` w słowach kierownika). Zasad grupy asystent dalej nie zmienia: lokal dostaje
    własne ustawienie. Wpis w „Historii zmian” powstaje jak po zmianie na ekranie; powiadomienie dostają kierownicy
    lokalu tylko wtedy, gdy zmienił właściciel albo zespół ([91](#s91)).
 4. **Odczyt.** Kierownik kilku lokali dostaje `OWNER_TOOLS` z nazwami swoich lokali: ustawienia, zasady, okresy,
@@ -4351,7 +4382,8 @@ a każde usunięcie ma własny przycisk ([90](#s90)). Spec: „Asystent kierowni
    Przywracanie wybiera tak samo. `draft` wymaga szkicu jako najnowszej wersji i nigdy nie sięga po opublikowany grafik, także gdy model
    poda `schedule` przy słowie „szkic”. Gdy nad opublikowanym grafikiem jest szkic, a kierownik nie pisał o samym szkicu
    („usuń wszystkie grafiki na styczeń”), zdanie mówi, jak potem usunąć opublikowany (`PUBLISHED_LATER`).
-   `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim.
+   `schedule` wymaga opublikowanego okresu bez szkicu poprawek nad nim (`DRAFT_ABOVE`). Gdy ta sama wiadomość usuwa
+   też ten szkic albo mówi o wszystkich grafikach, plan usuwa szkic, a o opublikowanym mówi tylko to zdanie.
 5. **Osoba.** Te same prawa co „Usuń z lokalu”: `removal.may_remove`, z niewysłaną odpowiedzią na zaproszenie liczoną
    jak w `remove_from_location`. Siebie nikt tu nie usuwa.
 6. **Zapis.** Wiersze `removals` i `restores` w `ACTIONS` mają `button`, więc „Zatwierdź zmiany” ich nie rusza.
@@ -4526,12 +4558,13 @@ i z tokenów z `styles/tokens.css`. Kolor, rozmiar pisma, promień albo cień wp
 | zdanie od programu | `Note` z `tone` | `info` wyjaśnia, `warn` ostrzega, `error` mówi, co się nie udało, `done` co już załatwione; `action` to przycisk na końcu |
 | błąd pod polem albo przyciskiem | `InlineError` | czyta go od razu czytnik ekranu |
 | odpowiedź na ważne stuknięcie | `Slip` | `word` z kropką, w środku jeden fakt, `more` to, co zostało do zrobienia; `onClose` daje „Zamknij”, `attached` odrywa odcinek od kartki nad nim |
-| stan rzeczy w kilku słowach | `Tag` z `tone` | `fact` informacja, `wait` czeka, `done` gotowe, `problem` kłopot; stan grafiku bierze kolor ze `STATUS_TONE` (`manager/words.ts`) |
+| stan rzeczy w kilku słowach | `Tag` z `tone` | `fact` informacja, `wait` czeka, `done` gotowe, `problem` kłopot; stan grafiku bierze kolor ze `STATUS_TONE` (`manager/words.ts`); `quiet` to mniejsza etykieta przy wielu rzeczach naraz (stanowisko w grafiku) |
 | że coś trwa albo nic jeszcze nie ma | `Loading`, `EmptyState` | kwadraciki znaku (`MarkSquares`) są w środku |
 | ile zostało z krótkiego odliczania | `MarkSquares filled={n}` | sześć stojących kwadracików, `n` pełnych; słowa obok mówią resztę |
 | szeroką tabelę | `TableSheet` | przyklejony nagłówek, przewijanie w środku dopiero, gdy się nie mieści ([110](#s110)) |
 | ile osób z ilu | `PeopleSquares` | kwadrat na osobę, od 31 osób pasek; te same liczby zawsze stoją słowami obok |
 | kilka czynności pod jednym przyciskiem | `Menu` | nazwa mówi, co je łączy („Ułóż ponownie”); `hint` to jedno zdanie, `danger` usuwa; wybór wartości z listy to `Select` |
+| to samo na dwa sposoby | `ViewSwitch` | „Tabela” i „Ludzie i godziny”, „Cały miesiąc” i „Tygodnie” |
 | wybór z kilku | `.choice` na przycisku albo etykiecie z polem | wybrany zostaje wciśnięty; klasa elementu ustala tylko rozmiar i układ |
 | bilet | `Perforation`, `.torn-edge` | linia odrywania i ząbki pod czarnym paskiem („Najbliższa zmiana”); kartka bez odstępu po bokach i bez `overflow-hidden` |
 | wiersz listy, który się otwiera i zaczyna od daty | `Disclosure boxed chevronAtEnd` | strzałka stoi na końcu wiersza, więc daty są jedna pod drugą |
@@ -4723,6 +4756,19 @@ taka obsada i co jeszcze można zrobić, jest zwinięte pod listą.
   rogu (`absolute`), a legenda osoby zasłania resztę legendy zamiast dodać wiersz.
 - Pasek dni i nagłówki są przyklejone (`--ribbon`). Zmierzone w Chromium, 296 zmian, 1440×900: przewijanie i
   przeciąganie mają medianę klatki 16,7 ms, tak jak przed przebudową.
+- **Dwa widoki na próbę** (spec.md, „Dwa widoki grafiku”). `ScheduleGrid` trzyma wszystko, co się w grafiku dzieje (przeciąganie,
+  karta, prowadzenie do braków), a rysuje go `ScheduleTable` albo `SchedulePeople`. Wybór pamięta `useScheduleView`
+  (`schedule-view.ts`, `localStorage`). Wiersz dnia jest wspólny (`ScheduleDay.tsx`), kafelek też: `ShiftChip` z `usual` mówi tylko
+  inne godziny niż nagłówek, a bez niego zawsze swoje. Żeby usunąć jeden widok, wystarczy skasować jego plik, przełącznik
+  i drugą połowę `ShiftChip`.
+- **Tabela**: `columnGroups` łączy sąsiednie kolumny o tej samej nazwie i godzinach pod jednym nagłówkiem. Kolejność kolumn
+  (początek, koniec, nazwa, stanowisko) jest taka sama w pliku Excela (`export.py`). Czytnik ekranu czyta w każdej kolumnie pełną
+  nazwę.
+- **Ludzie i godziny** (`schedule-people.ts`): kolejność w dniu zależy tylko od godzin i stanowisk, więc zamiana osób niczego nie
+  przesuwa. `peopleColumns` wybiera jeden podział na rano i popołudnie dla całego okresu: wszyscy w jednym rzędzie, gdy się mieszczą (do
+  ośmiu na najszerszej stronie), inaczej podział, przy którym dni są najniższe. Popołudnie zaczyna się więc zawsze w tym samym
+  miejscu. Tydzień przy 1440 px szerokości: dla 11 osób dziennie 1152 px wysokości, a w tabeli 915 px; dla 6 osób tyle
+  samo (615 i 613 px).
 
 **5. Układanie i publikacja.** `RunProgress` bierze zegar z `GenerationRunOut.started_at`, a liczby z `facts`, więc wraca do
 nich po przejściu na inny ekran. `DoneSlip` mówi tylko to, co odpowiedział serwer (`PublishedOut`, wynik układania). Należy do
@@ -4735,7 +4781,7 @@ poprawka opublikowanego grafiku to zawsze `CORRECTION_WAITS` („Poprawki czekaj
 ekranach składa `periodOptions`.
 
 **7. Testy.** `ScheduleWork.test.tsx` (klawisze, droga, panel, układanie, odcinek), `verdict.test.ts`, `schedule-leading.test.ts`,
-`ArrangeWays.test.tsx`, `ShiftChip.test.tsx`, `menu.test.tsx`. Dane wspólne: `schedule-test-data.ts`; menu w testach otwierają
+`schedule-people.test.ts`, `ArrangeWays.test.tsx`, `ShiftChip.test.tsx`, `menu.test.tsx`. Dane wspólne: `schedule-test-data.ts`; menu w testach otwierają
 `openMenu` i `chooseFromMenu` (`src/test/menu.ts`).
 
 Założenia:

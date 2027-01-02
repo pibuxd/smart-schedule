@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { VersionShiftOut } from '../../api/generated/model'
-import { buildGrid, OWN_HOURS_COLUMN, percent, swapChanges } from './schedule-grid'
+import { buildGrid, columnGroups, OWN_HOURS_COLUMN, percent, swapChanges } from './schedule-grid'
 
 function shift(id: string, date: string, start: string, end: string, type: string, position = 'p1'): VersionShiftOut {
   return {
@@ -65,6 +65,26 @@ describe('buildGrid', () => {
     expect(rows[0].cells[OWN_HOURS_COLUMN].map((s) => s.id)).toEqual(['a', 'b'])
     // No column without such a shift.
     expect(buildGrid(shifts.slice(3), '2026-12-01', '2026-12-01').columns).toHaveLength(1)
+  })
+})
+
+describe('columnGroups', () => {
+  it('gives the positions of one kind of shift a heading together, also next to another kind at the same hours', () => {
+    const { columns } = buildGrid(
+      [
+        shift('a', '2026-12-01', '06:00', '14:00', 'Ranna', 'p1'),
+        shift('b', '2026-12-01', '06:00', '14:00', 'Ranna', 'p2'),
+        shift('c', '2026-12-01', '06:00', '14:00', 'Dostawy', 'p1'),
+        shift('d', '2026-12-01', '06:00', '12:00', 'Ranna krótka', 'p1'),
+      ],
+      '2026-12-01',
+      '2026-12-01',
+    )
+    expect(columnGroups(columns).map((group) => group.map((c) => `${c.shiftTypeName} ${c.positionName}`))).toEqual([
+      ['Ranna krótka Sprzedawca'],
+      ['Dostawy Sprzedawca'],
+      ['Ranna Piekarz', 'Ranna Sprzedawca'],
+    ])
   })
 })
 

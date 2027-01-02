@@ -193,6 +193,25 @@ def test_words_of_a_reply_are_the_apps_own():
     assert services.right_words(said) == right
 
 
+@pytest.mark.parametrize(
+    ("said", "right"),
+    [
+        # 16 answers of 20 in the try-out of 2.01.2027.
+        ("Na luty są 5 prośby: 3 odczytane i 2 czekają.", "Na luty jest 5 próśb: 3 odczytane i 2 czekają."),
+        ("Są 5 odczytane prośby.", "Jest 5 odczytanych próśb."),
+        ("Na luty: 12 prośby.", "Na luty: 12 próśb."),
+        ("W sobotę są 7 osoby i 1 wolne miejsce.", "W sobotę jest 7 osób i 1 wolne miejsce."),
+        ("Chce wziąć change Marty Kowalczyk.", "Chce wziąć zmianę Marty Kowalczyk."),
+        # Right as they are, or a date.
+        ("Są 3 prośby, 22 osoby i 1 prośba.", "Są 3 prośby, 22 osoby i 1 prośba."),
+        ("Jest 5 próśb od 5 osób.", "Jest 5 próśb od 5 osób."),
+        ("W dniu 5.02 zmiany są trzy, 06:05 zmiany nie ma, a dnia 5 zmiany są dwie.",) * 2,
+    ],
+)
+def test_a_number_and_its_noun_agree(said, right):
+    assert services.right_words(said) == right
+
+
 def test_advice_about_the_rules_of_the_location_stays():
     advice = "Stały limit zapiszesz w „Zasadach” lokalu."
     assert services.SAVED_IN_RULES.sub("", advice) == advice

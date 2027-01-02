@@ -1917,7 +1917,17 @@ def screen_line(period: SchedulePeriod | None) -> str:
 
 def run_command(command_id: str, today: date | None = None) -> str:
     """Worker: ask the assistant, check its plan and save it for the manager to accept. Safe to run twice."""
-    from apps.assistant import claims, companywide, leaves, location_days, own, rates, removals, supplements
+    from apps.assistant import (
+        claims,
+        companywide,
+        draft_button,
+        leaves,
+        location_days,
+        own,
+        rates,
+        removals,
+        supplements,
+    )
 
     command = (
         AssistantCommand.objects.select_related(
@@ -1987,6 +1997,7 @@ def run_command(command_id: str, today: date | None = None) -> str:
         if toolbox is not None:
             toolbox.check = lambda plan: (
                 tools.check_answer(toolbox, plan.answer_source, plan.reply, command.text, context).problem
+                or draft_button.problem(command.location, plan.reply, command.text, command.screen_period, today)
                 if _only_replies(plan)
                 else ""
             )
@@ -2078,6 +2089,12 @@ def run_command(command_id: str, today: date | None = None) -> str:
                 )
         if plan.get("informational") and plan.get("reply") and toolbox and _only_replies(answer):
             plan["reply"] = tools.verified_answer(toolbox, answer.answer_source, plan["reply"], command.text, context)
+        if plan.get("reply"):
+            if toolbox is not None:
+                plan["reply"] = tools.right_requests(toolbox, plan["reply"], command.text)
+            plan["reply"] = draft_button.without(
+                command.location, plan["reply"], command.text, command.screen_period, today
+            )
         for key in ("reply", "question"):
             if plan.get(key):
                 plan[key] = right_words(tools.right_weekdays(plan[key], today))
@@ -2135,9 +2152,7 @@ def _number_param(code: str) -> str | None:
 
 # Like the availability calendar: an instruction about days further ahead is most likely a wrong year.
 MAX_DAYS_AHEAD = 366
-BLOCKED_REPLY = (
-    "Nie mogę zapisać tego planu. Sprawdź uwagi poniżej i napisz polecenie jeszcze raz. Nic się nie zmieniło."
-)
+BLOCKED_REPLY = "Nie mogę tego zapisać. Powód jest niżej. Nic się nie zmieniło."
 CHANGES_REPLY = "Proponuję zmiany wymienione niżej. Zapiszę je dopiero, gdy je zatwierdzisz."
 NO_INVITES_REPLY = "Nikogo nowego nie zaproszę. Powód jest niżej."
 
@@ -2246,23 +2261,46 @@ _WORDS = (
         ),
         r"\1",
     ),
+    # A field's name from the data in the middle of a sentence: "chce wziąć change Marty" (try-out of 2.01.2027).
+    (re.compile(r"\b(wzi[ąę]\w+|weźmie|bierze|przej[ąęm]\w+|odda\w*)\s+change\b", re.I), r"\1 zmianę"),
 )
+_OF_MANY = {"prośby": "próśb", "osoby": "osób", "zmiany": "zmian", "miejsca": "miejsc", "godziny": "godzin"}
+# "są 5 prośby", "są 5 odczytane prośby"; without the verb only requests: "1.02, 5 zmiany" may be a date.
+_MANY = re.compile(
+    rf"(?<![\d.,:–-])\b(?P<verb>są\s+)?(?P<number>\d{{1,3}})(?P<kind>\s+[^\W\d_]+[nw]e)?\s+(?P<noun>{'|'.join(_OF_MANY)})\b",
+    re.I,
+)
+
+
+def _number_and_noun(match: re.Match) -> str:
+    """ "są 5 prośby" → "jest 5 próśb" (16 answers of 20 in the try-out of 2.01.2027)."""
+    number = int(match["number"])
+    few = number % 10 in (2, 3, 4) and number % 100 not in (12, 13, 14)
+    noun = match["noun"].casefold()
+    if few or number == 1 or not (match["verb"] or noun == "prośby"):
+        return match.group()
+    verb = ("Jest " if match["verb"][0] == "S" else "jest ") if match["verb"] else ""
+    kind = f"{match['kind'][:-1]}ych" if match["kind"] else ""
+    return f"{verb}{number}{kind} {_OF_MANY[noun]}"
 
 
 def right_words(text: str) -> str:
     for pattern, words in _WORDS:
         text = pattern.sub(words, text)
-    return text
+    return _MANY.sub(_number_and_noun, text)
 
 
-_INVITING = re.compile(r"\bzapro(?:s|ś)|\bzaprasz|\bSMS", re.I)
+_INVITING = re.compile(
+    r"\bzapro(?:s|ś)|\bzaprasz|\bSMS|\bznala[zź]\w*\b[^.]*\b(?:os[oó]b|list|plik)|\bpomi(?:ną|nę|ja)\w*", re.I
+)
 
 
-def _without_inviting(reply: str) -> str:
+def _without_inviting(reply: str, left_out: tuple[str, ...] = ()) -> str:
     """The model's sentences without those about an invitation, for a plan that invites nobody: "Zaproszenie
     kierownika ma w planie własny przycisk „Zaproś kierownika”" stood over a plan without that button, because only
-    the owner invites a manager (try-out of 1.01.2027, 3 times of 3). The notes say who was left out and why."""
-    return readings.kept(reply, lambda x: not _INVITING.search(x))
+    the owner invites a manager (try-out of 1.01.2027, 3 times of 3). The notes say who was left out and why, so the
+    sentences about the people of the list go too: "Znalazłem 1 osobę: Olek Próbny. Niczego nie pominąłem.\""""
+    return readings.kept(reply, lambda x: not _INVITING.search(x) and not any(name in x for name in left_out))
 
 
 def _without_missing_buttons(reply: str, shown: set[str]) -> str:
@@ -2904,6 +2942,8 @@ def check_plan(
         vacation = leaves.check(inviter, location, answer, people, today, leave_asked)
     if answer.shift_changes and inviter is not None:
         moves = shifts.check(inviter, location, answer.shift_changes, people, today)
+        days_off = calendars.absent_before(moves.freed, answer.availability_changes, people, written or [])
+        answer.availability_changes = [*answer.availability_changes, *days_off]
     first_ask = collecting.Asking()
     if inviter is not None:
         named = answer.remind_availability
@@ -2927,6 +2967,9 @@ def check_plan(
         )
     skipped = marks.skipped
     switched_off = _people(location, active=False) if answer.new_instructions else {}
+    # "Ułóż grafik na marzec, Anna i Kasia osobno": the month is that of the schedule, which has its own check.
+    dated = answer.arrange != "no" or any(new.dates for new in answer.new_instructions)
+    month, about = ([], "") if dated else _month_as_written(text, period, today)
     for new in answer.new_instructions[:MAX_ACTIONS]:
         employee = readings.find_person(new.person, people)
         off = [
@@ -2952,6 +2995,9 @@ def check_plan(
             .values_list("name", "pk")
         )
         if new.type != "wolne_weekendy":
+            if month and (not about or tools._is_about(new.person, about)):
+                new.dates = [day for day in month if not new.weekdays or _weekday_of(day) in new.weekdays]
+                new.weekdays = []
             new.dates, new.weekdays = readings.weekdays_in_ranges(
                 new.dates, new.weekdays, (period.start, period.end) if period is not None else None
             )
@@ -3111,8 +3157,8 @@ def check_plan(
     already += moves.already
     shift_changes, remind, ask = moves.entries, reminder.entry, first_ask.entry
     decided, leave_entries = handovers.entries, vacation.entries
-    everywhere = companywide.check(inviter, settings.company_rules if settings else [])
-    dates = location_days.check(inviter, location, settings, today) if inviter else location_days.Changes()
+    everywhere = companywide.check(inviter, settings.company_rules if settings else [], text)
+    dates = location_days.check(inviter, location, settings, today, text) if inviter else location_days.Changes()
     # Who may change "Zasady" for good is the app's decision. The settings part says only that the message is about
     # them (`about_rules`); whatever else it answered or asked, somebody without the right hears the refusal, and a
     # message about something else (the staffing of every week) never does (try-out of 1.01.2027).
@@ -3301,6 +3347,9 @@ def check_plan(
                 else " Dyspozycje i gotowy grafik zostaną bez zmian."
             ),
         )
+        if period is not None and not arrange and not period.versions.exists():
+            # The effect next to it is counted on the newest schedule, which is of other months.
+            notes.insert(1, COUNTS_IN.format(period=_period_label(period)))
     if hours_changes or hours_decisions:
         notes.insert(0, HOURS_NOTE)
     if not asks:
@@ -3329,7 +3378,9 @@ def check_plan(
     said = [everyday, settings.reply.strip() if settings else "", about_pay]
     reply = without_phone_marks(readings.joined(*said))[:1500]
     if answer.invitations and not (invites or manager_invites):
-        reply = _without_inviting(reply)  # nobody is invited: the notes say why, and no button waits
+        # Nobody is invited: the notes say why, and no button waits.
+        listed = tuple(f"{row.first_name} {row.last_name}".strip() for row in answer.invitations if row.last_name)
+        reply = _without_inviting(reply, listed)
     reply = _without_missing_buttons(reply, {actions.button_of(action, entry) for action, entry in waiting})
     if rule_changes and not company_rules:
         reply = SAVED_IN_RULES.sub(r"\1w „Ustaleniach” okresu", reply)
@@ -3440,6 +3491,30 @@ def _places_of_removed(instructions: list[ManagerInstruction], removed: list[str
             places.setdefault(str(row.employee_id), []).append(number - gone)
             gone += 1
     return places
+
+
+def _month_as_written(text: str, period: SchedulePeriod | None, today: date) -> tuple[list[str], str]:
+    """(the days of the one month the manager names for an instruction, the sentence that names it when there are
+    more). "Uwzględnij prośbę Anny o ranne zmiany w lutym" came back without days, and the plan changed the schedule of
+    December and January (try-out of 1.01.2027). Nothing when the agreements are of that month anyway."""
+    from apps.assistant import calendars
+
+    named = _months_named(text)
+    if len({month for _, month in named}) != 1 or LASTING_WORDS.search(text):
+        return [], ""
+    if any(word not in ("w", "we", "na") for word, _ in named):
+        return [], ""
+    first, last = calendars._month(today, named[0][1])
+    inside = period is not None and first.replace(day=1) <= period.start and period.end <= last
+    if inside or first > today + timedelta(days=270):
+        return [], ""
+    parts = readings.sentences(text)
+    about = next((part for part in parts if tools.MONTH_WORD.search(part)), "")
+    return readings.day_range(first, last), about if len(parts) > 1 else ""
+
+
+def _weekday_of(day: str) -> int:
+    return date.fromisoformat(day).isoweekday()
 
 
 def _what_is_unknown(new: llm.NewInstruction, others: dict[str, str], shift_types: dict[str, str]) -> str:
@@ -3706,6 +3781,7 @@ def _personal_effects(sc, location, additions, removed, names, shift_names, peri
 ALREADY_SET = "To już jest ustawione: {what}."
 NOT_REMINDED = "Bez przypomnienia: {why}."
 PREFERENCES_NOTE = "Polecenia o osobach są preferencjami: generator spróbuje je spełnić, ale nie gwarantują przydziału."
+COUNTS_IN = "Polecenia z tego planu liczą się tylko przy układaniu grafiku na okres {period}."
 ORDER_NOTE = (
     "Polecenia mają kolejność: to wyżej wygrywa, gdy nie da się spełnić wszystkich. Kolejność możesz zmienić na "
     "liście poleceń."

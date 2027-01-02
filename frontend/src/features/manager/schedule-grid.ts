@@ -56,7 +56,14 @@ export function buildGrid(
     end: mostCommon(list.map((s) => s.end_time)),
   }))
   // Night shifts (ending the next morning) start late, so ordering by the start time keeps the day's order.
-  columns.sort((a, b) => a.start.localeCompare(b.start) || a.positionName.localeCompare(b.positionName, 'pl'))
+  // One kind of shift stays together, so its positions can share a heading. The Excel file has the same order (`export.py`).
+  columns.sort(
+    (a, b) =>
+      a.start.localeCompare(b.start) ||
+      a.end.localeCompare(b.end) ||
+      a.shiftTypeName.localeCompare(b.shiftTypeName, 'pl') ||
+      a.positionName.localeCompare(b.positionName, 'pl'),
+  )
   if (anyOwn) {
     columns.push({
       key: OWN_HOURS_COLUMN,
@@ -81,6 +88,18 @@ export function buildGrid(
     ;(row.cells[key] ??= []).push(shift)
   }
   return { columns, rows }
+}
+
+/** Neighbouring columns of one kind of shift in the same hours: one heading over the positions. */
+export function columnGroups(columns: GridColumn[]): GridColumn[][] {
+  const groups: GridColumn[][] = []
+  for (const column of columns) {
+    const last = groups.at(-1)
+    const same = last && (['shiftTypeName', 'start', 'end'] as const).every((part) => last[0][part] === column[part])
+    if (same) last.push(column)
+    else groups.push([column])
+  }
+  return groups
 }
 
 /** The changes for dropping the person of `from` onto `to`: a swap, or a move when `to` is empty. */

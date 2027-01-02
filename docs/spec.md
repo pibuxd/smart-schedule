@@ -655,6 +655,20 @@ Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzeni
   „Następny brak” w karcie prowadzi przez wszystkie braki bez zamykania jej.
 - **Poprawka, która czeka**, ma na każdym ekranie jeden znacznik: „Poprawki czekają na publikację”.
 
+### Dwa widoki grafiku
+
+Przyciski „Tabela” i „Ludzie i godziny” nad grafikiem zmieniają to, jak wygląda. Zmiany, znaki, przeciąganie osób i karta
+zmiany są w obu takie same. Wybór zostaje w tej przeglądarce. To próba na prawdziwych grafikach (decyzja z 2.01.2027):
+po niej zostaje jeden widok.
+
+- **Tabela**: dni w wierszach, zmiany w kolumnach. W nagłówku na górze są duże godziny, pod nimi nazwa zmiany, a stanowisko
+  w etykiecie. Ta sama zmiana z kilkoma stanowiskami ma wspólny nagłówek. Gdy lokal układa jedno stanowisko, etykiet nie ma.
+- **Ludzie i godziny**: każdy dzień to wiersz osób, od zaczynającej najwcześniej do zaczynającej najpóźniej. Po lewej
+  stronie są zmiany, które zaczynają się przed 12:00, po prawej pozostałe. Kafelek mówi godziny i osobę. Nazwa zmiany jest
+  dopiero w karcie zmiany. Stanowisko jest na kafelku tylko wtedy, gdy jest inne niż najczęstsze, a które jest
+  najczęstsze, mówi zdanie nad grafikiem. Gdy żadne stanowisko nie ma choćby połowy zmian, kafelki mają je wszystkie.
+  Zmiana bez obsady zawsze mówi, kogo brakuje.
+
 ### Zmienianie i publikowanie
 
 - Kierownik przeciąga osobę na inną zmianę albo wybiera ją w karcie zmiany. Wynik sprawdzenia widać na żywo. Po wybraniu
@@ -663,7 +677,7 @@ Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzeni
   nowego rodzaju zmiany w ustawieniach lokalu”). W szkicu:
   - **„Dodaj zmianę”** wpisuje osobę (albo puste miejsce) na dowolny dzień okresu, także miniony, w dowolnych godzinach i na
     dowolne stanowisko lokalu, które ta osoba ma. „+ Zmiana” przy dniu otwiera to samo okno z tym dniem. Takie zmiany są
-    w ostatniej kolumnie „Inne godziny”, którą widać dopiero, gdy jakaś jest. Zmiana może kończyć się następnego dnia.
+    w ostatniej kolumnie tabeli „Inne godziny”, którą widać dopiero, gdy jakaś jest. Zmiana może kończyć się następnego dnia.
   - **„Zmień godziny”** w karcie zmiany zmienia godziny jednego miejsca tego dnia. Reszta tej zmiany i ustawienia lokalu
     zostają bez zmian.
   - Jedno i drugie zostaje po „Ułóż od nowa”, razem z osobą. Puste miejsce w innych godzinach generator próbuje obsadzić.
@@ -1047,6 +1061,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   - Po zdjęciu osoby miejsce zostaje puste i czeka na kogoś innego.
   - Na „daj Ani wolne w piątek”, gdy Ania ma wtedy zmianę w ułożonym grafiku, asystent wymienia osoby, które mogą za nią
     wejść, i pyta, kogo wpisać, czy zdjąć ją bez zastępstwa.
+  - Gdy kierownik pisze, że ktoś zachorował, i dopiero w następnej wiadomości wybiera zastępstwo („To wpisz Martę”),
+    plan zaznacza też chorej osobie „nie mogę” w tym dniu.
 - **Prośba o dyspozycje** („poproś o dyspozycje na luty, termin do 20 stycznia”) to to samo co „Poproś o dyspozycje”. Gdy nie
   ma jeszcze takiego okresu, asystent go doda. Plan podaje daty okresu, termin i liczbę osób, które dostaną prośbę.
   Bez podanego terminu proponuje zwykły termin lokalu. Gdy prośba już była, przypomina tylko tym, którzy nie wysłali.
@@ -1087,6 +1103,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   - Lokal w grupie dostaje własną zasadę tylko tam, gdzie ma być inaczej niż w grupie.
 - Nowa liczba w wyłączonej zasadzie ją włącza. Poprawione polecenie zostaje na swoim miejscu. To samo polecenie nie zapisuje
   się dwa razy.
+- Polecenie z nazwą miesiąca („w lutym tylko ranne”) dotyczy dni tego miesiąca. Gdy rozmowa jest o innym okresie, plan mówi, że te
+  dni są poza nim, i nic nie zmienia. Gdy na okres rozmowy nie ma jeszcze grafiku, plan mówi, przy którym okresie polecenie się
+  liczy, bo skutek pokazuje na ostatnim grafiku.
 - Kierownik może dodać plik CSV, XLSX albo PDF z listą osób. Numery telefonów z pliku i z wiadomości nie trafiają do modelu.
 
 ## Ustalenia asystenta na okres grafiku
@@ -1111,6 +1130,10 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   („kto pracuje jutro w Bibicach?”). Numery telefonów i kont nie trafiają do modelu.
 - **Sumy liczy aplikacja, nie model**: godziny i wypłaty z dowolnego zakresu dni, według lokalu, stanowiska, dnia i osoby. Kwota
   albo suma, której nie ma w danych, zatrzymuje odpowiedź: model poprawia ją raz, a potem kierownik dostaje raport aplikacji.
+- **Próśb pracowników też nie liczy model.** Aplikacja podaje, ile ich jest, ile już odczytała i ile czeka na przeczytanie. Gdy
+  w odpowiedzi jest inna liczba, aplikacja wpisuje prawdziwą.
+- **Asystent odsyła tylko do przycisków, które są na ekranie.** Gdy nad opublikowanym grafikiem jest już szkic, nie każe naciskać
+  „Popraw grafik”.
 - **Model dostaje tylko to, czego potrzebuje pytanie.** Stawki i wypłaty trafiają do niego dopiero, gdy pytanie dotyczy
   pieniędzy: zwykłe pytanie o grafik albo godziny ich nie niesie. Prośby pracowników asystent kierownika zna tak, jak
   zrozumiała je aplikacja (kto, kiedy, co), bez dosłownego tekstu; pełny tekst kierownik czyta w „Dyspozycjach”. Z wcześniejszych

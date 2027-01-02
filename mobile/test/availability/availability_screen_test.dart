@@ -362,7 +362,16 @@ void main() {
     await tap(tester, closed('czwartek 3'));
     expect(find.textContaining('Jeśli masz wtedy zmianę, możesz ją oddać.'), findsOneWidget);
     await tap(tester, find.text('Zobacz „Mój grafik”'));
-    expect(tester.widget<ScheduleTab>(find.byType(ScheduleTab)).focusDay, '2026-12-03');
+    ScheduleTab schedule() => tester.widget<ScheduleTab>(find.byType(ScheduleTab));
+    expect(schedule().focusDay, '2026-12-03');
+
+    // The same day asked for again is shown again, not the place where the person left the schedule.
+    final first = schedule().key;
+    await tap(tester, find.text('Kiedy mogę'));
+    await tap(tester, closed('czwartek 3'));
+    await tap(tester, find.text('Zobacz „Mój grafik”'));
+    expect(schedule().focusDay, '2026-12-03');
+    expect(schedule().key, isNot(first));
   });
 
   testWidgets('cannot be changed when the company is read-only, and says so after a tap', (tester) async {
@@ -727,6 +736,24 @@ void main() {
     await tap(tester, inSheet(find.text('Zmień miesiąc bez zapisu')));
     expect(find.text('Styczeń 2027'), findsOneWidget);
     expect(find.text('Zapisane'), findsOneWidget);
+  });
+
+  testWidgets('asks once about marks that did not save, however often the arrow was tapped meanwhile', (tester) async {
+    final answer = Completer<Reply>();
+    final api = server()..on('PUT /api/me/calendar', (_) => answer.future);
+    await open(tester, api);
+    await tap(tester, day('wtorek 1 grudnia: mogę'));
+    await tester.pump(const Duration(seconds: 2));
+    for (var i = 0; i < 3; i++) {
+      await tap(tester, find.byTooltip('Następny miesiąc'));
+    }
+    api.on('PUT /api/me/calendar', (_) => const Reply(503, {'detail': 'x'}));
+    answer.complete(const Reply(503, {'detail': 'x'}));
+    await tester.pump(const Duration(seconds: 30)); // the app's own retries
+    await settle(tester);
+    expect(find.text('Zmiany się nie zapisały', skipOffstage: false), findsOneWidget);
+    await tap(tester, inSheet(find.text('Zmień miesiąc bez zapisu')));
+    expect(find.text('Styczeń 2027'), findsOneWidget);
   });
 
   testWidgets('keeps a mark that did not save when the calendar is read again', (tester) async {
