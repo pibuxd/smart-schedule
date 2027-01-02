@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-import type { GenerationRunOut, LocationOut, LocationSummaryOut, PeriodOut } from '../../api/generated/model'
+import type { GenerationRunOut, LocationOut, LocationSummaryOut, PeriodOut, PeriodSummaryOut } from '../../api/generated/model'
 import { addDays, parseDate, toIsoDate } from '../../lib/dates'
 import type { ArrangeTarget } from './ArrangeSchedule'
 import { daysUntil } from './words'
@@ -16,11 +16,14 @@ export function pickPeriod(periods: PeriodOut[], today: Date): PeriodOut | undef
 // page is reloaded): after choosing December in "Dyspozycje", "Grafik" must not fall back to the published November.
 const chosenPeriods = new Map<string, string>()
 
+/** Picks the period before the location's tabs are open: a link from "Lokale" leads to the one its row is about. */
+export const choosePeriod = (locationId: string, periodId: string) => void chosenPeriods.set(locationId, periodId)
+
 /** The period picked in this location's tabs (null = none yet, use `pickPeriod`) and how to pick one. */
 export function useChosenPeriod(locationId: string): [string | null, (periodId: string) => void] {
   const [, rerender] = useState(0)
   const choose = (periodId: string) => {
-    chosenPeriods.set(locationId, periodId)
+    choosePeriod(locationId, periodId)
     rerender((n) => n + 1)
   }
   return [chosenPeriods.get(locationId) ?? null, choose]
@@ -68,9 +71,23 @@ export function nextPeriodDates(location: LocationOut, periods: PeriodOut[], tod
   return { start: toIsoDate(start), end: toIsoDate(end), deadline: toIsoDate(deadline) }
 }
 
-/** What the "Ułóż grafik" sheet needs to know about a location from the overview. */
-export function arrangeTarget(location: LocationSummaryOut, today: Date): ArrangeTarget {
-  const period = location.period!
+/** What the "Ułóż grafik" sheet needs to know about one period of a location, on the location's own screens. */
+export function periodTarget(period: PeriodOut, locationName: string, today: Date): ArrangeTarget {
+  return {
+    periodId: period.id,
+    locationId: period.location_id,
+    locationName,
+    missing: period.missing_availability,
+    deadlinePassed: daysUntil(period.deadline, today) < 0,
+    manualChanges: period.manual_changes,
+    hasVersion: period.latest_version_id !== null,
+    published: period.status === 'published',
+    experiencedShort: period.experienced_short,
+  }
+}
+
+/** The same from the overview, where a location comes with two periods at most. */
+export function arrangeTarget(location: LocationSummaryOut, period: PeriodSummaryOut, today: Date): ArrangeTarget {
   return {
     periodId: period.id,
     locationId: location.id,

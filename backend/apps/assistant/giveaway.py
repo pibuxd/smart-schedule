@@ -96,7 +96,7 @@ def check(items: list[llm.ShiftToGive], row: TextRequest) -> tuple[list[dict[str
         except HttpError:
             start = None  # the day is enough: all its shifts are shown
         if day is None:
-            notes.append("Nie wiem, o którą zmianę chodzi. Oddasz ją w „Mój grafik”: „Oddaj” przy zmianie.")
+            notes.append("Nie wiem, o którą zmianę chodzi. Oddasz ją w „Mój grafik”, przyciskiem przy tej zmianie.")
             continue
         rows = list(_published(row).filter(shift__date=day))
         if not rows:

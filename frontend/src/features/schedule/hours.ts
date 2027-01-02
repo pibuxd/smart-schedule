@@ -1,4 +1,7 @@
-// Changed hours of a shift (overtime, leaving early): small helpers shared by the employee's and the manager's screens.
+import { shortTime } from '../../lib/dates'
+
+// The hours of a shift, also changed ones (overtime, leaving early): small helpers shared by the employee's and the
+// manager's screens.
 
 const TIME = /^([01]?\d|2[0-3]):([0-5]\d)$/
 
@@ -7,7 +10,8 @@ export function isTime(value: string): boolean {
   return TIME.test(value.trim())
 }
 
-function minutesOfDay(value: string): number {
+/** "06:30" -> 390 */
+export function minutesOfDay(value: string): number {
   const [, h, m] = TIME.exec(value.trim()) ?? []
   return Number(h) * 60 + Number(m)
 }
@@ -16,6 +20,16 @@ function minutesOfDay(value: string): number {
 export function minutesBetween(start: string, end: string): number {
   const diff = minutesOfDay(end) - minutesOfDay(start)
   return diff > 0 ? diff : diff + 24 * 60
+}
+
+/** "6:00–14:00" */
+export function timeRange(shift: { start_time: string; end_time: string }): string {
+  return `${shortTime(shift.start_time)}–${shortTime(shift.end_time)}`
+}
+
+/** "Sprzedawca, ranna" */
+export function shiftLine(shift: { position_name: string; shift_type_name?: string | null }): string {
+  return shift.shift_type_name ? `${shift.position_name}, ${shift.shift_type_name.toLowerCase()}` : shift.position_name
 }
 
 /** 90 -> "1 h 30 min", 120 -> "2 h", 45 -> "45 min" (the sign is dropped). */

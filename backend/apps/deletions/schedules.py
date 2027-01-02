@@ -21,10 +21,11 @@ from uuid import UUID
 from django.utils import timezone
 from ninja.errors import HttpError
 
+from apps.core.months import period_name
 from apps.deletions import services
 from apps.deletions.models import Deletion
 from apps.deletions.snapshot import Back, Watch, label, loaded, relink, set_back, taken
-from apps.deletions.words import plural, span
+from apps.deletions.words import plural
 from apps.scheduling import editing
 from apps.scheduling.models import (
     Assignment,
@@ -137,7 +138,7 @@ class Taking:
 
 def title(deletion: Deletion) -> str:
     facts = deletion.facts
-    days = span(facts["start"], facts["end"])
+    days = period_name(facts["start"], facts["end"])
     if facts["what"] == "published":
         if facts.get("partly"):
             return f"Opublikowany grafik na {days} (zmiany, które się jeszcze nie zaczęły)"

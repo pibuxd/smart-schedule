@@ -40,6 +40,15 @@ test('a helper fold is a low line as wide as its words', () => {
   expect(screen.getByRole('group')).toHaveAttribute('open')
 })
 
+test('a row of a list has its chevron at the right edge', () => {
+  const { container } = render(
+    <Disclosure boxed chevronAtEnd summary="2 wt 13:00–21:00">
+      <p>osoby</p>
+    </Disclosure>,
+  )
+  expect(container.querySelector('summary svg')).toHaveClass('order-last', 'ml-auto')
+})
+
 test('a folded section shows its status next to the heading while closed', () => {
   render(
     <Section title="Jak grafik trzyma się zasad" collapsible status="2 złamane">

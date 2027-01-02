@@ -10,9 +10,11 @@ w historii gita.
 **Spis treści**
 
 1. Podstawy: [Cel](#cel) · [Zasady projektowe](#zasady-projektowe) · [Firma, lokale i ludzie](#firma-lokale-i-ludzie)
+   · [Pierwsza godzina: pięć kroków](#pierwsza-godzina-pięć-kroków)
 2. Pracownik: [Mój grafik](#mój-grafik) · [Kiedy mogę](#kiedy-mogę) · [Oddawanie i branie zmian](#oddawanie-i-branie-zmian)
    · [Powiadomienia](#powiadomienia) · [Twoje dane](#twoje-dane)
 3. Kierownik: [Panel i lokale](#panel-i-lokale) · [Ustawienia lokalu](#ustawienia-lokalu) · [Pracownicy](#pracownicy)
+   · [Wiadomość dla pracowników](#wiadomość-dla-pracowników)
    · [Zapraszanie wielu osób naraz](#zapraszanie-wielu-osób-naraz) · [Zbieranie dyspozycji](#zbieranie-dyspozycji)
    · [Kierownik zmienia dyspozycje pracowników](#kierownik-zmienia-dyspozycje-pracowników) · [Usuwanie](#usuwanie)
    · [Historia zmian](#historia-zmian)
@@ -81,23 +83,58 @@ grafik czterech lokali w mniej niż 15 minut.
   Praca w lokalu, do którego ktoś nie należy, to wyjątek: wzięcie oddanej zmiany.
 - Grafikomat nie zna typu umowy i nie sprawdza Kodeksu pracy (Piotr, 13.11.2026). Limity czasu pracy to zwykłe zasady,
   a za zgodność grafiku z prawem odpowiada kierownik.
+- **Nowa firma** podaje tylko swoją nazwę, imię i nazwisko właściciela i akceptuje umowę powierzenia. Od razu ma 30 dni na
+  wypróbowanie wszystkiego. Kod dostępu, jeśli ktoś go ma, jest pod „Mam kod dostępu”. Pusty panel ma jeden przycisk:
+  „Nowy lokal”. Grupę można założyć, gdy lokale są co najmniej dwa.
+
+### Pierwsza godzina: pięć kroków
+
+Nowy lokal prowadzi do pierwszego grafiku pięcioma krokami, zawsze w tej kolejności: **stanowiska**, **zmiany i godziny**,
+**obsada**, **pracownicy**, **okres grafiku**.
+
+- Na „Lokalach” widać wszystkie pięć. Zrobiony krok to jedna linijka z tym, co już jest („Kelner, Kucharz”, „24 miejsca
+  w tygodniu”), a bieżący ma jedno zdanie i jedyny główny przycisk. Gdy nowych lokali jest kilka, w całości widać pierwszy,
+  a pozostałe mają po jednej linijce.
+- Na ekranach lokalu pod zakładkami jest pasek „Krok 3 z 5: Obsada” z przyciskiem, który prowadzi prosto do miejsca, gdzie
+  się to robi. Po piątym kroku pasek mówi, co dalej: poproś o dyspozycje, ułóż grafik, sprawdź i opublikuj.
+- **Po publikacji pierwszego grafiku pasek i kroki znikają na dobre.** Wracają tylko wtedy, gdy ktoś usunie jedyny grafik lokalu,
+  zanim ktokolwiek według niego pracował.
+- Stan kroków bierze się z danych lokalu, a nie z pamięci przeglądarki, więc jest ten sam u właściciela, kierownika
+  i zespołu Grafikomatu, na każdym urządzeniu. Krok zrobiony w innej kolejności też się liczy.
+- To, na które dni układa się grafik, wszędzie nazywa się **„okres grafiku”**.
 
 # Pracownik
 
 Pracownik używa Grafikomatu głównie na telefonie: w aplikacji albo na stronie. Ma zakładki „Mój grafik”, „Kiedy mogę”,
 „Powiadomienia” i „Asystent”.
 
+Zakładka i jej ekran mają tę samą nazwę. Na stronie obok tytułu jest tylko „Twoje dane”, a pod nim to, co ma niewiele
+osób: wybór firmy, „Przejdź do panelu kierownika” i przycisk nowego zaproszenia. Karta przeglądarki nazywa się jak
+ekran, z liczbą nowych powiadomień na początku: „(2) Mój grafik | Grafikomat”.
+
 ## Mój grafik
 
-- Opublikowane zmiany: data, lokal, godziny, stanowisko. Najbliższa zmiana jest wyróżniona na górze, a minione są
+- Opublikowane zmiany: data, lokal, godziny, stanowisko. Najbliższa zmiana stoi na górze jak bilet, a minione są
   w zwijanej sekcji „Minione zmiany”.
-- „Z Tobą” podaje przy najbliższej zmianie kilka nazwisk i liczbę pozostałych, w kolejnych dniach samą liczbę osób. Po
-  stuknięciu rozwija się w listę wszystkich osób na tej zmianie z ich stanowiskiem i godzinami. Nazwiska są w kolejności
-  alfabetycznej, a na liście najpierw osoby, które zaczynają wcześniej.
-- Suma godzin każdego miesiąca i wypłata brutto, gdy stanowiska mają stawki ([Oczekiwana wypłata](#oczekiwana-wypłata)).
-- „Wolne” jest napisane tylko przy dniach z opublikowanych grafików, na stronie na lawendowym tle. Przy innych stoi, że
+- **„Kolejne dni” to jeden wiersz na zmianę** (Piotr, 1.01.2027), tak żeby tydzień zmieścił się na ekranie telefonu.
+  Stuknięcie w wiersz otwiera resztę: kto pracuje i co można z tą zmianą zrobić. Zanim wiersz się otworzy, widać już
+  inny lokal, zmienione godziny i to, że zmiana jest oddawana. Dwie zmiany jednego dnia to dwa wiersze. Nad każdym
+  tygodniem stoi jego suma: „5 zmian · 40 godz.”, razem z najbliższą zmianą i minionymi z tego tygodnia.
+- **Kreska doby** przy godzinach pokazuje, na którą część dnia wypada zmiana: cała doba od lewej do prawej, zmiana
+  wypełniona, znaczniki o 6:00, 12:00 i 18:00. Zmiana nocna dochodzi do prawego końca i wraca od lewego. Jest tylko
+  tutaj.
+- **„Z Tobą” dzieli osoby na te, które są całą zmianę z Tobą, i te, które mijasz**: „Całą zmianę z Tobą (3)”, „Do
+  14:00 (4)”, „Od 13:00 (4)”, z nazwiskiem i stanowiskiem. Kto przychodzi wcześniej i wychodzi później, też jest całą
+  zmianę. Przy najbliższej zmianie to samo mówi jedno zdanie, najwyżej z trzema nazwiskami: „Adam Szczepański, Halina
+  Olszewska i 4 osoby do 14:00”.
+- „Wolne” to cienki lawendowy pasek, bez przycisku, tylko przy dniach z opublikowanych grafików. Przy innych stoi, że
   grafiku jeszcze nie ma, a gdy kierownik ma już szkic, że grafik na te dni jest w przygotowaniu.
-- „Oddaj” przy zmianie i „Zgłoś inne godziny” przy dzisiejszej i minionych.
+- „Oddaj tę zmianę” jest przy najbliższej zmianie od razu, a przy kolejnych po otwarciu wiersza. „Zgłoś inne godziny”
+  jest przy dzisiejszej i minionych.
+- Suma godzin każdego miesiąca i wypłata brutto, gdy stanowiska mają stawki ([Oczekiwana wypłata](#oczekiwana-wypłata)).
+  Miesiąc bez godzin nie ma sumy.
+- **Bez grafiku** w miejscu najbliższej zmiany stoi pusty bilet z dzisiejszą datą: gdzie pojawi się pierwsza zmiana,
+  kiedy, i przycisk „Zaznacz, kiedy możesz pracować”.
 - „Zmiany do wzięcia” to zwijana sekcja, zwinięta na start, z liczbą zmian w nagłówku.
 - Pracownik widzi tylko opublikowany grafik. Nie widzi, czy jego prośby zostały spełnione, ani powodów.
 
@@ -120,21 +157,33 @@ Pracownik używa Grafikomatu głównie na telefonie: w aplikacji albo na stronie
   godzinach dnia. Gdy napisze to asystentowi, dostaje przycisk, który tak zaznaczy te dni.
 - Dni można też **podyktować asystentowi** („zaznacz, że od 4 do 10 nie mogę”). Kalendarz zmienia dopiero przycisk „Zapisz
   w kalendarzu” pod jego odpowiedzią ([Prośby pracownika](#prośby-pracownika)).
-- Kalendarz jest otwarty zawsze: od bieżącego miesiąca do trzech naprzód, także zanim kierownik o coś poprosi. Zamknięte
-  są tylko dni, które minęły, i dni z ułożonym grafikiem (szkicem albo opublikowanym).
+- Kalendarz jest otwarty zawsze: od bieżącego miesiąca do trzech naprzód, także zanim kierownik o coś poprosi. Na
+  skraju tego zakresu znika strzałka, która nigdzie by nie prowadziła. Zamknięte są tylko dni, które minęły, i dni z
+  ułożonym grafikiem (szkicem albo opublikowanym).
+- **Zamknięty dzień jest czytelny i płaski**: cienka ramka na papierze, bez koloru tła, a stan dalej pokazuje ikona i
+  wzór. Nad kalendarzem stoi notka z kłódką, dlaczego dni są zamknięte. **Stuknięcie w taki dzień odpowiada**: że już
+  minął, że kierownik układa na niego grafik, że grafik jest opublikowany („Zobacz „Mój grafik””) albo że jest tam
+  urlop i gdzie się go wycofuje.
 - Otwiera się na okresie, na który kierownik zbiera dyspozycje, a bez niego na bieżącym miesiącu. Miesiąc zaczyna się od
   tygodnia pierwszego dnia, który da się zaznaczyć.
-- Gdy kierownik poprosi o dyspozycje, ekran pokazuje termin i przycisk „Wyślij kierownikowi”. Po terminie dni można
-  poprawiać dalej, aż grafik zostanie ułożony; kierownik widzi przy nich znak „po terminie”.
+- Gdy kierownik poprosi o dyspozycje, nad kalendarzem jest jedno zdanie z terminem, a **„Wyślij kierownikowi” stoi na
+  pasku z pędzlem i nie znika przy przewijaniu**. Po wysłaniu w tym samym miejscu zostaje „Wysłane. Kierownik ma Twoje
+  dyspozycje na 1–7 lutego.”, a nad kalendarzem, kiedy to było i do kiedy można jeszcze coś zmienić. Po terminie dni
+  można poprawiać dalej, aż grafik zostanie ułożony; kierownik widzi przy nich znak „po terminie”.
+- Obok liczby dni „chętnie”, „mogę” i „nie mogę” stoi „Zapisuję…” albo „Zapisane”. Przycisk naciśnięty w trakcie
+  zapisu czeka na jego koniec. Gdy zapis się nie uda albo nie ma internetu, mówi to zdanie, które nie znika przy
+  przewijaniu.
 - Odpowiedzieć da się zawsze. Gdy wszystkie dni, o które pyta drugi lokal, są już w grafiku pierwszego, ekran mówi, czemu nie
   ma czego zaznaczyć, a „Wyślij kierownikowi” zostaje.
-- **Urlop**: „nie mogę” na dni, o które kierownik jeszcze nie poprosił, wywołuje pytanie „Czy to urlop?”
-  ([Urlopy](#urlopy)).
+- **Urlop**: „nie mogę” na dni, o które kierownik jeszcze nie poprosił, wywołuje na pasku z pędzlem jedno pytanie:
+  „6–7 kwietnia: czy to urlop?” ([Urlopy](#urlopy)).
 - Pod kalendarzem są „Twoje urlopy” i „Twoje prośby” ([Prośby pracownika](#prośby-pracownika)).
 
 ## Oddawanie i branie zmian
 
-1. Pracownik naciska „Oddaj” przy swojej przyszłej, opublikowanej zmianie. Do decyzji kierownika zmiana jest nadal jego.
+1. Pracownik naciska „Oddaj tę zmianę” przy swojej przyszłej, opublikowanej zmianie. Do decyzji kierownika zmiana jest
+   nadal jego. Jak idzie oddawanie, mówi notka przy zmianie, a „Jednak nie oddaję” pyta jeszcze raz i zatrzymuje
+   zmianę.
 2. Powiadomienie dostają osoby z całej firmy, które mają stanowisko o tej samej nazwie, nie zaznaczyły „nie mogę”, nie
    pracują wtedy gdzie indziej i nie złamią twardych reguł. Kierownicy lokalu też dostają powiadomienie, z liczbą osób,
    które mogą tę zmianę wziąć.
@@ -162,12 +211,13 @@ które już się zaczęły albo minęły, żeby godziny zgadzały się z tym, kt
 - **Pierwszy, pogrubiony wiersz push** mówi w dwóch, trzech słowach, co się stało („Nowy grafik”, „Zmiana do decyzji”,
   „Podaj dyspozycje”), żeby wystarczył na zablokowanym ekranie. Nazwę Grafikomat dopisuje sam telefon.
 - Dni i godziny są zapisane jak na ekranach: „czw. 4 lutego, 6:00–14:00”, „1–28 lutego”.
-- Dotknięcie powiadomienia otwiera to, czego dotyczy.
+- Dotknięcie powiadomienia na telefonie otwiera to, czego dotyczy. Na liście prowadzi tam jeden przycisk, który mówi,
+  co otworzy: „Zobacz tę zmianę”, „Zobacz „Mój grafik””, „Zaznacz, kiedy możesz”, „Otwórz „Grafik””.
 
 ## Twoje dane
 
 - Imię, nazwisko i nieobowiązkowy **numer konta do wypłaty**. Tu też jest „Usuń konto” ([Usuwanie konta](#usuwanie-konta))
-  i link do polityki prywatności.
+  i link do polityki prywatności. Na stronie pracownik ma tu także nazwę firmy i „Wyloguj”.
 - Numer konta to zwykły tekst, zapisany tak, jak ktoś go wpisał, bo ludzie mają konta w różnych bankach, także
   zagranicznych. Aplikacja porządkuje tylko spacje i pilnuje długości (100 znaków).
 - Imię i numer należą do osoby: są jedne we wszystkich firmach. Za kogoś zmienia je tylko kierownik jego lokalu głównego
@@ -183,11 +233,24 @@ telefon ma tylko szybkie sprawy kierownika; resztę otwiera na stronie.
 
 ## Panel i lokale
 
-- „Lokale” to ekran startowy: każdy lokal z okresem, terminem, liczbą osób, które wysłały dyspozycje, i jednym głównym
-  przyciskiem, który prowadzi do następnego kroku (poproś o dyspozycje → ułóż grafik → opublikuj). Nowy lokal ma listę
-  „Zanim ułożysz pierwszy grafik”.
-- Lokal ma zakładki „Dyspozycje”, „Grafik”, „Ustalenia”, „Pracownicy”, „Ustawienia” i „Zasady”. Obok „Lokali” są
-  „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane zmiany”, „Urlopy”, „Godziny”, „Powiadomienia” i „Dostęp”.
+- „Lokale” to ekran startowy. Zaczyna się od jednego zdania z danych: „1 lokal czeka na publikację, 2 zbierają dyspozycje
+  (termin pon 25 stycznia).”. Niżej stoi każdy lokal z okresem, terminem, liczbą osób, które wysłały dyspozycje, i jednym
+  głównym przyciskiem, który prowadzi do następnego kroku (poproś o dyspozycje → ułóż grafik → opublikuj). Nowy lokal ma
+  zamiast tego [pięć kroków](#pierwsza-godzina-pięć-kroków).
+- **Najpierw lokale, które czekają na kierownika** (mają ciemną lewą krawędź), potem te, które czekają na pracowników, na
+  końcu te z gotowym grafikiem. Wśród swoich najwyżej stoi lokal najbliższy końca: publikacja, ułożenie grafiku, prośba
+  o dyspozycje. Przy tym samym kroku decyduje nazwa. Grupy zostają, a kolejność nie zmienia się, dopóki ekran jest otwarty.
+- **Lokal ma jedną etykietę stanu**, tymi samymi słowami co zdanie na górze: gdy wszyscy wysłali dyspozycje, jest to „Czeka na
+  ułożenie”, a poprawiany grafik, który już wyszedł, to „Poprawki czekają na publikację”. Gdy grafik bieżącego okresu
+  jest opublikowany, wiersz mówi o następnym okresie, a bieżący ma pod spodem jedną linię.
+- Lokal ma zakładki „Dyspozycje”, „Grafik”, „Ustalenia”, „Pracownicy”, „Ustawienia” i „Zasady”.
+- **Menu na komputerze** to jeden rząd: „Lokale”, „Pracownicy” (wszyscy z lokali tego kierownika, z wyszukiwaniem), „Oddane
+  zmiany”, „Urlopy”, „Godziny” i „Powiadomienia”, a pod „Więcej” rzadsze „Usunięte”, „Historia zmian” i „Dostęp”. Liczba
+  przy zakładce mówi, ile spraw czeka. Kierownik, który sam pracuje na zmianach, ma „Mój grafik” w nagłówku obok „Twoich
+  danych”, bo prowadzi poza panel.
+- **Karta przeglądarki** nazywa się jak lokal i ekran („Bibice · Grafik | Grafikomat”), a liczba na początku mówi, ile spraw
+  czeka na ekranie („(2) Oddane zmiany | Grafikomat”).
+- **Okres ma wszędzie tę samą nazwę**: cały miesiąc „luty 2027”, inne dni „1–7 lutego 2027”.
 - **Na telefonie** zakładki są na dole, a rzadsze miejsca pod „Menu” u góry. „Grafik” pokazuje jeden dzień: nad nim jest
   tydzień z liczbą braków przy dniach, a „Następny dzień bez pełnej obsady” prowadzi przez braki po kolei. Osobę
   przenosi się po przytrzymaniu, bo zwykłe przesunięcie palcem przewija.
@@ -205,8 +268,14 @@ Aplikacja niczego nie zakłada z góry. Kierownik ustawia:
   ([Zestawy zmian](#zestawy-zmian)),
 - **inną obsadę wybranego dnia** w kalendarzu (tak samo działa „Dodaj miejsce” i „Usuń miejsce” w edycji grafiku),
 - **dni zamknięcia** lokalu, cały dzień bez obsady,
-- okres grafiku (tydzień albo miesiąc) i na ile dni przed nim mija termin dyspozycji,
+- **dane lokalu**: nazwę, adres, grupę, grafik na miesiąc albo tydzień i na ile dni przed nim mija termin dyspozycji,
 - dodatki do stawek ([Oczekiwana wypłata](#oczekiwana-wypłata)).
+
+Na ekranie od razu widać stanowiska, zmiany i obsadę. To, co zmienia się rzadko, jest zwinięte, a nagłówek mówi, co tam jest
+(„2 dni”, „grafik na miesiąc”). Główny przycisk jest jeden: „Zapisz obsadę”, i tylko wtedy, gdy coś czeka na zapis. Na
+końcu jest „Archiwum i usuwanie”. **Archiwum** to przerwa: lokal znika z listy, dane zostają i da się go przywrócić zawsze.
+**Usunięcie** zabiera lokal na dobre (można je cofnąć przez 24 godziny) i działa tylko, gdy nie ma w nim pracowników ani
+grafików.
 
 ### Zestawy zmian
 
@@ -255,7 +324,7 @@ działa bez zmian.
 - **Zaproszony pracownik jest w lokalu od razu** (Piotr, 27.12.2026: „to ważne żeby móc skonfigurować lokal na start”). Ma
   na liście oznaczenie „Zaproszenie czeka” i można ustawić mu wszystko, wpisać dyspozycje i dać zmiany.
   - Zanim przyjmie zaproszenie, nic nie widzi i nie dostaje powiadomień. Przy publikowaniu kierownik czyta, komu trzeba
-    powiedzieć o zmianach samemu.
+    powiedzieć o zmianach samemu. Ma do tego [gotową wiadomość](#wiadomość-dla-pracowników).
   - Literówkę w numerze poprawia kierownik lokalu głównego. Razem z nią na nowy numer przechodzą tylko te zaproszenia,
     które on sam może wysłać. Po przyjęciu numer jest loginem i zmienia go tylko administrator Grafikomatu. Tak samo jest
     u kogoś, kto już tu pracował i wraca: jego dawne zmiany i prośby otworzy tylko ten sam numer.
@@ -265,6 +334,19 @@ działa bez zmian.
   - Po odrzuceniu znika z listy, a kierownicy dostają powiadomienie, także o zmianach, które miała w opublikowanym
     grafiku. „Anuluj zaproszenie” robi to samo.
 - Kto pracuje już w innym lokalu firmy, dostaje nowy lokal od razu, a odrzucenie zabiera mu tylko ten lokal.
+- Lista pokazuje przy osobie tylko to, co odbiega od zwykłych ustawień: inny stopień niż „samodzielny”, cel albo limit
+  godzin, wyłączenie z grafiku.
+
+### Wiadomość dla pracowników
+
+Grafikomat nie wysyła zaproszeń SMS-em, więc o pierwszym wejściu mówi ludziom kierownik. **„Skopiuj wiadomość dla
+pracowników”** daje mu gotowy tekst do SMS-a albo na grupę: jaki adres otworzyć i że loguje się numerem telefonu.
+
+- Są trzy teksty: po zaproszeniu, po prośbie o dyspozycje (z okresem i terminem) i po publikacji grafiku. Przycisk jest
+  tylko wtedy, gdy ktoś nie przyjął jeszcze zaproszenia, a obok widać, kto.
+- W wiadomości nie ma nazwisk, numerów ani niczego o firmie, więc można ją wkleić w dowolne miejsce.
+- Po skopiowaniu widać „Skopiowane.” i cały tekst. Gdy przeglądarka nie pozwala kopiować, tekst jest zaznaczony i kopiuje
+  się go ręcznie.
 
 ## Zapraszanie wielu osób naraz
 
@@ -278,6 +360,7 @@ działa bez zmian.
   asystent nie może żadnego wymyślić ani przekręcić. Z pliku zostaje tylko nazwa.
 - Kierownik zaprasza tylko do swoich lokali. Kierownika zaprasza tylko właściciel, a przez asystenta tylko wtedy, gdy
   numer tej osoby jest w jego wiadomości, a nie w samym pliku. W planie ma ono własny przycisk „Zaproś kierownika”.
+- Po zaproszeniu, jednej osoby i wielu, ekran od razu podsuwa [wiadomość dla nich](#wiadomość-dla-pracowników).
 - Naraz najwyżej 300 osób z ekranu i 100 z asystenta.
 
 ## Zbieranie dyspozycji
@@ -285,10 +368,21 @@ działa bez zmian.
 - Kierownik zakłada okres grafiku (daty) i dzień, do którego czeka na dyspozycje. „Poproś o dyspozycje” wysyła
   powiadomienie wszystkim pracownikom lokalu, a „Przypomnij” tylko tym, którzy jeszcze nie wysłali. Okres, prośbę
   i przypomnienie może też przygotować asystent ([Asystent kierownika](#asystent-kierownika)).
+- Dopóki nikt nie przyjął zaproszenia, prośby nikt nie widzi. Ekran mówi wtedy, że **prośba czeka**, a nie że jest wysłana,
+  i daje [wiadomość dla pracowników](#wiadomość-dla-pracowników). Kto przyjmie zaproszenie, zobaczy prośbę od razu.
 - „Dyspozycje” pokazują siatkę pracownicy × dni („Kto kiedy może”), kto wysłał, dni zmienione po terminie i prośby
   z interpretacją asystenta. Prośbę kierownik może odrzucić albo oznaczyć jako ważniejszą lub mniej ważną.
+- **Na komputerze cały miesiąc mieści się na szerokość** (w węższym oknie, np. na tablecie, siatka przewija się w swoim polu,
+  a nazwiska i dni zostają na widoku). Pod dniami stoi, ile osób danego dnia nie może („Nie może (z 23)”). Dzień,
+  w którym nie może co trzecia osoba albo więcej, jest zaznaczony na czerwono, bo trudno go obsadzić.
+- **Na telefonie widać jeden dzień**, jak w „Grafiku”: nad nim pasek dni z liczbą przy trudnych, pod nim kto pracuje
+  chętnie, kto może, kto nie wysłał i kto nie może.
+- **Brak odpowiedzi nie wygląda jak „mogę”.** Dzień osoby, która nie wysłała dyspozycji, ma kropkowaną ramkę i blade ukośne
+  kreski, także gdy zaznaczyła już inne dni. Przy układaniu liczy się jak „mogę” i legenda to mówi. Osoba, która nie
+  przyjęła jeszcze zaproszenia, ma przy nazwisku osobną etykietę.
 - Grafik układa się, gdy minie termin albo gdy wszyscy wyślą dyspozycje (Piotr, 12.11.2026: ludzie zwlekają do ostatniej
-  chwili, więc grafik ma sens dopiero przy komplecie). Aplikacja może to tylko podpowiedzieć.
+  chwili, więc grafik ma sens dopiero przy komplecie). Aplikacja może to tylko podpowiedzieć: gdy wszyscy wysłali,
+  „Dyspozycje” mówią „Komplet. Wszyscy wysłali dyspozycje.” i mają obok „Ułóż grafik”. Same niczego nie układają.
 
 ## Kierownik zmienia dyspozycje pracowników
 
@@ -296,9 +390,9 @@ Piotr, 27.12.2026: „niech kierownik też ma władzę nad dyspozycją pracownik
 czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było gdzie wpisać.
 
 - Może to każdy kierownik lokalu i zespół Grafikomatu, przy każdej osobie z lokalu, także przed przyjęciem zaproszenia.
-- „Dyspozycje” → „Kto kiedy może” → „Zmień” przy osobie (albo stuknięcie w jej dzień) otwiera ten sam kalendarz, który ma
-  pracownik. Miesiące zmieniają strzałki, także na dalsze, na które nie ma jeszcze okresu. Wszystko zapisuje jeden
-  przycisk „Zapisz dyspozycje”, a wyjście bez zapisu pyta.
+- „Dyspozycje” → „Kto kiedy może” → nazwisko osoby (albo jej dzień) otwiera ten sam kalendarz, który ma pracownik.
+  Miesiące zmieniają strzałki, także na dalsze, na które nie ma jeszcze okresu. Wszystko zapisuje jeden przycisk „Zapisz
+  dyspozycje”, a wyjście bez zapisu pyta.
 - **„To już komplet dyspozycji tej osoby”** (gdy okres zbiera dyspozycje): osoba liczy się jak ta, która wysłała
   dyspozycje, i nie dostaje przypomnień.
 - **Pracownik wie o każdej zmianie**: dostaje jedno powiadomienie na zapis. Dopóki grafik nie jest ułożony, może dni sam
@@ -309,7 +403,7 @@ czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było g
 - **To samo można napisać asystentowi** (Piotr, 28.12.2026: „asystent, żeby mógł w imieniu kierownika zmienić pracownikowi
   dyspo”), np. „Ania nie może we wtorki w styczniu”, „Kuba ma urlop od 4 do 10”, „Ewa w soboty może tylko do 14”. Asystent
   pokazuje, komu, w które dni i na co zmieni dyspozycje, a zapisuje je dopiero „Zatwierdź zmiany”. Prawa, zamknięte dni
-  i powiadomienie są takie same jak w oknie „Zmień”.
+  i powiadomienie są takie same jak w oknie z dniami osoby.
   - Bez podanego miesiąca chodzi o okres na ekranie, a plan mówi, które to dni. Bez żadnych dni asystent o nie pyta.
   - „Nie może od 9 do 11” wycina te godziny z dnia, bo „nie mogę” jest zawsze na cały dzień. Dnia, który jest już „nie
     mogę”, to nie otwiera.
@@ -322,9 +416,12 @@ czekać, aż wszyscy się zalogują, a kartki od kogoś bez telefonu nie było g
 Zlecenie z 31.12.2026: „gdy pracownik zaznaczy w „kiedy mogę” na czerwono coś w okresie, na który nie ma jeszcze prośby
 o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika w zakładce urlopy do zaakceptowania”.
 
-- **Kiedy pytamy**: tylko przy „nie mogę” na dni, o które żaden lokal pracownika nie wysłał jeszcze „Poproś
-  o dyspozycje”. Okres, który kierownik tylko założył, nie jest jeszcze prośbą. Pytanie zbiera kolejno zaznaczane dni, także
-  z dwóch miesięcy, więc odpowiada się raz: „Tak, poproś o urlop” albo „Nie”.
+- **Kiedy pytamy**: tylko przy „nie mogę” na dni, o które żaden lokal pracownika nie wysłał jeszcze „Poproś o
+  dyspozycje”. Okres, który kierownik tylko założył, nie jest jeszcze prośbą. Pytanie zbiera kolejno zaznaczane dni,
+  także z dwóch miesięcy, więc odpowiada się raz: „Poproś o urlop” albo „Nie”, a tam, gdzie urlop nie czeka na zgodę,
+  „Tak, urlop” albo „Nie”. W miejscu pytania zostaje odpowiedź z tym, co się naprawdę stało: „Wysłane. Prośba o urlop
+  6–7 kwietnia czeka na kierownika.”, „Zapisane. Urlop 6–7 kwietnia jest zatwierdzony.” albo, gdy mimo automatycznego
+  zatwierdzania ktoś musi zdecydować, „Wysłane. Urlop 6–7 kwietnia musi zatwierdzić kierownik.”
 - **Dni od razu są „nie mogę”** i takie zostają, zanim kierownik zdecyduje. W kalendarzu mają napis „urlop”.
 - **Decyduje kierownik lokalu głównego** (albo właściciel) w zakładce „Urlopy”: „Zatwierdź urlop” albo „Odrzuć”. Dostaje
   powiadomienie o prośbie, a pracownik o decyzji. Zgodę można cofnąć. Gdy osoba z czekającą prośbą zmienia lokal główny,
@@ -361,7 +458,7 @@ o dyspozycje, zapytaj go, czy to urlop, a gdy to potwierdzi, daj to u kierownika
 - **Pracownik w rozmowie z asystentem** (Piotr, 1.01.2027: „pracownik pisze „chcę urlop 10–14 lutego”, aplikacja pokazuje
   gotową prośbę, a on ją zatwierdza”): asystent odczytuje z wiadomości dni, a aplikacja pokazuje je pod odpowiedzią
   z przyciskiem „Poproś o urlop” (u kierownika własnego lokalu „Zapisz urlop”). Dopiero przycisk zaznacza te dni jako
-  „nie mogę” i wysyła prośbę, tak samo jak „Tak, poproś o urlop” w „Kiedy mogę”. Do naciśnięcia nic się nie zmienia.
+  „nie mogę” i wysyła prośbę, tak samo jak „Poproś o urlop” w „Kiedy mogę”. Do naciśnięcia nic się nie zmienia.
   - Zapisują się same dni, bez powodu. Bez dni („chcę urlop w lutym”) asystent pyta, od kiedy do kiedy.
   - Tak jak w „Kiedy mogę”, chodzi o dni, o które żaden lokal tej osoby nie poprosił jeszcze o dyspozycje. O dniach,
     o które kierownik już poprosił, asystent pisze, żeby zaznaczyć je jako „nie mogę”, a o dniach z ułożonym grafikiem, żeby
@@ -391,7 +488,7 @@ Kierownik może usunąć wszystko, co dodał, a historia grafików i godzin zost
 - **Lokal** (właściciel): usunąć można tylko lokal bez pracowników i okresów. Lokal, który działał, idzie do archiwum.
 - **Okres grafiku**: gdy nie ma opublikowanego grafiku i nikt w nim nie pracował. Znika ze szkicami i prośbami na ten
   okres, dyspozycje zostają.
-- **Grafik** (kosz w „Grafiku”): znika tylko wersja na ekranie, zawsze po potwierdzeniu.
+- **Grafik** („Więcej” w „Grafiku”): znika tylko wersja na ekranie, zawsze po potwierdzeniu.
   - **Szkic**: bieżąca jest znów wersja sprzed niego, a gdy nie zostaje żadna, okres wraca do zbierania dyspozycji.
   - **Opublikowany grafik** („Usuń grafik”): pracownicy przestają go widzieć i dostają powiadomienie. Zostaje nowszy
     szkic, jeśli był; inaczej wersja sprzed niego wraca jako szkic (sama się nie publikuje), a gdy nie ma żadnej, okres
@@ -409,7 +506,8 @@ Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają 
 - **Co da się przywrócić**: grafik (szkic, starszą wersję, opublikowany), okres grafiku, stawkę stanowiska, własną stawkę
   osoby, dodatek do stawek i jego zakończenie, osobę usuniętą z lokalu, anulowane zaproszenie pracownika, rolę kierownika,
   stanowisko, rodzaj zmiany, dzień zamknięcia, zestaw zapasowy zmian, grupę lokali i lokal.
-- **„Cofnij”** pojawia się od razu po usunięciu. Lista **„Usunięte”** w panelu kierownika pokazuje, co usunięto, kto, kiedy
+- **„Cofnij”** pojawia się od razu po usunięciu na pół minuty, a sześć gasnących kwadracików pokazuje, ile czasu zostało. Lista
+  **„Usunięte”** w panelu kierownika (na komputerze pod „Więcej”, na telefonie pod „Menu”) pokazuje, co usunięto, kto, kiedy
   i ile czasu zostało, z przyciskiem „Przywróć”. Pod spodem jest historia z 30 dni: co wróciło, a czego już się nie da
   przywrócić. To samo da się napisać asystentowi: „cofnij to”, „przywróć stanowisko Kasjer”
   ([„Asystent kierownika”](#asystent-kierownika)).
@@ -454,7 +552,7 @@ Usuniętą rzecz da się przywrócić przez 24 godziny. Potem jej dane znikają 
 
 ## Historia zmian
 
-„Historia zmian” w panelu mówi, kto, kiedy i co zmienił oraz jak było przedtem. Jest jedna dla zmian z ekranu i z asystenta.
+„Historia zmian” w panelu (obok „Usuniętych”) mówi, kto, kiedy i co zmienił oraz jak było przedtem. Jest jedna dla zmian z ekranu i z asystenta.
 
 - **Co zapisuje**: zasady lokalu i grupy (także kolejność i przejęcie oddanej zmiany bez zatwierdzania), stawki stanowisk,
   własne stawki osób, dodatki, publikację grafiku, zaproszenie kierownika, nadanie i odebranie jego roli oraz każde
@@ -521,8 +619,12 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 - Gdy dzień ma kilka [zestawów zmian](#zestawy-zmian), generator wybiera jeden, a główny ma pierwszeństwo.
 - **Każdy lokal osobno**, z własnymi zasadami. „Ułóż dla wszystkich” uruchamia osobne układanie dla każdego. Zmiany, które
   osoba ma w innych lokalach (opublikowane i w najnowszych szkicach), są zajęte i liczą się do jej godzin i odpoczynku.
+- **W czasie układania** karta nad grafikiem pokazuje, co się układa: ile zmian, ile osób (i ile z nich wysłało
+  dyspozycje), ile zasad, oraz zegar. Paska z procentem nie ma, bo nikt nie wie, ile jeszcze potrwa. Można przejść na inny
+  ekran, szkic poczeka.
 - **Ocena** to trzy liczby: zmiany bez obsady, „Zasady kierownika” w % i „Prośby pracowników” w %. Grafik z lukami jest
-  oznaczony jako niekompletny i nie może wyglądać na dobry.
+  oznaczony jako niekompletny i nie może wyglądać na dobry. Gdy nie ma czego mierzyć (żadnej zasady ani prośby),
+  zamiast 100% są słowa.
 - **Niezależny walidator** sprawdza każdy wynik i ma ostatnie słowo. Ten sam walidator pilnuje ręcznych zmian.
 - **Stabilność**: ponowne układanie w trakcie okresu nie rusza dni, które minęły, ani zmian, które się już zaczęły. Każda
   zmiana względem opublikowanego grafiku kosztuje, żeby jedna nieobecność nie przetasowała całego miesiąca.
@@ -534,13 +636,33 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 
 ## Edycja i publikacja
 
+### Karta nad grafikiem i droga do problemu
+
+Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzenia, bez szukania po kilku ekranach w dół.
+
+- **Trzy klawisze z oceną**, każdy z liczbą i tym, co za nią stoi: „5 z 296 zmian bez obsady” prowadzi do pierwszego braku,
+  „88,2 %, 4 złamane” otwiera listę zasad, „86,6 %, 14 niespełnionych” listę próśb. Gdy nikogo nie brakuje, pierwszy
+  z nich nie jest klawiszem, tylko zdaniem.
+- **Jeden niebieski przycisk**: „Opublikuj”. Obok „Ułóż ponownie” otwiera sposoby układania, każdy z jednym zdaniem, a
+  „Więcej” resztę, słowami („Usuń szkic”). Przy opublikowanym grafiku jest „Popraw grafik”, a sposoby układania są
+  w „Więcej”. Tak samo w okresie, który już minął: tam nie ma czego układać, można tylko poprawić, kto pracował.
+- **Pasek dni** nad tabelą pokazuje cały okres i przy każdym dniu liczbę braków. „Następny brak” prowadzi od jednego do
+  drugiego. Na komputerze pasek zostaje na górze przy przewijaniu; na telefonie tę samą rolę ma pasek z tygodniem.
+- **Zmiana, która łamie zasadę, ma znak**, a jej karta mówi którą. Zasada, którą psuje dopiero kilka dni razem („Dni pracy
+  z rzędu”), nie znaczy pojedynczych zmian. „Pokaż” przy złamanej zasadzie i niespełnionej prośbie prowadzi do jej zmian.
+- **Karta zmiany nie zasłania grafiku** na szerokim ekranie: otwiera się z boku i zostaje po wpisaniu osoby, więc
+  „Następny brak” w karcie prowadzi przez wszystkie braki bez zamykania jej.
+- **Poprawka, która czeka**, ma na każdym ekranie jeden znacznik: „Poprawki czekają na publikację”.
+
+### Zmienianie i publikowanie
+
 - Kierownik przeciąga osobę na inną zmianę albo wybiera ją w karcie zmiany. Wynik sprawdzenia widać na żywo. Po wybraniu
   osoby siatka pokazuje, kiedy chce, może i nie może pracować.
 - **Dowolne godziny** (Piotr, 28.12.2026: kierownik ma móc „wpisać w dowolnych godzinach”, bez dodawania „w tym celu
   nowego rodzaju zmiany w ustawieniach lokalu”). W szkicu:
   - **„Dodaj zmianę”** wpisuje osobę (albo puste miejsce) na dowolny dzień okresu, także miniony, w dowolnych godzinach i na
-    dowolne stanowisko lokalu, które ta osoba ma. Takie zmiany są w ostatniej kolumnie „Inne godziny”; „+” przy dniu
-    otwiera to samo okno z tym dniem. Zmiana może kończyć się następnego dnia.
+    dowolne stanowisko lokalu, które ta osoba ma. „+ Zmiana” przy dniu otwiera to samo okno z tym dniem. Takie zmiany są
+    w ostatniej kolumnie „Inne godziny”, którą widać dopiero, gdy jakaś jest. Zmiana może kończyć się następnego dnia.
   - **„Zmień godziny”** w karcie zmiany zmienia godziny jednego miejsca tego dnia. Reszta tej zmiany i ustawienia lokalu
     zostają bez zmian.
   - Jedno i drugie zostaje po „Ułóż od nowa”, razem z osobą. Puste miejsce w innych godzinach generator próbuje obsadzić.
@@ -563,22 +685,27 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 - **Przypięcie** chroni zmianę (albo puste miejsce) przed ponownym układaniem.
 - **Publikacja** zapisuje wersję i powiadamia pracowników. Luki nie blokują publikacji, twarde problemy tak. Poprawkę
   opublikowanego grafiku blokuje tylko to, co sama psuje, a nie problem, który ten grafik już miał.
+- **Po publikacji** pod kartą jest odcinek z tym, co się stało: „Opublikowane. 23 osoby widzą już swoje zmiany.” albo
+  „Poprawione. 2 osoby mają inne zmiany.” Wymienia też osoby bez przyjętego zaproszenia, bo im trzeba powiedzieć samemu,
+  i daje [gotową wiadomość](#wiadomość-dla-pracowników) dla nich.
+  Liczby są z serwera: aplikacja nie twierdzi, że coś wysłała komuś, kto tego nie zobaczy.
 - **Popraw grafik** robi z opublikowanego grafiku nowy szkic. Tak samo poprawia się dni, które minęły, gdy ktoś zamienił
   się poza aplikacją: po publikacji godziny się przeliczą. Przed publikacją widać, komu zmieniają się osoby albo godziny.
   Gdy poprawka zmienia godziny zmiany, którą ktoś właśnie oddaje, oddanie się kończy, z powiadomieniem.
-- **Pobierz do Excela** nad tabelą zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję (Piotr,
-  28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu i ich
-  sumę. Na górze stoi, czy to szkic i z kiedy. W opublikowanym są też zmienione później godziny. Plik
-  można pobrać także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje. Na dole każdej wydrukowanej
-  strony jest firma i lokal, adres strony z aktualnym grafikiem i numer strony: kartkę na ścianie widzą też osoby, które
-  nie otworzyły jeszcze Grafikomatu.
+- **Pobierz do Excela** (w „Pobierz” nad tabelą) zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję
+  (Piotr, 28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu
+  i ich sumę. Na górze stoi, czy to szkic i z kiedy. W opublikowanym są też zmienione później godziny. Plik można pobrać
+  także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje. Na dole każdej wydrukowanej strony
+  jest firma i lokal, adres strony z aktualnym grafikiem i numer strony: kartkę na ścianie widzą też osoby, które nie
+  otworzyły jeszcze Grafikomatu.
 - **Pobierz CSV** obok zapisuje ten sam grafik jako prostą listę: jedna zmiana w wierszu z dniem, godzinami, stanowiskiem
   i osobą. Zmiany bez obsady też są na liście.
 
 ### Godziny osób pod grafikiem
 
 - Tabela pokazuje przy każdej osobie zmiany, godziny z tego grafiku i **sumę**: te godziny razem z opublikowanymi grafikami
-  innych lokali w tych samych dniach. Na dole jest suma wszystkich osób (31.12.2026).
+  innych lokali w tych samych dniach. Gdy nikt nie ma czego doliczyć, jest jedna kolumna godzin. Na dole jest suma
+  wszystkich osób (31.12.2026).
 - **Za mało godzin** jest oznaczone przy osobie: „brakuje 12 godz. do pełnego etatu” (3/4, 1/2 etatu), a przy własnej liczbie
   „do celu”. Nad tabelą jest liczba osób na etacie z niedoborem. To tylko ostrzeżenie: grafik można opublikować.
 - Etat liczy się z art. 130 Kodeksu pracy na dni grafiku i nie zmniejsza go maksimum osoby. Urlopów i zwolnień aplikacja nie
@@ -591,9 +718,10 @@ zostają puste miejsca. Nie liczy się dzień, w którym ktoś sam prosi o dwie 
 „Ułóż od nowa” przy tych samych ustawieniach daje prawie ten sam grafik, bo generator znów szuka najlepszego. Kiedy grafik
 z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
 
-- **„Ułóż inaczej”** działa jak „Ułóż od nowa”, ale co najmniej 30% zmian każdej wcześniejszej wersji okresu ma mieć inne
-  osoby. Najpierw liczy się jak najmniej luk, potem różnica, potem zasady i prośby. Gdy 30% się nie da, grafik jest tak
-  inny, jak się da. Uwagi do szkicu mówią, ile się zmieniło i czy coś wyszło słabiej.
+- **„Ułóż inaczej”** („Ułóż ponownie” albo „Więcej”) działa jak „Ułóż od nowa”, ale co najmniej 30% zmian każdej
+  wcześniejszej wersji okresu ma mieć inne osoby. Najpierw liczy się jak najmniej luk, potem różnica, potem zasady i
+  prośby. Gdy 30% się nie da, grafik jest tak inny, jak się da. Uwagi do szkicu mówią, ile się zmieniło i czy coś wyszło
+  słabiej.
 - **Prośba w rozmowie** („ułóż inny, żeby Ania miała mniej porannych zmian”). Plan asystenta ma wtedy na końcu punkt
   o ułożeniu grafiku, a układanie rusza po „Zatwierdź zmiany”. Dotyczy okresu, który ma już grafik. Gdy układanie nie może
   ruszyć, nic z planu się nie zapisuje.
@@ -605,10 +733,10 @@ z jakiegoś powodu nie pasuje, kierownik ma trzy drogi:
 Zwykłe układanie nigdy nie zmienia godzin zmian. Bywa, że zmiana zostaje bez obsady tylko przez godziny: ktoś może
 „dopiero od 15:00”, a zmiana zaczyna się o 12:30. Wtedy kierownik może nacisnąć **„Ułóż z widełkami”**.
 
-- Przycisk jest w „Grafiku” obok „Ułóż od nowa” i „Ułóż inaczej”. Pod szkicem, w którym są zmiany bez obsady, jest też
-  uwaga z tym samym przyciskiem: „Bez obsady: 2 zmiany. Możesz spróbować ułożyć grafik z widełkami, czyli z przesuniętymi
-  godzinami zmian. To może potrwać do minuty.” Pod grafikiem ułożonym już z widełkami tej uwagi nie ma. Samo z siebie nic
-  się nie układa.
+- Przycisk jest w „Grafiku” w „Ułóż ponownie”, obok „Ułóż od nowa” i „Ułóż inaczej”. Nad szkicem, w którym są zmiany bez
+  obsady, jest też uwaga z tym samym przyciskiem: „Bez obsady: 2 zmiany. Możesz spróbować ułożyć grafik z widełkami,
+  czyli z przesuniętymi godzinami zmian.” Pod grafikiem ułożonym już z widełkami tej uwagi nie ma. Samo z siebie nic się
+  nie układa.
 - Kierownik podaje widełki: o ile najwyżej mogą się przesunąć godziny (od 30 minut do 4 godzin), najkrótszą i najdłuższą
   zmianę oraz czy każde stanowisko przesuwa się osobno, czy wszystkie razem. Przeglądarka pamięta ostatni wybór dla lokalu.
 - Godziny zmieniają się tylko w dniach, w których przy zwykłych godzinach zostaje zmiana bez obsady. Przesuwa się styk
@@ -695,6 +823,8 @@ wyliczenie z grafiku i stawek, więc ekrany nie nazywają go szacunkiem.
 - **Dwa widoki godzin** na ekranie „Godziny”, na stronie i w aplikacji: „Cały miesiąc” (podział na lokale, nadgodziny,
   wypłata) i „Tygodnie” (godziny każdej osoby w każdym tygodniu od poniedziałku do niedzieli i suma). Tydzień na przełomie
   miesięcy ma tylko dni z tego miesiąca, więc tygodnie sumują się do miesiąca. Ekran o tym mówi.
+- Kto prowadzi kilka lokali, widzi na stronie ludzi w „Godzinach” pod nazwą ich głównego lokalu. Nazwy kolumn i nazwiska
+  zostają na widoku przy przewijaniu.
 - Ustawienia stawek widzi tylko kierownik. Pracownik widzi swoje kwoty, a o swoją stawkę może zapytać asystenta.
 
 # Asystent
@@ -736,11 +866,13 @@ Zasady:
 - **Prośba trafia do właściwego miesiąca.** Rozmowa z „Kiedy mogę” dotyczy miesiąca na ekranie, z innych ekranów okresu,
   o który prosi kierownik, a bez niego pierwszego miesiąca bez opublikowanego grafiku. Prośbie na jeden inny miesiąc
   asystent wskazuje, gdzie ją napisać (do trzech miesięcy naprzód).
-- **„Twoje prośby”** pod kalendarzem pokazują tylko to, co się liczy: prośby zrozumiane i zostawione kierownikowi. Karta mówi,
-  co dostaje generator. Po ułożeniu grafiku prośba zostaje z dopiskiem, że już się jej nie zmieni.
-- **„Nie mogę” w dni, których kalendarz tak nie pokazuje**: pod prośbą jest przycisk, który je zaznacza. „We wtorki nie mogę od
-  9 do 11” daje przycisk „Zaznacz „Mogę” do 9:00 i od 11:00”, bo „nie mogę” jest zawsze na cały dzień. Do naciśnięcia
-  kalendarz się nie zmienia. Kilka takich godzin jednego dnia łączy się w jedną propozycję, najwyżej z dwoma przedziałami.
+- **„Twoje prośby”** pod kalendarzem pokazują tylko to, co się liczy: prośby zrozumiane i zostawione kierownikowi.
+  Rozmowa mówi, co z tego uwzględni układanie grafiku, a co trzeba zaznaczyć w kalendarzu. Po ułożeniu grafiku prośba
+  zostaje z dopiskiem, że już się jej nie zmieni.
+- **„Nie mogę” w dni, których kalendarz tak nie pokazuje**: pod prośbą jest zdanie, co zostanie zaznaczone, i przycisk
+  „Zapisz w kalendarzu”. Po „we wtorki nie mogę od 9 do 11” będzie to „Mogę” do 9:00 i od 11:00, bo „nie mogę” jest
+  zawsze na cały dzień. Do naciśnięcia kalendarz się nie zmienia. Kilka takich godzin jednego dnia łączy się w jedną
+  propozycję, najwyżej z dwoma przedziałami.
 - **„Oddaj moją zmianę w piątek”**: pod odpowiedzią jest ta zmiana z przyciskiem „Oddaj zmianę”, który działa jak ten
   w „Mój grafik”. Do naciśnięcia nic się nie dzieje, a potem karta mówi, co się stało ze zmianą. Przy dwóch zmianach tego
   dnia widać obie. Zmiany, która już się zaczęła albo jest już oddawana, asystent nie pokazuje i mówi dlaczego. Samo „nie
@@ -766,7 +898,8 @@ Zasady:
 - **Skarga na kierownika** dostaje tylko odpowiedź. Nic się z niej nie zapisuje, bo kierownik widzi treść zapisanych próśb.
 - **Kto co czyta**: kierownik i jego asystent widzą dyspozycje, zapisane prośby razem z pytaniami asystenta, które do nich
   prowadziły, i to, co pracownik sam przekaże. Reszta rozmowy zostaje u pracownika. Mówi to „O prośbach i Twoich danych”.
-- **„Niech przeczyta kierownik”** przekazuje źle odczytaną albo odrzuconą wiadomość. Trafia na listę kierownika bez odczytu i nie
+- **„Niech przeczyta kierownik”** to mały przycisk pod odpowiedzią i pod kartami. Przekazuje źle odczytaną albo odrzuconą
+  wiadomość. Trafia na listę kierownika bez odczytu i nie
   wpływa na generator.
 
 ## Rodzaje próśb
@@ -1006,6 +1139,10 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   lokalu. Wyjątkiem są ustawienia, które plan wymienia przy nazwie lokalu: „Zasady”, dni zamknięcia i obsada dnia.
   Samo zdanie asystenta wystarcza też w starszej aplikacji na telefonie, która tego przycisku nie ma.
 - Rozmowa pracownika ma pod tytułem miesiąc albo okres, którego dotyczy.
+- **Pusta rozmowa ma gotowe początki** jako małe przyciski, u kierownika i u pracownika („Kiedy mam następną zmianę?”,
+  „Oddaj moją zmianę”, „Poproś o urlop”…). Wpisują tekst w pole, a wysyła go dopiero „Wyślij”.
+- **Karta z przyciskiem stoi zaraz pod odpowiedzią**, przed pytaniem asystenta i przed „Niech przeczyta kierownik”, a
+  każdą rzecz rozmowa mówi raz.
 - Rozmowa należy do **jednej osoby w jednej firmie**. Nikt inny w firmie jej nie czyta, także właściciel ani drugi kierownik
   tego lokalu; z rozmowy pracownika kierownik widzi tylko zapisane prośby („Kto co czyta” w [Prośbach pracownika](#prośby-pracownika)).
   Kto pracuje w dwóch firmach, ma dwie rozmowy, a asystent jednej nie sięgnie do danych drugiej.
@@ -1053,6 +1190,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 ## Logowanie i zaproszenia
 
 - **Logowanie wyłącznie kodem SMS**, bez haseł, Google i e-maila. Tożsamość to numer telefonu.
+- Ekran kodu mówi, na jaki numer poszedł SMS. Pod spodem jest „Zmień numer telefonu”, a pod polem kodu, kiedy można
+  dostać następny.
 - Kod ma 6 cyfr, jest ważny 5 minut i pozwala na 5 prób. Kolejny można dostać po 60 sekundach, najwyżej 5 na godzinę na numer.
   Z jednego adresu IP najwyżej 20 próśb na godzinę. Kody, którymi ktoś się zalogował, się do tego nie liczą (razem najwyżej
   100), więc cała załoga wejdzie po kolei na jednym Wi-Fi. W bazie jest tylko skrót kodu.
@@ -1066,6 +1205,9 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 - **SMS-y** wysyła bramka szybkisms.pl, bez polskich znaków. Lokalnie kod jest w logu. Poza kodami nic nie wysyłamy SMS-em
   ani e-mailem.
 - **Zaproszenie** kierownik wysyła na numer telefonu, bez SMS-a. Osoba widzi je po zalogowaniu i przyjmuje albo odrzuca.
+  Skąd ma o nim wiedzieć, mówi jej kierownik ([Wiadomość dla pracowników](#wiadomość-dla-pracowników)).
+  Zaprasza firma („Piekarnia Złoty Kłos zaprasza Cię do pracy”), a kto nie podał jeszcze imienia, widzi to, które wpisał
+  kierownik, żeby wiedzieć, że zaproszenie jest dla niego.
   Pracownika zaprasza kierownik lokalu, kierownika tylko właściciel firmy, a właściciela tylko zespół Grafikomatu.
   Zaproszenie anuluje ten, kto może je wysłać.
   - Do każdego lokalu jest osobne zaproszenie. Gdy czeka ich kilka, ekran zaczyna się od liczby i listy lokali, a „Przyjmij
@@ -1112,7 +1254,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
   a w bazie zostaje, która to osoba. Odznaczenie konta od razu zabiera dostęp.
 - **Panel zespołu** pokazuje wszystkie firmy, od założonej ostatnio, z datą założenia, następnym krokiem wdrożenia, liczbą
   gotowych lokali, właścicielem i dostępem, z wyszukiwaniem i filtrami. „Wdrożenie” firmy prowadzi krok po kroku: lokale,
-  właściciel, dostęp. Lokal jest gotowy, gdy ma stanowiska, zmiany, obsadę i choć jedną osobę.
+  właściciel, dostęp. Lokal jest gotowy, gdy ma stanowiska, zmiany, obsadę i choć jedną osobę. Kroki lokalu są te same, które
+  widzi właściciel, z okresem grafiku na końcu.
 - Zespół zakłada firmę „Załóż firmę” (każda ma okres próbny) i zaprasza właściciela.
 - **Dostęp bez kodu**: zespół wpisuje ostatni dzień i notatkę, najwyżej 3 lata naprzód. Panel pokazuje historię zmian.
 - **Środki na kontach**: na górnym pasku panelu są dwie małe liczby, ile zostało na koncie Szybkiego SMS-a (kody
@@ -1210,10 +1353,11 @@ serwerze ani u Cloudflare. Kopie znikają najpóźniej po 14 dniach. Gdy kopia n
   („Zapisane.”) i najwyżej jeden fakt. O sobie mówi „ja” albo bezosobowo, nigdy „my”.
 - **Pracownik ma dwa ekrany**: „Mój grafik” i „Kiedy mogę”, najpierw pod telefon. Panel kierownika jest najpierw pod komputer,
   ale działa na telefonie.
-- **Kierunek „kartka z zaplecza”** (zaakceptowany 12.11.2026 i 1.01.2027): ciepły papier w tle, na nim białe kartki z miękkim
-  cieniem, jeden niebieski akcent jak z długopisu, krój Atkinson Hyperlegible Next. Kolory, rozmiary i odstępy są tylko
-  w `frontend/src/styles/tokens.css`. Kto czym jest na ekranie, opisuje [plan.md](plan.md#s107), sekcja 107. Tak wygląda
-  strona. Aplikacja na telefon ma te same układy i przyciski, ale jeszcze chłodniejsze tło i etykiety bez kreski.
+- **Kierunek „kartka z zaplecza”** (zaakceptowany 12.11.2026 i 1.01.2027): ciepły papier w tle, na nim białe kartki z
+  miękkim cieniem, jeden niebieski akcent jak z długopisu, krój Atkinson Hyperlegible Next. Kolory, rozmiary i odstępy
+  są tylko w `frontend/src/styles/tokens.css`. Kto czym jest na ekranie, opisuje [plan.md](plan.md#s107), sekcja 107.
+  Tak wygląda strona. Aplikacja na telefon ma te same funkcje i zasady, ale jeszcze wcześniejsze układy ekranów
+  pracownika, chłodniejsze tło i etykiety bez kreski; różnice wymienia [plan.md](plan.md#s108), sekcja 108.
 - **Kształt mówi, co to jest**: ostry róg ma pole i notka (wpisz, przeczytaj), średni przycisk (naciśnij), a miękki kartka.
 - **Etykieta to kreska zakreślacza** pod słowami, zawsze czarnymi: żółta czeka albo prosi o uwagę, zielona jest gotowa,
   czerwona to kłopot, a beżowa zwykła informacja. Jeden stan ma jeden kolor na wszystkich ekranach.
@@ -1235,8 +1379,9 @@ serwerze ani u Cloudflare. Kopie znikają najpóźniej po 14 dniach. Gdy kopia n
   miesiąc zamieniał się w ciężką kratę, a stan dnia widać po kolorze, ikonie i wzorze.
 - Stan zawsze pokazuje kolor razem z ikoną albo wzorem i podpisem.
 - Każdy ekran ma stan pusty, ładowania i błędu w ludzkim języku.
-- **Karta przeglądarki** ma znak i samo „Grafikomat”. Na ekranach lokalu w panelu kierownika zaczyna się od jego nazwy
-  („Bibice | Grafikomat”), żeby dało się rozróżnić kilka otwartych lokali. Publiczne strony mają własne tytuły.
+- **Karta przeglądarki** ma znak i samo „Grafikomat”. Na ekranach pracownika i kierownika zaczyna się od nazwy ekranu
+  („Mój grafik | Grafikomat”), a na ekranach lokalu od nazwy lokalu („Bibice · Grafik | Grafikomat”), żeby dało się
+  rozróżnić kilka otwartych lokali. Publiczne strony mają własne tytuły.
 - Listy wyboru i kalendarze na stronie są nasze, nie systemowe. Listy osób są w polskiej kolejności alfabetycznej.
 
 ## Przyciski odróżnione od tekstu

@@ -17,7 +17,7 @@ from apps.tenancy.models import Location, SchedulePeriodKind
 if TYPE_CHECKING:
     from apps.deletions.models import Deletion
 
-PERIOD_PUBLISHED = "Ten okres ma opublikowany grafik. Najpierw usuń go koszem w „Grafik”."
+PERIOD_PUBLISHED = "Ten okres ma opublikowany grafik. Najpierw usuń ten grafik („Grafik”, „Więcej”, „Usuń grafik”)."
 PERIOD_WORKED = "W tym okresie ktoś już pracował i liczą się z tego godziny, więc zostaje."
 ARRANGING = "Grafik na ten okres właśnie się układa. Poczekaj albo przerwij układanie."
 

@@ -5,6 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockApi, renderScreen } from '../../test/render'
 import { MyScheduleScreen } from './MyScheduleScreen'
 
+const person = (name: string, start_time = '06:00', end_time = '14:00', position_name = 'Sprzedawca') => ({
+  name,
+  position_name,
+  start_time,
+  end_time,
+})
+
 const shift = {
   id: 'a1',
   date: '2026-11-13',
@@ -18,6 +25,7 @@ const shift = {
   shift_type_name: 'Ranna',
   away: false,
   coworkers: ['Anna Wróbel', 'Marek Zając'],
+  coworker_shifts: [person('Anna Wróbel'), person('Marek Zając')],
 }
 
 const offer = {
@@ -63,38 +71,81 @@ describe('MyScheduleScreen', () => {
     expect(screen.queryByText(/Wypłata to godziny razy stawka/)).not.toBeInTheDocument()
   })
 
-  it('opens "Z Tobą" to everyone on the shift with their position and hours', async () => {
+  const later = { ...shift, id: 'a2', date: '2026-11-16', start_at: '2026-11-16T06:00:00+01:00', end_at: '2026-11-16T14:00:00+01:00' }
+
+  /** The row of a day in "Kolejne dni": the fold itself, still closed. */
+  async function rowOf(day: string) {
+    const list = await screen.findByRole('region', { name: 'Kolejne dni' })
+    return within(list).getByText(day).closest('details')!
+  }
+
+  it('opens "Z Tobą" to everyone on the shift, in groups by how long they are there', async () => {
     // Piotr, 30.11.2026: "chcę funkcję, żeby móc zobaczyć wszystkie osoby".
-    const names = ['Anna Wróbel', 'Ewa Bąk', 'Jan Kos', 'Marek Zając', 'Zofia Adamska']
-    const people = names.map((name, i) => ({
-      name,
-      position_name: i === 0 ? 'Piekarz' : 'Sprzedawca',
-      start_time: i === 0 ? '04:00' : '06:00',
-      end_time: i === 0 ? '12:00' : '14:00',
-    }))
-    const later = { ...shift, id: 'a2', date: '2026-11-16', start_at: '2026-11-16T06:00:00+01:00' }
+    const people = [
+      person('Zofia Kłos', '04:00', '12:00', 'Piekarz'),
+      person('Ewa Bąk'),
+      person('Anna Wróbel'),
+      person('Jan Kos', '13:00', '21:00'),
+      person('Marek Zając', '13:00', '21:00'),
+    ]
+    const names = people.map((p) => p.name)
     schedule([{ ...shift, coworkers: names, coworker_shifts: people }, { ...later, coworkers: names, coworker_shifts: people }])
     renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
     const next = await screen.findByRole('article', { name: 'Najbliższa zmiana' })
-    const summary = within(next).getByText('Z Tobą: Anna Wróbel, Ewa Bąk, Jan Kos i 2 inne osoby')
+    const summary = within(next).getByText('Z Tobą: Ewa Bąk, Anna Wróbel i 3 osoby przez część zmiany')
     const fold = summary.closest('details')!
     expect(fold).not.toHaveAttribute('open')
     fireEvent.click(summary)
     expect(fold).toHaveAttribute('open')
-    const list = within(fold).getByRole('list', { name: 'Na zmianie z Tobą' })
-    expect(within(list).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      'Anna Wróbel · Piekarz, 4:00–12:00',
-      'Ewa Bąk · Sprzedawca, 6:00–14:00',
-      'Jan Kos · Sprzedawca, 6:00–14:00',
-      'Marek Zając · Sprzedawca, 6:00–14:00',
-      'Zofia Adamska · Sprzedawca, 6:00–14:00',
+    expect(within(fold).getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+      'Całą zmianę z Tobą (2)',
+      'Do 12:00 (1)',
+      'Od 13:00 (2)',
     ])
-    // The days after it say only how many, so the hours stand out, and open the same way.
-    const upcoming = screen.getByRole('region', { name: 'Kolejne dni' })
-    const count = within(upcoming).getByText('Z Tobą: 5 osób')
-    fireEvent.click(count)
-    expect(count.closest('details')).toHaveAttribute('open')
-    expect(within(upcoming).getByText('Zofia Adamska')).toBeInTheDocument()
+    expect(within(fold).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Ewa Bąk · Sprzedawca',
+      'Anna Wróbel · Sprzedawca',
+      'Zofia Kłos · Piekarz',
+      'Jan Kos · Sprzedawca',
+      'Marek Zając · Sprzedawca',
+    ])
+    // The same people stand in the row of a later day.
+    const row = await rowOf('poniedziałek 16 listopada')
+    expect(within(row).getByText('Marek Zając')).toBeInTheDocument()
+  })
+
+  it('shows the days after it as rows that open, with a thin "Wolne" between them', async () => {
+    mockApi((_method, path) => {
+      if (path === '/api/me/offers') return [200, []]
+      return [
+        200,
+        {
+          home_location_name: 'Wieliczka – Rynek',
+          shifts: [shift, { ...later, away: true, location_name: 'Bochnia' }],
+          published_until: '2026-11-17',
+          published: [{ start: '2026-11-01', end: '2026-11-17' }],
+          months: [],
+        },
+      ]
+    })
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+    const row = await rowOf('poniedziałek 16 listopada')
+    expect(row).not.toHaveAttribute('open')
+    const line = row.querySelector('summary')!
+    expect(line).toHaveTextContent('6:00–14:00')
+    expect(line).toHaveTextContent('Sprzedawca, ranna, Bochnia')
+    expect(within(line).queryByRole('button')).not.toBeInTheDocument() // giving away waits inside
+    fireEvent.click(line)
+    expect(row).toHaveAttribute('open')
+    expect(within(row).getByRole('button', { name: 'Oddaj tę zmianę' })).toBeInTheDocument()
+
+    const list = screen.getByRole('region', { name: 'Kolejne dni' })
+    expect(list).toHaveTextContent('grafik do 17 listopada')
+    expect(list).toHaveTextContent('Tydzień 9–15 listopada1 zmiana · 8 godz.')
+    const off = within(list).getAllByText('Wolne')
+    expect(off).toHaveLength(3) // 14, 15 and 17 November
+    expect(off[0].closest('li')).toHaveTextContent('sobota 14 listopada')
+    expect(off[0].closest('li')).toHaveClass('bg-day-off')
   })
 
   it('gives "Oddaj tę zmianę" a frame, not an underline', async () => {
@@ -107,7 +158,7 @@ describe('MyScheduleScreen', () => {
   })
 
   it('outlines the shift of a tapped notification and opens the shift to take it is about', async () => {
-    schedule([shift, { ...shift, id: 'a2', date: '2026-11-16', start_at: '2026-11-16T06:00:00+01:00' }], [offer])
+    schedule([shift, later], [offer])
     renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} focusDay="2026-11-13" focusOffer="o1" />)
     const next = await screen.findByRole('article', { name: 'Najbliższa zmiana' })
     expect(next).toHaveAttribute('aria-current', 'true')
@@ -116,6 +167,14 @@ describe('MyScheduleScreen', () => {
     expect(heading.closest('details')).toHaveAttribute('open')
     const take = within(heading.closest('details')!).getByRole('button', { name: 'Weź zmianę' })
     expect(take.closest('li')).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('opens the row of a later day a notification is about', async () => {
+    schedule([shift, later])
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} focusDay="2026-11-16" />)
+    const row = await rowOf('poniedziałek 16 listopada')
+    expect(row).toHaveAttribute('open')
+    expect(row.closest('li')).toHaveAttribute('aria-current', 'true')
   })
 
   it("opens today's shift that has ended, not tomorrow's, when its hours were approved", async () => {
@@ -168,7 +227,7 @@ describe('MyScheduleScreen', () => {
     expect(screen.queryByText('Oddaj tę zmianę')).not.toBeInTheDocument()
     first.unmount()
     renderScreen(<MyScheduleScreen companyId="c1" today={new Date(shift.end_at)} />)
-    expect(await screen.findByText('Nie masz jeszcze zmian w grafiku')).toBeInTheDocument()
+    expect(await screen.findByText('Tu będzie Twoja najbliższa zmiana')).toBeInTheDocument()
     expect(screen.getByText('112 godz.')).toBeInTheDocument()
   })
 
@@ -213,7 +272,8 @@ describe('MyScheduleScreen', () => {
     const sheet = await screen.findByRole('dialog')
     expect(within(sheet).getByText('Dopóki kierownik nie zdecyduje, to nadal Twoja zmiana.')).toBeInTheDocument()
     fireEvent.click(within(sheet).getByRole('button', { name: 'Oddaj zmianę' }))
-    expect(await within(sheet).findByText(/Daliśmy znać 3 osobom: 1 z Twojego lokalu i 2 z innych lokali firmy/)).toBeInTheDocument()
+    expect(await within(sheet).findByText('Wysłane.')).toBeInTheDocument()
+    expect(within(sheet).getByText(/poszło do 3 osób: 1 z Twojego lokalu i 2 z innych lokali firmy/)).toBeInTheDocument()
     expect(calls.some((c) => c.method === 'POST' && c.url === '/api/me/shifts/a1/offer')).toBe(true)
   })
 
@@ -239,17 +299,38 @@ describe('MyScheduleScreen', () => {
     const sheet = await screen.findByRole('dialog')
     fireEvent.click(within(sheet).getByRole('button', { name: 'Oddaj zmianę' }))
     expect(
-      await within(sheet).findByText(/Daliśmy znać jednej osobie z Twojego lokalu, która może wziąć tę zmianę\./),
+      await within(sheet).findByText(/Powiadomienie poszło do jednej osoby z Twojego lokalu, która może wziąć tę zmianę\./),
     ).toBeInTheDocument()
   })
 
-  it('shows a shift being given away and lets me keep it', async () => {
-    schedule([{ ...shift, offer_id: 'o9', offer_status: 'claimed' }])
+  it('says how giving a shift away goes and lets me keep the shift', async () => {
+    const calls = mockApi((method, path) => {
+      if (path === '/api/me/offers') return [200, []]
+      if (method === 'POST' && path === '/api/offers/o9/cancel') return [200, { id: 'o9', status: 'cancelled' }]
+      return [
+        200,
+        {
+          home_location_name: 'Wieliczka – Rynek',
+          shifts: [{ ...shift, offer_id: 'o8', offer_status: 'claimed' }, { ...later, offer_id: 'o9', offer_status: 'open' }],
+          months: [],
+        },
+      ]
+    })
     renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
-    fireEvent.click(await screen.findByRole('button', { name: 'Oddajesz: czeka na kierownika' }))
-    const sheet = await screen.findByRole('dialog')
-    expect(within(sheet).getByText(/Ktoś chce wziąć tę zmianę/)).toBeInTheDocument()
-    expect(within(sheet).getByRole('button', { name: 'Jednak nie oddaję' })).toBeInTheDocument()
+    const next = await screen.findByRole('article', { name: 'Najbliższa zmiana' })
+    expect(next).toHaveTextContent('Oddajesz tę zmianę. Ktoś chce ją wziąć, decyduje kierownik.')
+    expect(next).toHaveTextContent('Dopóki kierownik nie zdecyduje, to nadal Twoja zmiana.')
+    expect(within(next).queryByRole('button', { name: 'Oddaj tę zmianę' })).not.toBeInTheDocument()
+
+    // A state is words, in the closed row too; only the command is a button.
+    const row = await rowOf('poniedziałek 16 listopada')
+    expect(row.querySelector('summary')).toHaveTextContent('Oddajesz tę zmianę')
+    expect(row).toHaveTextContent('Oddajesz tę zmianę. Nikt się jeszcze nie zgłosił.')
+    fireEvent.click(within(row).getByRole('button', { name: 'Jednak nie oddaję' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Zatrzymać tę zmianę?' })
+    expect(calls.some((c) => c.url === '/api/offers/o9/cancel')).toBe(false) // one more tap first
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Zatrzymaj zmianę' }))
+    await waitFor(() => expect(calls.some((c) => c.method === 'POST' && c.url === '/api/offers/o9/cancel')).toBe(true))
   })
 
   /** "Zmiany do wzięcia" starts folded; open it the way a person does, by tapping its heading. */
@@ -270,7 +351,7 @@ describe('MyScheduleScreen', () => {
     expect(fold.querySelector('summary')).toHaveTextContent('2 zmiany · czeka na kierownika: 1')
     await openOffers()
     expect(within(fold).getByRole('button', { name: 'Weź zmianę' })).toBeInTheDocument()
-    expect(within(fold).getByText('Zgłoszone. Kierownik musi to zatwierdzić. Damy Ci znać.')).toBeInTheDocument()
+    expect(within(fold).getByText('Zgłoszone. Kierownik musi to zatwierdzić. Dostaniesz powiadomienie.')).toBeInTheDocument()
   })
 
   it('lists shifts to take and asks for one', async () => {
@@ -379,11 +460,45 @@ describe('MyScheduleScreen', () => {
     expect(screen.getByText(/wstrzymany dostęp do aplikacji, więc nie oddasz zmiany/)).toBeInTheDocument()
   })
 
-  it('explains an empty schedule and points to "Kiedy mogę"', async () => {
-    schedule([])
-    renderScreen(<MyScheduleScreen companyId="c1" />)
-    expect(await screen.findByText('Nie masz jeszcze zmian w grafiku')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'kiedy możesz pracować' })).toBeInTheDocument()
+  it('shows a new person where the shift will be and the way to "Kiedy mogę", without "0 godz."', async () => {
+    mockApi((_method, path) =>
+      path === '/api/me/offers'
+        ? [200, []]
+        : [200, { home_location_name: 'Wieliczka – Rynek', shifts: [], months: [{ month: '2026-11', hours: 0 }] }],
+    )
+    renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
+    expect(await screen.findByText('Tu będzie Twoja najbliższa zmiana')).toBeInTheDocument()
+    expect(screen.getByText('grafiku jeszcze nie ma')).toBeInTheDocument()
+    expect(screen.getByText('Zobaczysz ją, gdy kierownik opublikuje grafik.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Zaznacz, kiedy możesz pracować' })).toHaveAttribute('href', '/kiedy-moge')
+    expect(screen.queryByText(/0 godz/)).not.toBeInTheDocument()
+  })
+
+  it('does not greet somebody after their last shift as a new person', async () => {
+    const ended = { ...shift, id: 'p1', can_report: true }
+    mockApi((_method, path) =>
+      path === '/api/me/offers'
+        ? [200, []]
+        : [
+            200,
+            {
+              home_location_name: 'Wieliczka – Rynek',
+              shifts: [],
+              recent: [ended],
+              published_until: '2026-11-30',
+              published: [{ start: '2026-11-01', end: '2026-11-30' }],
+              months: [],
+            },
+          ],
+    )
+    const first = renderScreen(<MyScheduleScreen companyId="c1" today={new Date('2026-11-13T15:00:00+01:00')} />)
+    expect(await screen.findByText('Nie masz teraz kolejnej zmiany')).toBeInTheDocument()
+    expect(screen.getByText('po pracy')).toBeInTheDocument()
+    expect(screen.getByText('Grafik jest opublikowany do poniedziałku 30 listopada.')).toBeInTheDocument()
+    first.unmount()
+    renderScreen(<MyScheduleScreen companyId="c1" readOnly today={new Date(2026, 10, 14)} />)
+    expect(await screen.findByText('wolne')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Zaznacz, kiedy możesz pracować' })).not.toBeInTheDocument()
   })
 
   it('says which schedule the manager is still arranging', async () => {
@@ -480,7 +595,7 @@ describe('MyScheduleScreen', () => {
       expect(next).toHaveTextContent('Wcześniej 6:00–14:00, nadgodziny: +1 h (zatwierdzone)')
       expect(next).toHaveTextContent('Zgłoszone 6:00–16:00: czeka na kierownika')
 
-      fireEvent.click(within(next).getByRole('button', { name: 'Zgłoszone inne godziny: zmień albo wycofaj' }))
+      fireEvent.click(within(next).getByRole('button', { name: 'Zmień albo wycofaj zgłoszone godziny' }))
       const sheet = await screen.findByRole('dialog')
       expect(within(sheet).getByText(/Czeka na kierownika: 6:00–16:00 \(nadgodziny: \+2 h\)/)).toBeInTheDocument()
       fireEvent.click(within(sheet).getByRole('button', { name: 'Wycofaj zgłoszenie' }))
@@ -508,8 +623,9 @@ describe('MyScheduleScreen', () => {
       const calls = withHours([on('2026-11-20', 'a2'), on('2026-11-25', 'a3')])
       renderScreen(<MyScheduleScreen companyId="c1" today={new Date(2026, 10, 12)} />)
       const next = await screen.findByRole('article', { name: 'Najbliższa zmiana' })
-      expect(within(next).getByRole('button', { name: 'Zgłoszone inne godziny: zmień albo wycofaj' })).toBeInTheDocument()
-      fireEvent.click(screen.getByRole('button', { name: 'Zmień albo wycofaj' }))
+      expect(within(next).getByRole('button', { name: 'Zmień albo wycofaj zgłoszone godziny' })).toBeInTheDocument()
+      const row = await rowOf('środa 25 listopada')
+      fireEvent.click(within(row).getByRole('button', { name: 'Zmień albo wycofaj zgłoszone godziny' }))
       fireEvent.click(await screen.findByRole('button', { name: 'Wycofaj zgłoszenie' }))
       await waitFor(() => expect(calls.some((c) => c.url === '/api/hours-changes/h1/cancel')).toBe(true))
     })

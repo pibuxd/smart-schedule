@@ -13,6 +13,7 @@ const place = (day: number) => {
 const middle = (day: number) => ({ clientX: place(day).x + CELL.width / 2, clientY: place(day).y + CELL.height / 2 })
 
 function setup(locked?: Set<string>) {
+  const onClosed = vi.fn()
   const onPaint = vi.fn()
   const onStroke = vi.fn()
   render(
@@ -24,6 +25,7 @@ function setup(locked?: Set<string>) {
       locked={locked}
       onPaint={onPaint}
       onStroke={onStroke}
+      onClosed={onClosed}
     />,
   )
   const cells = [...document.querySelectorAll<HTMLElement>('[data-date]')]
@@ -44,7 +46,7 @@ function setup(locked?: Set<string>) {
     fireEvent.pointerMove(window, { pointerType, buttons: 1, ...to, ...init })
   const release = (pointerType: string) => fireEvent.pointerUp(window, { pointerType })
   const painted = () => onPaint.mock.calls.map(([date]) => Number(date.slice(8)))
-  return { onPaint, onStroke, painted, day, press, move, release }
+  return { onPaint, onStroke, onClosed, painted, day, press, move, release }
 }
 
 afterEach(() => {
@@ -121,6 +123,16 @@ describe('AvailabilityCalendar', () => {
     move('touch', middle(5))
     release('touch')
     expect(new Set(painted())).toEqual(new Set([2, 4, 5]))
+  })
+
+  it('tells about a tap on a closed day, which stays readable', () => {
+    const { onClosed, onPaint, day } = setup(new Set(['2026-12-01']))
+    fireEvent.click(day(1), { detail: 1 })
+    fireEvent.click(day(2), { detail: 1 })
+    expect(onClosed.mock.calls).toEqual([['2026-12-01']])
+    expect(onPaint.mock.calls).toEqual([['2026-12-02']])
+    expect(day(1).className).not.toMatch(/opacity/)
+    expect(day(1)).toHaveClass('avail-neutral', 'border-line') // the mark of the state stays, the frame of a button goes
   })
 
   it('marks every day a mouse drags across, any way', () => {

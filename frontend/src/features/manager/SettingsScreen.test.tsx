@@ -22,7 +22,8 @@ it('keeps each weekday’s hours and experience quota when saving the staffing f
   }
   const calls = mockApi((_method, path) => {
     if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
-    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+    if (path.endsWith('/periods')) return [200, []]
     if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
     return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
   })
@@ -49,7 +50,8 @@ it('shows the staffing as one table, with the rarer fields only where they are u
   }
   const calls = mockApi((_method, path) => {
     if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
-    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+    if (path.endsWith('/periods')) return [200, []]
     if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
     return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
   })
@@ -90,7 +92,8 @@ describe('spare sets of shifts', () => {
     }
     const calls = mockApi((_method, path) => {
       if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
-      if (path.endsWith('/overview')) return [200, { groups: [] }]
+      if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+    if (path.endsWith('/periods')) return [200, []]
       if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
       return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
     })
@@ -181,7 +184,8 @@ it('says that the staffing is saved, and keeps numbers typed but not saved when 
       return [200, { deletion_id: 'd1' }]
     }
     if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
-    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+    if (path.endsWith('/periods')) return [200, []]
     if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
     return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
   })
@@ -192,7 +196,7 @@ it('says that the staffing is saved, and keeps numbers typed but not saved when 
   fireEvent.click(screen.getByRole('button', { name: 'Zapisz obsadę' }))
   // The calendar below shows the new number once the settings are read again.
   await waitFor(() => expect(screen.getAllByRole('button', { name: /^poniedziałek .*: 3 os\./ }).length).toBeGreaterThan(0))
-  expect(screen.getByText('Obsada zapisana.')).toBeInTheDocument()
+  expect(screen.getByText('Zapisane. 3 miejsca w tygodniu.')).toBeInTheDocument()
 
   fireEvent.change(people('wt'), { target: { value: '4' } })
   fireEvent.click(screen.getByRole('button', { name: 'Zmień stanowisko Piec' }))
@@ -225,7 +229,8 @@ it('offers "Cofnij" after deleting a kind of shift and a closed day', async () =
     }
     if (method === 'POST' && path.endsWith('/restore')) return [200, { deletion: {}, notes: [] }]
     if (path.endsWith('/setup') || path.endsWith('/staffing')) return [200, setup]
-    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+    if (path.endsWith('/periods')) return [200, []]
     if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
     return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
   })
@@ -257,7 +262,8 @@ it('keeps numbers typed but not saved when reading the settings again fails', as
         staffing: [], closures: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [],
       }]
     }
-    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+    if (path.endsWith('/periods')) return [200, []]
     if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
     return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
   })
@@ -278,7 +284,8 @@ it('asks for the availability deadline instead of saving an empty field as 0 day
     if (path.endsWith('/setup')) {
       return [200, { positions: [], shift_types: [], staffing: [], closures: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [] }]
     }
-    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+    if (path.endsWith('/periods')) return [200, []]
     if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
     return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
   })
@@ -301,7 +308,8 @@ it('does not say that a shift until midnight lasts till the morning', async () =
         ],
       }]
     }
-    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+    if (path.endsWith('/periods')) return [200, []]
     if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
     return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
   })
@@ -329,7 +337,8 @@ it('shows each day’s staffing in a calendar and saves one day with other numbe
   }
   const calls = mockApi((_method, path) => {
     if (path.endsWith('/setup') || path.includes('/staffing-days/')) return [200, setup]
-    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+    if (path.endsWith('/periods')) return [200, []]
     return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
   })
   renderScreen(<AsManager><StaffingCalendar locationId="l" setup={setup as never} today={new Date(2026, 11, 1)} /></AsManager>)
@@ -440,7 +449,8 @@ it('shows each position’s rate in “Stanowiska i stawki” and changes it beh
   }
   const calls = mockApi((method, path) => {
     if (path.endsWith('/setup')) return [200, setup]
-    if (path.endsWith('/overview')) return [200, { groups: [] }]
+    if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+    if (path.endsWith('/periods')) return [200, []]
     if (path.endsWith('/pay-settings')) return [200, pay]
     if (method === 'POST') return [200, pay.positions[1]]
     return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
@@ -465,3 +475,55 @@ it('shows each position’s rate in “Stanowiska i stawki” and changes it beh
   }))
 })
 
+
+describe('what stands out on the screen', () => {
+  const setup = {
+    positions: [{ id: 'p', name: 'Kasa', employees: 1 }],
+    shift_types: [{ id: 's', name: 'Ranna', kind: 'fixed', start_time: '06:00:00', end_time: '14:00:00' }],
+    staffing: [], exceptions: [], day_sets: [], arranged: [], spare_staffing: [],
+    closures: [{ id: 'c', date: '2027-01-01', note: 'Nowy Rok' }, { id: 'd', date: '2027-01-06', note: '' }],
+  }
+  const show = () => {
+    mockApi((_method, path) => {
+      if (path.endsWith('/setup')) return [200, setup]
+      if (path.endsWith('/overview')) return [200, { groups: [], locations: [] }]
+      if (path.endsWith('/pay-settings')) return [200, { positions: [], supplements: [] }]
+      return [200, { id: 'l', name: 'Lokal', address: '', schedule_period: 'month', availability_deadline_days: 7 }]
+    })
+    renderScreen(<AsManager><LocationSettingsScreen locationId="l" /></AsManager>)
+  }
+
+  it('has one main button, and only once there is something to save', async () => {
+    show()
+    const save = await screen.findByRole('button', { name: 'Zapisz obsadę' })
+    const main = () => screen.getAllByRole('button').filter((button) => button.classList.contains('bg-accent'))
+    expect(main()).toEqual([])
+    const monday = screen.getByRole('spinbutton', { name: 'Ranna, Kasa, pon' })
+    fireEvent.change(monday, { target: { value: '2' } })
+    expect(screen.getByText('Masz niezapisane zmiany.')).toBeInTheDocument()
+    expect(main()).toEqual([save])
+    fireEvent.change(monday, { target: { value: '' } })
+    expect(screen.queryByText('Masz niezapisane zmiany.')).not.toBeInTheDocument()
+  })
+
+  it('folds what is rarely needed, with a few words about what is inside', async () => {
+    show()
+    await screen.findByRole('button', { name: 'Zapisz obsadę' })
+    const folds = () => [...document.querySelectorAll('summary')].map((line) => line.textContent)
+    await waitFor(() =>
+      expect(folds()).toEqual([
+        'Dodatki do stawekbez dodatków',
+        'Obsada w wybrane dnijak co tydzień',
+        'Dni zamknięcia2 dni',
+        'Dane lokalugrafik na miesiąc',
+        'Archiwum i usuwanie',
+      ]),
+    )
+  })
+
+  it('keeps red for deleting: the archive can be undone at any time', async () => {
+    show()
+    expect(await screen.findByRole('button', { name: 'Przenieś lokal do archiwum' })).not.toHaveClass('text-cannot')
+    expect(screen.getByRole('button', { name: 'Usuń lokal' })).toHaveClass('text-cannot')
+  })
+})

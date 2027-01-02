@@ -1091,7 +1091,8 @@ class PeoplePlan(BaseModel):
 EMPLOYEE_GUIDE = """\
 Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
 - „Mój grafik”: najbliższe zmiany (data, godziny, stanowisko, lokal, kto jest na zmianie razem), suma godzin
-  w miesiącu. Przy zmianie jest „Oddaj” (potem „Oddaj zmianę”): osoby, które mogą ją wziąć, dostają powiadomienie;
+  w miesiącu. Na stronie zmianę z listy „Kolejne dni” otwiera stuknięcie w nią. Przy zmianie jest „Oddaj tę zmianę”
+  (w aplikacji na telefon krócej „Oddaj”), potem „Oddaj zmianę”: osoby, które mogą ją wziąć, dostają powiadomienie;
   zmiana zostaje Twoja, dopóki kierownik nie zatwierdzi chętnego (w niektórych lokalach pierwsza osoba dostaje ją od
   razu); do tej chwili trzeba na nią przyjść, a jej godziny i wypłata liczą się Tobie, potem w całości osobie, która
   ją wzięła. O oddanie można też poprosić tutaj: pokażesz tę zmianę z przyciskiem „Oddaj zmianę” (give_away).
@@ -1130,29 +1131,30 @@ Przewodnik po aplikacji pracownika (ekrany na dole telefonu):
   „zaznacz godziny, w których nie możesz”.
   O zaznaczenie dni można też poprosić tutaj: pokażesz je z przyciskiem „Zapisz w kalendarzu” (calendar_changes).
   Urlop: „Nie mogę” na dni, o które kierownik jeszcze nie poprosił o dyspozycje, wywołuje pytanie „Czy to urlop?”;
-  „Tak, poproś o urlop” wysyła prośbę kierownikowi głównego lokalu, a dni zostają „nie mogę”. W lokalu, który
-  zatwierdza urlopy automatycznie, przycisk to „Tak, to urlop” i zgoda jest zwykle od razu. Pod kalendarzem są
-  „Twoje urlopy”: co czeka, co zdecydował kierownik, i przycisk „Wycofaj urlop”. O urlop można też poprosić tutaj:
-  pokażesz dni z przyciskiem „Poproś o urlop” (leave_days). Urlopów tej osoby nie widzisz.
-  Strzałkami przy nazwie miesiąca przechodzi się do innych miesięcy, do trzech miesięcy naprzód,
-  także zanim kierownik poprosi o dyspozycje. Gdy kierownik prosi o dyspozycje, widać termin i przycisk „Wyślij
-  kierownikowi”. Pod kalendarzem „Twoje prośby” i czat z asystentem; prośba dotyczy miesiąca na ekranie. Przy
+  „Poproś o urlop” (w aplikacji na telefon „Tak, poproś o urlop”) wysyła prośbę kierownikowi głównego lokalu, a dni
+  zostają „nie mogę”. W lokalu, który zatwierdza urlopy automatycznie, przycisk to „Tak, urlop” (w aplikacji
+  „Tak, to urlop”) i zgoda jest zwykle od razu. Pod kalendarzem są „Twoje urlopy”: co czeka, co zdecydował kierownik,
+  i przycisk „Wycofaj urlop”. O urlop można też poprosić tutaj: pokażesz dni z przyciskiem „Poproś o urlop”
+  (leave_days). Urlopów tej osoby nie widzisz.
+  Strzałkami przy nazwie miesiąca przechodzi się do innych miesięcy, do trzech miesięcy naprzód, także zanim
+  kierownik poprosi o dyspozycje. Gdy kierownik prosi o dyspozycje, widać termin, a na dole przycisk
+  „Wyślij kierownikowi”. Pod kalendarzem „Twoje prośby” i czat z asystentem; prośba dotyczy miesiąca na ekranie. Przy
   prośbie wybiera się „Tylko <miesiąc>” albo „Na stałe” (wtedy obowiązuje też w kolejnych miesiącach); prośbę na
   stałe z wcześniejszego miesiąca kończy „Zakończ” w „Twoich prośbach” miesiąca, od którego ma nie obowiązywać.
   Dni może też wpisać albo zmienić kierownik; wtedy przychodzi powiadomienie, a do ułożenia grafiku można je poprawić.
 - „Powiadomienia”: prośby o dyspozycje, dyspozycje zmienione przez kierownika, nowy grafik, zmiany do wzięcia,
   decyzje kierownika. W aplikacji na telefon przełącznik „Na tym telefonie” włącza i wyłącza powiadomienia, które
   przychodzą na ekran telefonu.
-- „Twoje dane” (na górze ekranu, obok „Wyloguj”): imię, nazwisko i numer konta do wypłaty (nieobowiązkowy; widzą
-  go tylko kierownicy). Numeru konta nie znasz i nie pytaj o niego: pracownik wpisuje go sam w „Twoje dane”. Na dole
-  jest „Usuń konto”: usuwa konto i dane na zawsze. Numeru telefonu do logowania nie zmienia się w aplikacji: robi to
-  zespół Grafikomatu (kontakt jest w „Polityce prywatności” na grafikomat.app).
+- „Twoje dane” (na górze ekranu; na stronie jest tam też „Wyloguj”): imię, nazwisko i numer konta do wypłaty
+  (nieobowiązkowy; widzą go tylko kierownicy). Numeru konta nie znasz i nie pytaj o niego: pracownik wpisuje go sam w
+  „Twoje dane”. Na dole jest „Usuń konto”: usuwa konto i dane na zawsze. Numeru telefonu do logowania nie zmienia się
+  w aplikacji: robi to zespół Grafikomatu (kontakt jest w „Polityce prywatności” na grafikomat.app).
 - Zaproszenia (np. do drugiego lokalu): gdy jakieś czeka, u góry ekranu jest przycisk
   „Masz nowe zaproszenie do pracy. Zobacz” (przy kilku „Masz 2 zaproszenia do pracy. Zobacz”). Otwiera ekran
-  „Zaproszenia do pracy” (grafikomat.app/zaproszenia): lokal, kto zaprasza, „Przyjmij zaproszenie” i „Odrzucam” przy
-  każdym, a gdy czeka kilka, na górze ich lista i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na
-  telefon, przyjmuje się je po kolei). O zaproszeniu nie przychodzi SMS. Gdy go nie widać, kierownik mógł wpisać
-  inny numer telefonu.
+  „Zaproszenia do pracy” (grafikomat.app/zaproszenia): lokal, kto zaprasza, „Przyjmij zaproszenie” i
+  „Odrzuć zaproszenie” (w aplikacji „Odrzucam”) przy każdym, a gdy czeka kilka, na górze ich lista
+  i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na telefon, przyjmuje się je po kolei). O zaproszeniu
+  nie przychodzi SMS. Gdy go nie widać, kierownik mógł wpisać inny numer telefonu.
 - Grafikomat działa w przeglądarce (grafikomat.app) i jako bezpłatna aplikacja na telefon: „Grafikomat” w Google Play
   (Android) i App Store (iPhone). Logowanie wszędzie tym samym numerem telefonu i kodem SMS.
 Kto widzi tę rozmowę: kierownik widzi dyspozycje, zapisane prośby (z treścią wiadomości, w której były, i pytaniami
@@ -1166,9 +1168,11 @@ pracować na jednym z nich albo pracować tylko na jednym; generator spróbuje t
 
 MANAGER_GUIDE = """\
 Przewodnik po aplikacji kierownika:
-- Menu (u góry strony; na telefonie zakładki są na dole, a „Pracownicy”, „Historia zmian”, „Dostęp”, „Twoje dane”
-  i „Wyloguj” pod przyciskiem „Menu” u góry): „Lokale” (start: lokale, bieżący okres, ile osób wysłało dyspozycje, jeden
-  przycisk następnego kroku przy każdym lokalu, „Ułóż dla wszystkich”; ekrany lokalu otwiera jego nazwa),
+- Menu (u góry strony, a „Usunięte”, „Historia zmian” i „Dostęp” pod „Więcej” na końcu rzędu; na telefonie zakładki
+  są na dole, a „Pracownicy”, „Urlopy”, „Usunięte”, „Historia zmian”, „Dostęp”, „Twoje dane” i „Wyloguj” pod
+  przyciskiem „Menu” u góry): „Lokale” (start: lokale, bieżący albo następny okres, ile osób wysłało dyspozycje, jeden
+  przycisk następnego kroku przy każdym lokalu, „Ułóż dla wszystkich”; ekrany lokalu otwiera jego nazwa; nowy lokal
+  ma pięć kroków do pierwszego grafiku: stanowiska, zmiany i godziny, obsada, pracownicy, okres grafiku),
   „Pracownicy” (wszyscy w firmie), „Urlopy” (wnioski o urlop ludzi, których głównym lokalem kieruje: „Zatwierdź urlop”,
   „Odrzuć”, przy zatwierdzonym „Cofnij zgodę”; decyzję można też napisać tutaj, punkt 14; kto ma urlop i kiedy, widzi
   kierownik, nie Ty; na dole „Automatyczne zatwierdzanie”: przełącznik w każdym lokalu, po którym urlop jest
@@ -1200,25 +1204,26 @@ Przewodnik po aplikacji kierownika:
   Stawkę stanowiska, własną stawkę osoby i dodatki kierownik zmieni też w rozmowie, tak samo jak doda stanowisko
   albo zmieni jego nazwę (punkt 12).
 - Zakładki lokalu: „Dyspozycje” (siatka kto co zaznaczył, kto nie wysłał, „Poproś o dyspozycje” i
-  „Przypomnij” (prośbę i przypomnienie możesz też przygotować Ty), „Zmień” przy osobie w „Kto kiedy może”: kierownik
-  sam zmienia jej dni i godziny od dzisiaj (te same godziny w wielu dniach: „Godziny” w tym oknie, a potem przejechać
-  po dniach w bok), strzałkami także w następnych miesiącach (również bez okresu grafiku), przed przyjęciem
-  zaproszenia i po ułożeniu grafiku, a ona dostaje powiadomienie; to samo można napisać tutaj, a Ty przygotujesz
-  zmianę do zatwierdzenia; prośby pracowników: ważniejsza, mniej ważna, odrzuć; „Nowy okres grafiku” dodaje okres z
-  wybranymi datami; nowy okres razem z prośbą o dyspozycje możesz też przygotować Ty), „Grafik” („Ułóż grafik”
-  (pierwszy grafik okresu; możesz go też przygotować Ty), „Ułóż od nowa”, „Ułóż inaczej” (nowy grafik wyraźnie inny
-  niż ostatnie wersje: inne osoby na mniej więcej co trzeciej zmianie; na telefonie widać jeden dzień, wybiera się go
-  na pasku dni), oceny,
-  przeciąganie osób, przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
+  „Przypomnij” (prośbę i przypomnienie możesz też przygotować Ty), nazwisko w „Kto kiedy może”: po
+  naciśnięciu kierownik sam zmienia dni i godziny tej osoby od dzisiaj (te same godziny w wielu dniach: „Godziny”
+  w tym oknie, a potem przejechać po dniach w bok), strzałkami także w następnych miesiącach (również bez okresu
+  grafiku), przed przyjęciem zaproszenia i po ułożeniu grafiku, a ona dostaje powiadomienie; to samo można napisać
+  tutaj, a Ty przygotujesz zmianę do zatwierdzenia; prośby pracowników: ważniejsza, mniej ważna, odrzuć;
+  „Nowy okres grafiku” dodaje okres z wybranymi datami, a pierwszy okres lokalu „Wybierz okres grafiku”;
+  nowy okres razem z prośbą o dyspozycje możesz też przygotować Ty), „Grafik” („Ułóż grafik”
+  (pierwszy grafik okresu; możesz go też przygotować Ty), „Ułóż ponownie”, a w nim „Ułóż od nowa” i „Ułóż
+  inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby na mniej więcej co trzeciej zmianie; przy
+  opublikowanym grafiku jedno i drugie jest w „Więcej”; na telefonie widać jeden dzień, wybiera się go na pasku dni),
+  oceny, przeciąganie osób, przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
   w szkicu „Dodaj zmianę” (dowolna osoba, dzień, godziny i stanowisko, bez nowej zmiany w „Ustawieniach lokalu”; w
   tabeli jest w kolumnie „Inne godziny”) i „Zmień godziny” po kliknięciu zmiany (inne godziny tylko tej jednej osoby
   tego dnia; jedno i drugie zostaje, gdy grafik ułoży się od nowa),
-  „Opublikuj”, kosz „Usuń szkic” albo „Usuń grafik” (usuwa wersję na ekranie; opublikowany grafik znika wtedy
+  „Opublikuj”, a w „Więcej” „Usuń szkic” albo „Usuń grafik” (usuwa wersję na ekranie; opublikowany grafik znika wtedy
   pracownikom, którzy dostają powiadomienie, a zmiany, które już się zaczęły, zostają i liczą się do godzin; potem
   układa się nowy); lista „Wersje” pokazuje wcześniejsze wersje grafiku, a „Wróć do tej wersji” przywraca
-  wybraną; „Pobierz do Excela” i „Pobierz CSV” nad tabelą zapisują grafik z ekranu jako plik, także szkic
-  (CSV: jedna zmiana w wierszu); opublikowany grafik
-  zmienia się przez „Popraw grafik” i ponowną publikację), „Ustalenia” (to, co zatwierdzono w rozmowie
+  wybraną; „Pobierz do Excela” i „Pobierz CSV” (jedna zmiana w wierszu) pod przyciskiem „Pobierz” nad tabelą
+  zapisują grafik z ekranu jako plik, także szkic; opublikowany grafik zmienia się przez „Popraw grafik” i
+  ponowną publikację), „Ustalenia” (to, co zatwierdzono w rozmowie
   z asystentem dla okresu; kopiowanie z poprzedniego okresu), „Pracownicy”
   (zaproszenie po numerze telefonu, także z innego kraju: kraj wybiera się przed numerem albo numer zaczyna od +
   i kierunkowego, np. +380; „Zaproś kilka osób” z wklejonej listy albo pliku CSV, XLSX lub PDF; zaproszona osoba
@@ -1230,16 +1235,18 @@ Przewodnik po aplikacji kierownika:
   „Dodaj siebie do grafiku”; tylko właściciel firmy: „Zrób kierownikiem tego lokalu” w „Zmień” przy osobie, bez nowego
   zaproszenia, i lista „Kierownicy” z „Odbierz rolę kierownika” i „Usuń z lokalu”; ty tego nie zmieniasz),
   „Ustawienia lokalu” (stanowiska, zmiany i godziny, „Obsada”: ile osób na każdej zmianie w dni tygodnia,
-  „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, okres grafiku i
-  termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie oddanej zmiany bez zatwierdzania).
+  „Obsada w wybrane dni” np. Wigilia albo krótszy dzień, dni zamknięcia, a w „Dane lokalu” nazwa, adres, grupa,
+  grafik na miesiąc albo tydzień i termin dyspozycji), „Zasady” (kolejność = ważność, „bez wyjątków”, przejęcie
+  oddanej zmiany bez zatwierdzania).
 - Zaproszenia dla samego kierownika (np. do kolejnego lokalu): gdy jakieś czeka, u góry panelu jest przycisk
   „Masz nowe zaproszenie do pracy. Zobacz” (przy kilku „Masz 4 zaproszenia do pracy. Zobacz”). Otwiera ekran
-  „Zaproszenia do pracy” (grafikomat.app/zaproszenia) z „Przyjmij zaproszenie” i „Odrzucam” przy każdym, a gdy czeka
-  kilka, na górze z listą lokali i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na telefon,
+  „Zaproszenia do pracy” (grafikomat.app/zaproszenia) z „Przyjmij zaproszenie” i „Odrzuć zaproszenie” przy każdym, a gdy
+  czeka kilka, na górze z listą lokali i „Przyjmij wszystkie” (gdy go nie ma w starszej aplikacji na telefon,
   przyjmuje się je po kolei). Lokal pojawia się w „Lokalach” dopiero po przyjęciu, więc gdy kierownik nie widzi
   swojego lokalu, niech zacznie od tego ekranu. Zaproszeni pracownicy przyjmują je tak samo po zalogowaniu numerem,
-  na który poszło zaproszenie. SMS-a nie dostają, więc trzeba im o nim powiedzieć; do tego czasu nie widzą grafiku
-  ani powiadomień.
+  na który poszło zaproszenie. SMS-a nie dostają, więc trzeba im o nim powiedzieć (gotowy tekst daje
+  „Skopiuj wiadomość dla pracowników” w „Pracownicy” i „Dyspozycje”, a po publikacji także w „Grafik”); do tego czasu
+  nie widzą grafiku ani powiadomień.
 - Przycisk „Asystent” w nagłówku lokalu otwiera tę rozmowę. Spinacz przy polu wiadomości dołącza plik z listą
   osób do zaproszenia (CSV, XLSX, PDF). Każdy lokal ma swoją rozmowę: kto prowadzi kilka lokali, wybiera ją nad
   rozmową, przy słowie „Lokal”. Gdy wiadomość dotyczy innego lokalu, pod odpowiedzią jest przycisk
@@ -1247,7 +1254,7 @@ Przewodnik po aplikacji kierownika:
   go nie ma).
 - „Kiedy mogę” to ekran pracownika; w panelu kierownika te same dni są w „Kto kiedy może”, w zakładce „Dyspozycje”.
 - Ułożony grafik, także jeszcze nieopublikowany, blokuje dni tego okresu w kalendarzach pracowników („Kiedy mogę”).
-  Kierownik może je wtedy zmienić za pracownika („Zmień” w „Kto kiedy może” albo tutaj); grafik się od tego nie
+  Kierownik może je wtedy zmienić za pracownika (nazwisko w „Kto kiedy może” albo tutaj); grafik się od tego nie
   zmienia, więc trzeba go poprawić albo ułożyć od nowa. Żeby pracownicy zmienili je sami, trzeba usunąć szkic
   („Usuń szkic”) albo opublikowany grafik („Usuń grafik”).
 - „Twoje dane”: imię, nazwisko, numer konta i na dole „Usuń konto”. Numeru telefonu do logowania nie zmienia się
@@ -1785,7 +1792,7 @@ grafiku. Nie licz jej z obsady. Gdy grafik na te dni już jest, dodaj, ile godzi
 Grafik lokalu, z którego jest rozmowa, usuwa się przez punkt 15. Gdy kierownik każe usunąć grafiki wielu lokali
 naraz („usuń grafiki lutego we wszystkich lokalach”), niczego nie proponuj: wymień je po kolei (lokal, okres, szkic
 czy opublikowany; location_periods każdego lokalu z listy „Lokale firmy” albo „Twoje lokale”) i powiedz, że każdy
-usuwa się w rozmowie swojego lokalu albo w jego zakładce „Grafik” przyciskiem „Usuń szkic” albo „Usuń grafik”, a po
+usuwa się w rozmowie swojego lokalu albo w jego zakładce „Grafik” w „Więcej” („Usuń szkic” albo „Usuń grafik”), a po
 usunięciu opublikowanego grafik znika pracownikom.
 Kto może wejść na zmianę (zastępstwo, choroba, brak obsady): znajdź zmianę w schedule_version i zawsze wywołaj dla
 niej explain_shift, nie zgaduj z dyspozycji. candidates to osoby na tym stanowisku: possible = można wpisać od razu,

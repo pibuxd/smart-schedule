@@ -21,19 +21,23 @@ import {
   useUpdateEmployee,
 } from '../../api/generated/staffing/staffing'
 import { useCancelInvitation, useInviteToLocation, useLocationInvitations } from '../../api/generated/tenancy/tenancy'
+import { Anchor } from '../../components/ui/anchor'
 import { Button } from '../../components/ui/button'
 import { Card } from '../../components/ui/card'
 import { CheckField, Section, TextField } from '../../components/ui/field'
 import { CardTitle } from '../../components/ui/heading'
 import { Select } from '../../components/ui/select'
 import { Sheet } from '../../components/ui/sheet'
+import { Slip } from '../../components/ui/slip'
 import { EmptyState, ErrorState, GoneRefusal, InlineError, Loading, Note } from '../../components/ui/status'
 import { Tag } from '../../components/ui/tag'
 import { errorMessage, errorStatus, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
+import { cn } from '../../lib/cn'
 import { type RowOptions, useRefusal } from '../../lib/refusal'
 import { tidyBankAccount } from '../auth/bank-account'
 import { phoneParts, phoneToSend, POLAND, prettyPhone } from '../auth/phone'
 import { PhoneInput } from '../auth/PhoneInput'
+import { CrewMessage } from './CrewMessage'
 import { InviteManyButton } from './InviteMany'
 import { ManagersSection, PromoteEmployee, RemoveEmployee } from './LocationManagers'
 import { useManager } from './ManagerContext'
@@ -83,9 +87,11 @@ export function EmployeesScreen({ locationId }: { locationId: string }) {
         <AddMyself locationId={locationId} employees={list} />
       </Section>
 
-      <ManagersSection locationId={locationId} employees={list} />
+      <Anchor id="zapros">
+        <InvitationsSection locationId={locationId} positions={positions} employees={list} onEdit={setEditing} />
+      </Anchor>
 
-      <InvitationsSection locationId={locationId} positions={positions} employees={list} onEdit={setEditing} />
+      <ManagersSection locationId={locationId} employees={list} />
 
       {off.length > 0 && (
         <Section
@@ -166,13 +172,13 @@ function EmployeeList({
       {employees.map((e) => (
         <li
           key={e.id}
-          className="grid items-center gap-x-4 gap-y-1 border-b border-line px-4 py-3 last:border-b-0 md:grid-cols-[minmax(180px,1.2fr)_minmax(160px,1.3fr)_minmax(120px,auto)_minmax(160px,1.2fr)_auto]"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 border-b border-line px-4 py-3 last:border-b-0 md:grid-cols-[minmax(180px,1.2fr)_minmax(160px,1.3fr)_minmax(120px,auto)_minmax(160px,1.2fr)_auto]"
         >
           <span className="grid">
             <b>{`${e.first_name} ${e.last_name}`.trim() || 'Bez imienia'}</b>
             <span className="text-sm text-ink-muted">{prettyPhone(e.phone)}</span>
           </span>
-          <span className="flex flex-wrap gap-1">
+          <span className="flex flex-wrap gap-1 max-md:col-span-2 max-md:row-start-2">
             {e.position_ids.length ? (
               e.position_ids.map((id) => <Tag key={id}>{names.get(id) ?? 'Stanowisko'}</Tag>)
             ) : (
@@ -182,8 +188,9 @@ function EmployeeList({
             {e.is_manager && <Tag>Kierownik</Tag>}
             {e.is_home === false && <Tag>{`Lokal główny: ${e.home_location_name}`}</Tag>}
           </span>
-          <span className="flex flex-wrap gap-1">
-            <Tag tone={EXPERIENCE[e.experience].tone}>{EXPERIENCE[e.experience].label}</Tag>
+          {/* Only what differs from everybody else: most people are "Samodzielny" without a limit of hours. */}
+          <span className="flex flex-wrap gap-1 max-md:col-span-2 max-md:empty:hidden">
+            {e.experience !== USUAL && <Tag tone={EXPERIENCE[e.experience].tone}>{EXPERIENCE[e.experience].label}</Tag>}
             {e.position_experience
               .filter((level) => level.experience !== e.experience)
               .map((level) => (
@@ -192,8 +199,8 @@ function EmployeeList({
                 </Tag>
               ))}
           </span>
-          <span className="text-sm text-ink-muted">{hoursWords(e)}</span>
-          <Button variant="quiet" size="normal" onClick={() => onEdit(e)} disabled={readOnly} aria-label={`Zmień: ${`${e.first_name} ${e.last_name}`.trim() || prettyPhone(e.phone)}`}>
+          <span className="text-sm text-ink-muted max-md:col-span-2 max-md:empty:hidden">{hoursWords(e)}</span>
+          <Button variant="quiet" size="normal" className="max-md:col-start-2 max-md:row-start-1" onClick={() => onEdit(e)} disabled={readOnly} aria-label={`Zmień: ${`${e.first_name} ${e.last_name}`.trim() || prettyPhone(e.phone)}`}>
             <Pencil aria-hidden="true" size={20} />
             Zmień
           </Button>
@@ -204,6 +211,8 @@ function EmployeeList({
 }
 
 type Level = 1 | 2 | 3
+/** "Samodzielny", what everybody starts with. */
+const USUAL: Level = 2
 
 /** Why this manager does not change the person's name and bank account number, or null when they may. The server
  * decides (`can_change_account`, `staffing/personal_data.py`); the form says it before anything is typed. */
@@ -519,6 +528,11 @@ function InvitationsSection({
   const added = sent && onTheList.get(sent.id)
   // Cancelled right after inviting: nothing waits any more.
   const sentIsOver = invitations.isSuccess && !invitations.isFetching && !waiting.some((i) => i.id === sent?.id)
+  const justInvited = sent && !sentIsOver
+  // Somebody with an account sees the invitation in Grafikomat; these people have never logged in.
+  const notJoined = employees
+    .filter((e) => e.is_active && e.invited)
+    .map((e) => `${e.first_name} ${e.last_name}`.trim() || prettyPhone(e.phone))
   const names = new Map(positions.map((p) => [p.id, p.name]))
   const { refusal, watch } = useRefusal(pending.map((i) => i.id))
 
@@ -528,65 +542,77 @@ function InvitationsSection({
       description="Zaproszona osoba jest od razu na liście: ustaw jej stanowiska i godziny, zanim się zaloguje. Potem zaloguje się kodem z SMS-a i przyjmie zaproszenie. Listę osób wkleisz albo wgrasz w „Zaproś kilka osób”."
       action={<InviteManyButton locationId={locationId} positions={positions} />}
     >
-      <Card as="form" onSubmit={submit} className="grid gap-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end">
-        <div className="grid content-start gap-1">
-          <label htmlFor={phoneId} className="text-sm font-semibold">
-            Numer telefonu
-          </label>
-          <PhoneInput
-            id={phoneId}
-            variant="form"
-            region={region}
-            onRegionChange={setRegion}
-            autoComplete="off"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            required
-          />
-        </div>
-        <TextField label="Imię (nieobowiązkowo)" value={first} onChange={(e) => setFirst(e.target.value)} maxLength={80} />
-        <TextField label="Nazwisko (nieobowiązkowo)" value={last} onChange={(e) => setLast(e.target.value)} maxLength={120} />
-        <Button type="submit" size="normal" disabled={invite.isPending || readOnly}>
-          <UserPlus aria-hidden="true" size={20} />
-          Zaproś
-        </Button>
-        {role === 'owner' && (
-          <CheckField
-            className="md:col-span-4"
-            label="Jako kierownika tego lokalu"
-            hint="Kierownik widzi ten panel i układa grafik."
-            checked={invitedRole === 'manager'}
-            onChange={chooseRole('manager')}
-          />
-        )}
-        {support && (
-          <CheckField
-            className="md:col-span-4"
-            label="Jako właściciela firmy"
-            hint="Przejmie firmę od zespołu Grafikomatu."
-            checked={invitedRole === 'owner'}
-            onChange={chooseRole('owner')}
-          />
-        )}
-        {sent && !sentIsOver && (
-          <div className="grid justify-items-start gap-2 md:col-span-4">
-            <Note role="status">
-              {`Zaproszenie czeka na numer ${prettyPhone(sent.phone)}. Nie wysyłamy SMS-a, więc powiedz tej osobie, żeby zalogowała się w Grafikomacie tym numerem.${added ? ' Jest już na liście pracowników, więc możesz ją ustawić od razu.' : ''}`}
-            </Note>
-            {added && (
-              <Button variant="secondary" size="normal" onClick={() => onEdit(added)}>
-                <Pencil aria-hidden="true" size={20} />
-                Ustaw stanowiska i godziny
-              </Button>
-            )}
+      <div>
+        <Card
+          as="form"
+          onSubmit={submit}
+          className={cn('grid gap-4 md:grid-cols-[1fr_1fr_1fr_auto] md:items-end', justInvited && 'rounded-b-none border-b-0 shadow-none')}
+        >
+          <div className="grid content-start gap-1">
+            <label htmlFor={phoneId} className="text-sm font-semibold">
+              Numer telefonu
+            </label>
+            <PhoneInput
+              id={phoneId}
+              variant="form"
+              region={region}
+              onRegionChange={setRegion}
+              autoComplete="off"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              required
+            />
           </div>
+          <TextField label="Imię (nieobowiązkowo)" value={first} onChange={(e) => setFirst(e.target.value)} maxLength={80} />
+          <TextField label="Nazwisko (nieobowiązkowo)" value={last} onChange={(e) => setLast(e.target.value)} maxLength={120} />
+          <Button type="submit" size="normal" disabled={invite.isPending || readOnly}>
+            <UserPlus aria-hidden="true" size={20} />
+            Zaproś
+          </Button>
+          {role === 'owner' && (
+            <CheckField
+              className="md:col-span-4"
+              label="Jako kierownika tego lokalu"
+              hint="Kierownik widzi ten panel i układa grafik."
+              checked={invitedRole === 'manager'}
+              onChange={chooseRole('manager')}
+            />
+          )}
+          {support && (
+            <CheckField
+              className="md:col-span-4"
+              label="Jako właściciela firmy"
+              hint="Przejmie firmę od zespołu Grafikomatu."
+              checked={invitedRole === 'owner'}
+              onChange={chooseRole('owner')}
+            />
+          )}
+          {invite.isError && (
+            <div className="md:col-span-4">
+              <InlineError>{errorMessage(invite.error, NETWORK_PROBLEM)}</InlineError>
+            </div>
+          )}
+        </Card>
+        {justInvited && (
+          <Slip word="Zaproszenie czeka." attached onClose={() => setSent(null)}>
+            <p className="m-0">
+              {`Zaproszenie na numer ${prettyPhone(sent.phone)} nie przychodzi SMS-em, więc daj tej osobie znać.`}
+              {added && ' Jest już na liście pracowników.'}
+            </p>
+            <div className="flex flex-wrap items-start gap-3">
+              <CrewMessage kind="invited" />
+              {added && (
+                <Button variant="quiet" size="normal" onClick={() => onEdit(added)}>
+                  <Pencil aria-hidden="true" size={20} />
+                  Ustaw stanowiska i godziny
+                </Button>
+              )}
+            </div>
+          </Slip>
         )}
-        {invite.isError && (
-          <div className="md:col-span-4">
-            <InlineError>{errorMessage(invite.error, NETWORK_PROBLEM)}</InlineError>
-          </div>
-        )}
-      </Card>
+      </div>
+      {/* Later the same words are under the form, for everybody who still has not answered. */}
+      {!justInvited && notJoined.length > 0 && <CrewMessage kind="invited" names={notJoined} />}
       {failedToRead(invitations) && <InlineError>Nie udało się wczytać zaproszeń.</InlineError>}
       {refusal && <GoneRefusal>{refusal}</GoneRefusal>}
       {pending.length > 0 && (

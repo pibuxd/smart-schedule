@@ -122,9 +122,8 @@ export function DayHoursSheet({
                 />
                 <span>
                   {option ? copy.only : 'Cały dzień'}
-                  {option && (
-                    <span className="block text-sm text-ink-muted">{copy.onlyHint}</span>
-                  )}
+                  {/* Once chosen, the note under the hours says it with the hours. */}
+                  {option && !limited && <span className="block text-sm text-ink-muted">{copy.onlyHint}</span>}
                 </span>
               </label>
             ))}

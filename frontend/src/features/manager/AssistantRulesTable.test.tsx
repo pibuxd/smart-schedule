@@ -15,7 +15,7 @@ const agreements = (over: Partial<InstructionsOut> = {}): InstructionsOut => ({
   ],
   rule_set_id: 'set1',
   period_id: 'p1',
-  period_label: '01.12.2026–31.12.2026',
+  period_label: 'grudzień 2026',
   period_requested: true,
   consumed_at: null,
   closed: false,
@@ -96,7 +96,7 @@ describe('AssistantRulesTable', () => {
   it('is read-only after the schedule of the period is published', async () => {
     mockApi(() => [200, agreements({ closed: true, consumed_at: '2026-11-30T10:00:00Z' })])
     show()
-    expect(await screen.findByText(/wykorzystane w opublikowanym grafiku/)).toBeInTheDocument()
+    expect(await screen.findByText('Na grudzień 2026. Wykorzystane w opublikowanym grafiku.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Usuń|Zmień|Przywróć|Wyżej|Ustal w rozmowie/ })).not.toBeInTheDocument()
   })
 

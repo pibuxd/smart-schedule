@@ -147,7 +147,7 @@ czas, a zapytania do API czekają na start nowej wersji (kilkanaście sekund, na
 
 - Przy mniej niż 4 GB RAM budowanie trwa dłużej, a nowe API może wstawać kilka minut (14.12.2026, 1,4 GB: kwadrans
   budowania i ponad 2 minuty startu). Gdy trwa to ponad minutę, strona i aplikacje dostają błąd 502 i piszą
-  „To błąd po naszej stronie”. `update.sh` uruchamia najpierw samo API, a worker, asystenta, solver i Caddy dopiero,
+  „To błąd po stronie Grafikomatu”. `update.sh` uruchamia najpierw samo API, a worker, asystenta, solver i Caddy dopiero,
   gdy ono odpowiada, żeby nie zostały wyłączone.
 - Po udanym wdrożeniu `update.sh` usuwa stare obrazy. Cache budowania przycina do 3 GB (warstwy obecnych obrazów się w
   to nie wliczają) na końcu każdego wdrożenia, które zaczęło budować, także nieudanego; kod wyjścia skryptu zostaje

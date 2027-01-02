@@ -17,19 +17,8 @@ import { Card } from '../../components/ui/card'
 import { EmptyState, ErrorState, InlineError, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead, NETWORK_PROBLEM } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
+import { targetOf } from './target'
 import { NOTIFICATIONS_REFRESH_MS, whenText } from './unread'
-
-const LINKS = {
-  schedule: { to: '/grafik', label: 'Zobacz „Mój grafik”' },
-  availability: { to: '/kiedy-moge', label: 'Zaznacz, kiedy możesz' },
-  offers: { to: '/kierownik/oddane-zmiany', label: 'Otwórz „Oddane zmiany”' },
-  leaves: { to: '/kierownik/urlopy', label: 'Otwórz „Urlopy”' },
-  hours: { to: '/kierownik/godziny', label: 'Otwórz „Godziny”' },
-  changes: { to: '/kierownik/historia', label: 'Otwórz „Historia zmian”' },
-} as const
-
-/** The manager has marked the days or decided about leave: there is something to look at, nothing to mark. */
-const SEE_AVAILABILITY = new Set(['availability_set', 'leave_approved', 'leave_rejected'])
 
 /** In-app notifications, newest first. Opening the screen marks them as seen; new ones stay highlighted once. */
 export function NotificationsScreen({
@@ -94,8 +83,8 @@ export function NotificationsScreen({
       <EmptyState title="Nie masz powiadomień">
         <p className="m-0">
           {forManager
-            ? 'Damy Ci tu znać, gdy ktoś odda zmianę albo zgłosi się, żeby ją wziąć.'
-            : 'Damy Ci tu znać, gdy kierownik poprosi o dyspozycje, pokaże nowy grafik albo ktoś odda zmianę, którą możesz wziąć.'}
+            ? 'Zobaczysz tu, że ktoś oddaje zmianę albo chce ją wziąć.'
+            : 'Zobaczysz tu prośbę o dyspozycje, nowy grafik i zmiany do wzięcia.'}
         </p>
       </EmptyState>
     )
@@ -146,15 +135,14 @@ function NotificationItem({
   now: Date
   onDismiss: () => void
 }) {
-  const link = notification.link === 'none' ? null : LINKS[notification.link]
-  const label = SEE_AVAILABILITY.has(notification.kind) ? 'Zobacz „Kiedy mogę”' : link?.label
+  const target = targetOf(notification)
   return (
     // A card with a link opens with a tap anywhere on it (the link's area covers the card): people tap the message.
     <Card
       as="li"
       className={cn(
         'relative grid gap-2',
-        link && 'hover:bg-accent-wash',
+        target && 'hover:bg-accent-wash',
         !notification.read && 'border-l-8 border-l-accent',
       )}
     >
@@ -177,18 +165,17 @@ function NotificationItem({
           <X aria-hidden="true" size={20} />
         </button>
       </div>
-      {link && (
+      {target && (
         <Link
-          to={link.to}
-          // A request for availability (or the manager's change of it) opens "Kiedy mogę" on its month, not on today's.
-          search={notification.link === 'availability' && notification.month ? { miesiac: notification.month } : {}}
+          to={target.to}
+          search={target.search}
           // It does not sink while pressed: a moved box would pull the area in from the card and lose the tap.
           className={cn(
             buttonLook({ variant: 'quiet', size: 'normal' }),
             'justify-self-start after:absolute after:inset-0 active:translate-none',
           )}
         >
-          {label}
+          {target.label}
           <ChevronRight aria-hidden="true" size={20} />
         </Link>
       )}

@@ -3,11 +3,23 @@ import type { CSSProperties } from 'react'
 
 import { cn } from '../../lib/cn'
 
+/** How many squares the mark has. */
+export const MARK_SQUARES = 6
+
 /**
  * The six squares of the Grafikomat mark. `working`: they fill one after another (something is being read or arranged);
- * without it they stand empty (there is nothing here yet). An ornament: the words always stand next to it.
+ * `filled`: that many are full, the rest have gone out (how much time is left); without either they stand empty (there is
+ * nothing here yet). An ornament: the words always stand next to it.
  */
-export function MarkSquares({ working = false, large = false }: { working?: boolean; large?: boolean }) {
+export function MarkSquares({
+  working = false,
+  filled = 0,
+  large = false,
+}: {
+  working?: boolean
+  filled?: number
+  large?: boolean
+}) {
   return (
     <span
       aria-hidden="true"
@@ -16,8 +28,8 @@ export function MarkSquares({ working = false, large = false }: { working?: bool
       className="mark-squares"
       style={{ '--square': large ? '14px' : '7px' } as CSSProperties}
     >
-      {[0, 1, 2, 3, 4, 5].map((i) => (
-        <i key={i} style={{ '--i': i } as CSSProperties} />
+      {Array.from({ length: MARK_SQUARES }, (_, i) => (
+        <i key={i} data-filled={i < filled || undefined} style={{ '--i': i } as CSSProperties} />
       ))}
     </span>
   )

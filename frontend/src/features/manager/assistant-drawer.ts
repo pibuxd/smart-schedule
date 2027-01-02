@@ -16,6 +16,8 @@ export type OpenOptions = {
 export type PeriodOnScreen = { id: string; takesAgreements: boolean }
 
 export const AssistantDrawerContext = createContext<{
+  /** The chat is open at the right edge: another panel has no room there. */
+  open?: boolean
   openChat: (options?: OpenOptions) => void
   /** The location on screen (null when none, or when it is archived): the chat talks about it. */
   showLocation: (locationId: string | null) => void

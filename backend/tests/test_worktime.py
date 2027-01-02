@@ -33,6 +33,13 @@ def at(day, hour: int, minute: int = 0) -> datetime:
     return datetime.combine(day, time(hour, minute), tzinfo=TZ)
 
 
+def two_past_days(today):
+    """The latest two days in a row that are over and in one month, so one monthly report shows both (on the 2nd of a
+    month yesterday and the day before it are in two)."""
+    last = today - timedelta(days=2 if today.day == 2 else 1)
+    return last, last - timedelta(days=1)
+
+
 @pytest.fixture
 def bakery(make_company, subscribe):
     """A published schedule around today: Ola and Ewa sell; Rynek is another location of the same company."""
@@ -355,10 +362,9 @@ def set_hours(api, b, assignment, start, end, reason="", who=None):
 
 def test_a_correction_that_gives_the_shift_to_someone_else_ends_the_report(api, bakery):
     b = bakery
-    day = b["today"] - timedelta(days=1)
+    day, day_before = two_past_days(b["today"])
     row = b["shift"](b["ola"], day)
-    # Another day of the same month, so one monthly report shows both.
-    approved = b["shift"](b["ola"], day - timedelta(days=1) if day.day > 1 else day + timedelta(days=1))
+    approved = b["shift"](b["ola"], day_before)
     waiting = report(api, b, row, "06:00", "15:00").json()
     set_hours(api, b, approved, "06:00", "16:00")
     kept = HoursChange.objects.get(employee=b["ola"], status="approved")
@@ -431,9 +437,9 @@ def test_hours_set_while_a_correction_is_being_published(api, bakery, monkeypatc
 
 def test_a_change_in_place_ends_the_report_and_says_the_hours_stop_counting(api, bakery):
     b = bakery
-    day = b["today"] - timedelta(days=1)
+    day, day_before = two_past_days(b["today"])
     row = b["shift"](b["ola"], day)
-    other = b["shift"](b["ola"], day - timedelta(days=1))
+    other = b["shift"](b["ola"], day_before)
     waiting = report(api, b, row, "06:00", "15:00").json()
     set_hours(api, b, other, "06:00", "12:00")
 

@@ -26,7 +26,7 @@ describe('dropWords', () => {
   })
 
   it('shows the scores after a swap that is allowed', () => {
-    expect(dropWords(anna, marek, check({}))).toMatchObject({ verdict: 'Można. Zasady 91,3 %, prośby 88 %.', bad: false })
+    expect(dropWords(anna, marek, check({}))).toMatchObject({ verdict: 'Można. Zasady 91,3\u00a0%, prośby 88\u00a0%.', bad: false })
   })
 
   it('shows the first problem of a swap that breaks a rule, and a failed check', () => {
@@ -47,7 +47,7 @@ describe('dropWords', () => {
     }
     const overlap = { ok: false, problems: ['Anna Wróbel ma dwie zmiany w tym samym czasie.'], clashes: [clash] }
     expect(dropWords(anna, marek, check({ ...overlap, ok_if_removed: true }))).toMatchObject({
-      verdict: `${clash.text} Upuść, a zapytamy, czy ją stamtąd zdjąć.`,
+      verdict: `${clash.text} Upuść, a zapytam, czy ją stamtąd zdjąć.`,
       bad: false,
     })
     const forced = check({ ...overlap, ok_if_removed: false, problems_if_removed: ['Anna Wróbel nie może.'], can_force_if_removed: true })

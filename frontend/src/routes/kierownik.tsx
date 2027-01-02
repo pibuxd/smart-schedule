@@ -106,7 +106,7 @@ function ManagerLayout() {
               ) : (
                 <span className="min-w-0 truncate font-semibold text-ink">{company.name}</span>
               )}
-              <ManagerAccount me={me} onSignOut={signOut.run} />
+              <ManagerAccount me={me} worksShifts={company.works_shifts ?? false} onSignOut={signOut.run} />
               <ManagerMenuButton
                 me={me}
                 companyId={company.id}
@@ -116,7 +116,7 @@ function ManagerLayout() {
               />
             </div>
           </div>
-          <ManagerTabs companyId={company.id} worksShifts={company.works_shifts ?? false} />
+          <ManagerTabs companyId={company.id} />
         </header>
         <SignOutFailed signOut={signOut} />
         <StaleNotice />

@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { MoveHorizontal } from 'lucide-react'
-import { type ReactNode, useId, useState } from 'react'
+import { type ReactNode, type RefObject, useId, useState } from 'react'
 
 import type { FlexIn, GenerationRunOut, VersionOut } from '../../api/generated/model'
 import { useGenerateSchedule } from '../../api/generated/scheduling/scheduling'
@@ -73,10 +73,13 @@ export function FlexButton({
   target,
   disabled,
   onStarted,
+  returnFocus,
 }: {
   target: ArrangeTarget
   disabled?: boolean
   onStarted?: (runs: GenerationRunOut[]) => void
+  /** What gets the focus once it has started, when this button goes away then. */
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -85,19 +88,21 @@ export function FlexButton({
         <MoveHorizontal aria-hidden="true" size={20} />
         Ułóż z widełkami
       </Button>
-      {open && <FlexSheet onOpenChange={setOpen} target={target} onStarted={onStarted} />}
+      {open && <FlexSheet onOpenChange={setOpen} target={target} onStarted={onStarted} returnFocus={returnFocus} />}
     </>
   )
 }
 
-function FlexSheet({
+export function FlexSheet({
   onOpenChange,
   target,
   onStarted,
+  returnFocus,
 }: {
   onOpenChange: (open: boolean) => void
   target: ArrangeTarget
   onStarted?: (runs: GenerationRunOut[]) => void
+  returnFocus?: RefObject<HTMLElement | null>
 }) {
   const generate = useGenerateSchedule()
   const queryClient = useQueryClient()
@@ -118,11 +123,17 @@ function FlexSheet({
     )
 
   return (
-    <Sheet open onOpenChange={onOpenChange} title="Ułożyć grafik z widełkami?" description="Trwa do minuty.">
+    <Sheet
+      open
+      onOpenChange={onOpenChange}
+      title="Ułożyć grafik z widełkami?"
+      description="Trwa do minuty."
+      returnFocus={returnFocus}
+    >
       <div className="grid gap-4">
         <p className="m-0">
-          Tam, gdzie przy zwykłych godzinach zostaje zmiana bez obsady, przesuniemy godziny zmian. Lokal będzie otwarty
-          tak samo. Zasad „bez wyjątków” nie złamiemy, a zwykłą zasadę tylko wtedy, gdy dzięki temu ktoś weźmie zmianę.
+          Tam, gdzie przy zwykłych godzinach zostaje zmiana bez obsady, przesunę godziny zmian. Lokal będzie otwarty
+          tak samo. Zasad „bez wyjątków” nie złamię, a zwykłą zasadę tylko wtedy, gdy dzięki temu ktoś weźmie zmianę.
         </p>
         <SelectField
           label="O ile najwyżej przesunąć godziny"
@@ -172,15 +183,13 @@ function FlexSheet({
   )
 }
 
-/** Under a draft that has shifts without a person: what the manager can still try. `children` is the button. */
+/** Over a draft that has shifts without a person: what the manager can still try. `children` is the button. */
 export function FlexNotice({ holes, children }: { holes: number; children: ReactNode }) {
   return (
-    <section aria-label="Widełki godzin" className="grid justify-items-start gap-2">
-      <Note tone="warn">
+    <section aria-label="Widełki godzin" className="max-lg:order-1">
+      <Note tone="warn" className="items-center" action={<div className="pb-[3px]">{children}</div>}>
         Bez obsady: {shifts(holes)}. Możesz spróbować ułożyć grafik z widełkami, czyli z przesuniętymi godzinami zmian.
-        To może potrwać do minuty.
       </Note>
-      {children}
     </section>
   )
 }

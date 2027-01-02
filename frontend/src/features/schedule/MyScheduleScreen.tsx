@@ -1,39 +1,23 @@
-import { Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 
-import type { DaysOut, MonthHoursOut, MyScheduleOut, MyShiftOut, PreparingOut } from '../../api/generated/model'
+import type { MonthHoursOut, MyScheduleOut, MyShiftOut, PreparingOut } from '../../api/generated/model'
 import { useMySchedule } from '../../api/generated/scheduling/scheduling'
 import { Button } from '../../components/ui/button'
-import { SMALL_BUTTON } from '../../components/ui/button-look'
 import { Card } from '../../components/ui/card'
-import { Disclosure } from '../../components/ui/disclosure'
 import { Section } from '../../components/ui/field'
-import { SectionTitle } from '../../components/ui/heading'
-import { Perforation } from '../../components/ui/slip'
-import { EmptyState, ErrorState, Loading } from '../../components/ui/status'
+import { ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { cn } from '../../lib/cn'
-import {
-  addDays,
-  dayAndMonth,
-  weekdayGenitive,
-  hoursText,
-  inMonth,
-  monthGenitive,
-  parseDate,
-  relativeDay,
-  shortTime,
-  toIsoDate,
-  weekdayLong,
-  weekdayShort,
-} from '../../lib/dates'
+import { addDays, dayAndMonth, weekdayGenitive, hoursText, inMonth, parseDate, toIsoDate } from '../../lib/dates'
 import { FOCUSED, useScrollIntoViewOnce } from '../../lib/focus'
 import { moneyText } from '../../lib/money'
 import { GiveAwaySheet } from './GiveAwaySheet'
-import { differenceText } from './hours'
+import { shiftLine, timeRange } from './hours'
 import { HoursSheet } from './HoursSheet'
+import { BlankTicket, NextShift } from './NextShift'
 import { OffersToTake } from './OffersToTake'
-import { buildRows, coworkersCount, coworkersText } from './rows'
+import { DateCell, HoursNote } from './ShiftParts'
+import { UpcomingList } from './UpcomingList'
 
 /**
  * "Mój grafik". A tapped push notification opens it on what it is about: `focusDay` (a shift's day, or the first
@@ -59,7 +43,7 @@ export function MyScheduleScreen({
   const today = fixedTime ?? clock
   const shifts = (schedule.data?.data as MyScheduleOut | undefined)?.shifts
   useEffect(() => {
-    if (fixedTime || !shifts?.length) return
+    if (fixedTime || !shifts) return
     const now = Date.now()
     const boundaries = shifts
       .flatMap((s) => [Date.parse(s.start_at), Date.parse(s.end_at)])
@@ -96,16 +80,15 @@ export function MyScheduleScreen({
   const recent = [...justEnded, ...(data.recent ?? [])]
   const give = readOnly ? undefined : (shift: MyShiftOut) => setGiving(shift.id)
   const report = readOnly ? undefined : (shift: MyShiftOut) => setReporting(shift.id)
+  const todayIso = toIsoDate(today)
   // "Zgłoś inne godziny" at today's or the running shift; earlier ones are in "Minione zmiany". A report of a later
   // shift (prepared by the assistant: "31.12 przyjdę później") can be changed or taken back at that shift.
-  const reportNext =
-    next &&
-    next.can_report &&
-    (next.report != null || next.date === toIsoDate(today) || Date.parse(next.start_at) <= today.getTime())
+  const reportNow = (shift: MyShiftOut) =>
+    shift.can_report &&
+    (shift.report != null || shift.date === todayIso || Date.parse(shift.start_at) <= today.getTime())
       ? report
       : undefined
 
-  const todayIso = toIsoDate(today)
   // Which part shows the day a notification is about: the nearest shift, a later day, or a past shift. A shift that
   // ended today is past too (the manager approved its hours after work), so it wins over the next day's shift.
   const pastOnDay = Boolean(focusDay && focusDay <= todayIso && recent.some((s) => s.date === focusDay))
@@ -114,6 +97,9 @@ export function MyScheduleScreen({
   )
   const focusLater = focusDay && next && focusDay > next.date ? focusDay : undefined
   const focusPast = pastOnDay && !focusNext ? focusDay : undefined
+
+  // "0 godz." tells nobody anything: a month counts from its first shift.
+  const worked = data.months.filter((month) => month.hours > 0)
 
   return (
     <div className="grid gap-5">
@@ -131,44 +117,40 @@ export function MyScheduleScreen({
           today={today}
           focused={focusNext}
           onGive={Date.parse(next.start_at) > today.getTime() ? give : undefined}
-          onReport={reportNext}
+          onReport={reportNow(next)}
         />
       ) : (
-        <EmptyState title="Nie masz jeszcze zmian w grafiku">
-          <p className="m-0">Gdy kierownik opublikuje grafik, zobaczysz tu swoje zmiany i godziny.</p>
-          <p className="m-0">
-            Do tego czasu możesz zaznaczyć,{' '}
-            <Link to="/kiedy-moge" className="font-semibold text-accent underline underline-offset-4">
-              kiedy możesz pracować
-            </Link>
-            .
-          </p>
-        </EmptyState>
+        <NoShift data={data} today={today} recent={recent} readOnly={readOnly} />
       )}
-      {next && (rest.length > 0 || (data.published_until ?? next.date) > next.date) && (
+      {next && (rest.length > 0 || (data.published_until ?? next.date) > next.date) ? (
         <UpcomingList
           first={next}
           shifts={rest}
+          earlier={recent}
           publishedUntil={data.published_until}
           published={data.published}
           focusDay={focusLater}
           onGive={give}
-          onReport={report}
+          onReport={reportNow}
         />
-      )}
-      {data.published_until && (
-        <p className="m-0 text-ink-muted">
-          Grafik jest opublikowany do {weekdayGenitive(parseDate(data.published_until))} {dayAndMonth(parseDate(data.published_until))}.
-        </p>
+      ) : (
+        data.published_until && (
+          <p className="m-0 text-ink-muted">
+            Grafik jest opublikowany do {weekdayGenitive(parseDate(data.published_until))}{' '}
+            {dayAndMonth(parseDate(data.published_until))}.
+          </p>
+        )
       )}
       {(data.preparing ?? []).length > 0 && (
         <p className="m-0 text-ink-muted">{preparingText(data.preparing ?? [], data.home_location_name)}</p>
       )}
-      <div className="grid gap-2">
-        {data.months.map((month) => (
-          <MonthTotal key={month.month} month={month} />
-        ))}
-      </div>
+      {worked.length > 0 && (
+        <div className="grid gap-2">
+          {worked.map((month) => (
+            <MonthTotal key={month.month} month={month} />
+          ))}
+        </div>
+      )}
       {recent.length > 0 && <PastShifts shifts={recent} onReport={report} focusDay={focusPast} />}
       <GiveAwaySheet shift={data.shifts.find((s) => s.id === giving) ?? null} onClose={() => setGiving(null)} />
       <HoursSheet
@@ -191,6 +173,36 @@ function preparingText(preparing: PreparingOut[], home: string): string {
   })
   const when = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} i ${parts[parts.length - 1]}` : parts[0]
   return `Grafik ${when} jest w przygotowaniu. Zobaczysz tu swoje zmiany, gdy kierownik go opublikuje.`
+}
+
+/** No shift ahead: a new person sees where it will be, somebody who has worked here sees that there are no more now. */
+function NoShift({
+  data,
+  today,
+  recent,
+  readOnly,
+}: {
+  data: MyScheduleOut
+  today: Date
+  recent: MyShiftOut[]
+  readOnly: boolean
+}) {
+  const iso = toIsoDate(today)
+  const worked = recent.length > 0
+  const published = (data.published ?? []).some((days) => days.start <= iso && iso <= days.end)
+  const state = recent.some((shift) => shift.date === iso) ? 'po pracy' : published ? 'wolne' : 'grafiku jeszcze nie ma'
+  return (
+    <BlankTicket
+      today={today}
+      state={state}
+      title={worked ? 'Nie masz teraz kolejnej zmiany' : 'Tu będzie Twoja najbliższa zmiana'}
+      readOnly={readOnly}
+    >
+      {data.published_until
+        ? 'W opublikowanym grafiku jej nie ma. Zobaczysz ją, gdy kierownik doda ją do grafiku.'
+        : 'Zobaczysz ją, gdy kierownik opublikuje grafik.'}
+    </BlankTicket>
+  )
 }
 
 /** "Razem w listopadzie" and, once the manager has set rates, the pay for the month's published shifts. */
@@ -219,279 +231,6 @@ function MonthTotal({ month }: { month: MonthHoursOut }) {
         </>
       )}
     </Card>
-  )
-}
-
-function timeRange(shift: MyShiftOut): string {
-  return `${shortTime(shift.start_time)}–${shortTime(shift.end_time)}`
-}
-
-/** Under a shift: its hours before a change (overtime, a shorter shift), and my report waiting for the manager. */
-function HoursNote({ shift }: { shift: MyShiftOut }) {
-  if (!shift.changed_from && !shift.report) return null
-  return (
-    <div className="grid text-sm text-ink-muted">
-      {shift.changed_from && (
-        <span>
-          Wcześniej {shortTime(shift.changed_from.start_time)}–{shortTime(shift.changed_from.end_time)},{' '}
-          {differenceText(shift.changed_from.difference_minutes)} ({shift.changed_from.by_manager ? 'od kierownika' : 'zatwierdzone'})
-        </span>
-      )}
-      {shift.report && (
-        <span className="font-semibold text-prefer-not">
-          Zgłoszone {shortTime(shift.report.start_time)}–{shortTime(shift.report.end_time)}: czeka na kierownika
-        </span>
-      )}
-    </div>
-  )
-}
-
-function shiftLine(shift: MyShiftOut): string {
-  const kind = shift.shift_type_name ? `, ${shift.shift_type_name.toLowerCase()}` : ''
-  return `${shift.position_name}${kind}`
-}
-
-/**
- * "Oddaj zmianę" next to a shift, or what happens to a shift I am giving away. Under the nearest shift it is a
- * framed button, never underlined text (Piotr, 30.11.2026); in the list a short "Oddaj" beside each day.
- */
-function GiveButton({ shift, onGive, wide }: { shift: MyShiftOut; onGive?: (shift: MyShiftOut) => void; wide?: boolean }) {
-  if (!onGive) return null
-  const label = shift.offer_status
-    ? shift.offer_status === 'claimed'
-      ? 'Oddajesz: czeka na kierownika'
-      : 'Oddajesz, jeszcze nikt się nie zgłosił'
-    : wide
-      ? 'Oddaj tę zmianę'
-      : 'Oddaj'
-  return (
-    <Button
-      variant={shift.offer_status || wide ? 'secondary' : 'quiet'}
-      size="normal"
-      wide={wide}
-      className={wide ? '' : 'px-2 text-sm'}
-      onClick={() => onGive(shift)}
-    >
-      {label}
-    </Button>
-  )
-}
-
-/**
- * "Z Tobą: Anna Wróbel, Ewa Bąk, Marek Zając i 6 innych osób" opens to everyone on the shift with their position and
- * hours (Piotr, 30.11.2026: he wanted to see all of them). `brief` is the later days' small "Z Tobą: 9 osób".
- */
-function Coworkers({ shift, brief = false }: { shift: MyShiftOut; brief?: boolean }) {
-  const summary = `Z Tobą: ${brief ? coworkersCount(shift.coworkers) : coworkersText(shift.coworkers)}`
-  const people = shift.coworker_shifts ?? []
-  if (people.length === 0) return <div className="text-sm text-ink-muted">{summary}</div>
-  return (
-    <Disclosure summary={<span className="min-w-0 py-1 [overflow-wrap:anywhere]">{summary}</span>} className="mt-1" summaryClassName={cn('text-sm font-normal', brief && 'w-fit')}>
-      <ul aria-label="Na zmianie z Tobą" className="m-0 grid list-none gap-1 p-0 pb-1 pl-3 text-sm">
-        {people.map((person, i) => (
-          <li key={i}>
-            <span className="font-semibold">{person.name}</span>
-            <span className="text-ink-muted">
-              {' '}
-              · {person.position_name},{' '}
-              <span className="whitespace-nowrap">
-                {shortTime(person.start_time)}–{shortTime(person.end_time)}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ul>
-    </Disclosure>
-  )
-}
-
-/**
- * The nearest shift, drawn like a ticket: a big day number to read at arm's length, and what can be done about the shift
- * on a stub to tear off.
- */
-function NextShift({
-  shift,
-  today,
-  focused = false,
-  onGive,
-  onReport,
-}: {
-  shift: MyShiftOut
-  today: Date
-  focused?: boolean
-  onGive?: (shift: MyShiftOut) => void
-  onReport?: (shift: MyShiftOut) => void
-}) {
-  const day = parseDate(shift.date)
-  const scrollTo = useScrollIntoViewOnce()
-  return (
-    <Card
-      as="article"
-      ref={focused ? scrollTo : undefined}
-      aria-label="Najbliższa zmiana"
-      aria-current={focused || undefined}
-      // Not `kind="list"`, which would cut the notches of the perforation off.
-      className={cn('p-0', focused && FOCUSED)}
-    >
-      {/* Dark, not blue: a blue bar with white words is what a button looks like. */}
-      <div className="torn-edge -mx-px -mt-px flex flex-wrap justify-between gap-x-4 rounded-t-lg bg-ink px-4 pt-2 font-semibold text-accent-ink">
-        <span>{Date.parse(shift.start_at) <= today.getTime() ? 'Trwa Twoja zmiana' : 'Najbliższa zmiana'}</span>
-        <span>{relativeDay(day, today)}</span>
-      </div>
-      {/* With enlarged text the shift goes under its date instead of off the screen. */}
-      <div className="flex flex-wrap items-start gap-4 px-4 pt-3.5 pb-4.5">
-        <div className="min-w-21 text-center">
-          <b className="block text-hero font-extrabold tracking-tight">{day.getDate()}</b>
-          <span className="text-sm font-semibold text-ink-muted">
-            {weekdayLong(day)}
-            <br />
-            {monthGenitive(day)}
-          </span>
-        </div>
-        <div className="grid min-w-0 flex-1 basis-36 gap-0.5 wrap-anywhere">
-          <div className="text-2xl font-semibold">{timeRange(shift)}</div>
-          <HoursNote shift={shift} />
-          <div className="font-semibold">{shiftLine(shift)}</div>
-          <div className="text-sm text-ink-muted">
-            {shift.location_name}
-            {shift.away && ' (inny lokal)'}
-          </div>
-          {shift.coworkers.length > 0 ? (
-            <Coworkers shift={shift} />
-          ) : (
-            <div className="text-sm text-ink-muted">Na tej zmianie nie ma nikogo więcej.</div>
-          )}
-        </div>
-      </div>
-      {(onGive || onReport) && (
-        <>
-          <Perforation />
-          <div className="grid gap-2 px-4 pt-3 pb-4">
-            <GiveButton shift={shift} onGive={onGive} wide />
-            {onReport && (
-              <Button variant="secondary" size="normal" wide onClick={() => onReport(shift)}>
-                {shift.report ? 'Zgłoszone inne godziny: zmień albo wycofaj' : 'Zgłoś inne godziny'}
-              </Button>
-            )}
-          </div>
-        </>
-      )}
-    </Card>
-  )
-}
-
-function DateCell({ date }: { date: Date }) {
-  return (
-    <div className="text-center leading-tight">
-      <b className="block text-xl font-extrabold">{date.getDate()}</b>
-      <span className="text-xs font-semibold text-ink-muted">{weekdayShort(date)}</span>
-    </div>
-  )
-}
-
-function UpcomingList({
-  first,
-  shifts,
-  publishedUntil,
-  published,
-  focusDay,
-  onGive,
-  onReport,
-}: {
-  first: MyShiftOut
-  shifts: MyShiftOut[]
-  publishedUntil?: string | null
-  published?: DaysOut[]
-  focusDay?: string
-  onGive?: (shift: MyShiftOut) => void
-  onReport?: (shift: MyShiftOut) => void
-}) {
-  const rows = buildRows(first, shifts, publishedUntil, published)
-  const scrollTo = useScrollIntoViewOnce()
-  // The first day on or after the one a notification is about (its shift, or a day off).
-  const focusKey = focusDay
-    ? rows.find((row) => {
-        if (row.kind === 'week') return false
-        const last = row.kind === 'shift' ? row.shift.date : toIsoDate(row.kind === 'off' ? row.date : row.to)
-        return last >= focusDay
-      })?.key
-    : undefined
-  const mark = (key: string) =>
-    key === focusKey ? { ref: scrollTo, 'aria-current': true as const, 'data-focused': true } : {}
-  return (
-    <section aria-labelledby="upcoming" className="grid gap-3">
-      <SectionTitle id="upcoming">
-        Kolejne dni
-      </SectionTitle>
-      <Card as="ol" kind="list" className="grid">
-        {rows.map((row) =>
-          row.kind === 'week' ? (
-            <li key={row.key} className="border-t border-grid bg-paper px-4 py-1.5 text-xs font-semibold text-ink-muted">
-              {row.label}
-            </li>
-          ) : row.kind === 'unpublished' ? (
-            <li
-              key={row.key}
-              {...mark(row.key)}
-              className={cn('border-t border-grid px-4 py-2 text-ink-muted first:border-t-0', row.key === focusKey && FOCUSED)}
-            >
-              {row.from.getTime() === row.to.getTime()
-                ? `${dayAndMonth(row.from)}: grafiku jeszcze nie ma.`
-                : `${dayAndMonth(row.from)} – ${dayAndMonth(row.to)}: grafiku jeszcze nie ma.`}
-            </li>
-          ) : row.kind === 'off' ? (
-            <li
-              key={row.key}
-              {...mark(row.key)}
-              className={cn(
-                'grid grid-cols-[52px_1fr] items-center gap-3 border-t border-grid bg-day-off px-4 py-2 first:border-t-0',
-                row.key === focusKey && FOCUSED,
-              )}
-            >
-              <DateCell date={row.date} />
-              <span className="text-ink-muted">Wolne</span>
-            </li>
-          ) : (
-            <li
-              key={row.key}
-              {...mark(row.key)}
-              className={cn(
-                'grid items-start gap-x-3 gap-y-2 border-t border-grid px-4 py-3 first:border-t-0',
-                row.shift.offer_status ? 'grid-cols-[52px_1fr]' : 'grid-cols-[52px_1fr_auto]',
-                row.key === focusKey && FOCUSED,
-              )}
-            >
-              {row.showDate ? <DateCell date={parseDate(row.shift.date)} /> : <span />}
-              <div className="min-w-0">
-                <div className="text-lg font-semibold">{timeRange(row.shift)}</div>
-                <HoursNote shift={row.shift} />
-                {onReport && row.shift.report && row.shift.can_report && (
-                  <button type="button" className={SMALL_BUTTON} onClick={() => onReport(row.shift)}>
-                    Zmień albo wycofaj
-                  </button>
-                )}
-                <div className="text-sm text-ink-muted">
-                  {shiftLine(row.shift)}
-                  {row.shift.away && `, ${row.shift.location_name}`}
-                </div>
-              </div>
-              {!row.shift.offer_status && <GiveButton shift={row.shift} onGive={onGive} />}
-              {/* Under the hours and the button: beside "Oddaj" the open list has no room for names in large text. */}
-              {row.shift.coworkers.length > 0 && (
-                <div className="col-start-2 -col-end-1 min-w-0">
-                  <Coworkers shift={row.shift} brief />
-                </div>
-              )}
-              {row.shift.offer_status && (
-                <div className="col-start-2">
-                  <GiveButton shift={row.shift} onGive={onGive} />
-                </div>
-              )}
-            </li>
-          ),
-        )}
-      </Card>
-    </section>
   )
 }
 

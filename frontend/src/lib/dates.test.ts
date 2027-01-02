@@ -1,12 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import { dayRanges, hoursText, parseDate, periodWords, relativeDay, shortTime, weekdayGenitive } from './dates'
+import { dayRanges, hoursText, parseDate, periodName, periodWords, relativeDay, shortTime, weekdayGenitive } from './dates'
 
 describe('Polish date words', () => {
   it('names a whole month and a week', () => {
     expect(periodWords('2026-12-01', '2026-12-31')).toBe('w grudniu')
     expect(periodWords('2026-12-07', '2026-12-13')).toBe('7–13 grudnia')
     expect(periodWords('2026-11-30', '2026-12-06')).toBe('30 listopada – 6 grudnia')
+  })
+
+  it('names a period in a list the same way everywhere', () => {
+    expect(periodName('2027-02-01', '2027-02-28')).toBe('luty 2027')
+    expect(periodName('2027-02-01', '2027-02-07')).toBe('1–7 lutego 2027')
+    expect(periodName('2027-01-31', '2027-02-06')).toBe('31 stycznia – 6 lutego 2027')
+    expect(periodName('2026-12-28', '2027-01-03')).toBe('28 grudnia 2026 – 3 stycznia 2027')
   })
 
   it('joins neighbouring days', () => {

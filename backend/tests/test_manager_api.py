@@ -12,6 +12,7 @@ from django.utils import timezone
 
 from apps.accounts.models import User
 from apps.availability.models import AvailabilityDay, AvailabilitySubmission, TextRequest
+from apps.core.months import period_name
 from apps.notifications.models import Notification
 from apps.rules.models import RuleSetting
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion, Shift
@@ -854,7 +855,7 @@ class TestRules:
         as_manager(api, shop)
         items = [{"code": "max_consecutive_days", "enabled": True, "is_hard": True, "params": {"days": 4}}]
         body = api.post(self.url(shop) + "/preview", {"items": items}).json()
-        assert body["period"].startswith(period.start.strftime("%d.%m"))
+        assert body["period"] == period_name(period.start, period.end)
         assert any("„Dni pracy z rzędu” bez wyjątków" in line for line in body["lines"])
         assert any("przestanie się liczyć" in line for line in body["lines"])  # the group's rules left out
 

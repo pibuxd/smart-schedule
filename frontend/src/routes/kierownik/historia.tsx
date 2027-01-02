@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 import { HistoryScreen } from '../../features/manager/HistoryScreen'
+import { usePageTitle } from '../../lib/page-title'
 
 export const Route = createFileRoute('/kierownik/historia')({
   // From a notification: only the changes of this location.
@@ -10,6 +11,7 @@ export const Route = createFileRoute('/kierownik/historia')({
 })
 
 function HistoryPage() {
+  usePageTitle('Historia zmian')
   const { lokal } = Route.useSearch()
   const navigate = Route.useNavigate()
   return (

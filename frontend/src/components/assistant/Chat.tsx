@@ -2,6 +2,7 @@ import { ArrowUp, MessageCircle } from 'lucide-react'
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 
 import { cn } from '../../lib/cn'
+import { buttonLook } from '../ui/button-look'
 
 export function AssistantMark({ large = false }: { large?: boolean }) {
   return (
@@ -181,10 +182,11 @@ export function ChatComposer({
           type="submit"
           aria-label={sending ? 'Wysyłam…' : sendLabel}
           disabled={!canSend}
-          className={cn(
-            'flex h-(--touch) shrink-0 cursor-pointer items-center justify-center gap-2 bg-accent text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-paper disabled:text-ink-muted',
-            enterSends ? 'w-(--touch) rounded-full' : 'rounded-md px-4 text-sm font-semibold',
-          )}
+          className={
+            enterSends
+              ? 'flex h-(--touch) w-(--touch) shrink-0 cursor-pointer items-center justify-center rounded-full bg-accent text-accent-ink transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:bg-paper disabled:text-ink-muted'
+              : buttonLook({ size: 'normal' })
+          }
         >
           {!enterSends && <span>{sendLabel}</span>}
           <ArrowUp size={enterSends ? 24 : 20} aria-hidden="true" />

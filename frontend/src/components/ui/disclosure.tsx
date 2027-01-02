@@ -10,13 +10,15 @@ import { HELPER_BUTTON } from './button-look'
  * open (spec "Przyciski odróżnione od tekstu": a heading with a small arrow was taken for a plain heading).
  * `boxed` frames the whole fold (a section of a screen); a plain fold frames only its line and shows its content under
  * it. `helper` is for what is rarely read (how something works, a history): a low line as wide as its words, like
- * `HELPER_BUTTON`. The chevron and the rounded corners follow only their own `<details>`, so folds can sit inside each other.
+ * `HELPER_BUTTON`. `chevronAtEnd` puts the chevron at the right edge: a row whose first column is a date, all rows of a
+ * list one under another. The chevron and the rounded corners follow only their own `<details>`, so folds can sit inside each other.
  */
 export function Disclosure({
   summary,
   children,
   boxed = false,
   helper = false,
+  chevronAtEnd = false,
   className,
   summaryClassName,
   contentClassName,
@@ -25,6 +27,7 @@ export function Disclosure({
   summary: ReactNode
   boxed?: boolean
   helper?: boolean
+  chevronAtEnd?: boolean
   summaryClassName?: string
   /** Only for `boxed`: classes of the padded box under the summary. */
   contentClassName?: string
@@ -60,6 +63,7 @@ export function Disclosure({
           className={cn(
             'shrink-0 text-accent transition-transform [details[open]>summary>&]:rotate-90',
             helper ? '-ml-1 size-4' : 'size-6',
+            chevronAtEnd && 'order-last -mr-1 ml-auto',
           )}
         />
         {summary}

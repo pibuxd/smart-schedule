@@ -206,6 +206,20 @@
   .lucide[width='24'] {
     stroke-width: 1.75;
   }
+  /* A field for an hour keeps the system's typing and picker, which people know by heart; only its little clock gets our
+     size, drawing and blue, as the calendar of `DateField` has. */
+  input[type='time']::-webkit-calendar-picker-indicator {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    cursor: pointer;
+    background: var(--color-accent);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E")
+      center / contain no-repeat;
+  }
+  input[type='time']:disabled::-webkit-calendar-picker-indicator {
+    background: var(--color-ink-muted);
+  }
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -337,6 +351,9 @@
     border: calc(var(--square) * 0.2) solid var(--color-ink);
     border-radius: calc(var(--square) * 0.2);
   }
+  .mark-squares > i[data-filled] {
+    background: var(--color-ink);
+  }
   .mark-squares[data-working] > i {
     animation: square-fill 3s step-end infinite;
     /* Already running at the first look, so the first square never waits. */
@@ -353,6 +370,14 @@
     100% {
       background: transparent;
     }
+  }
+
+  /* A table that may be wider than the page's column (`TableSheet`): as wide as it asks (`--sheet-width`), up to 16 px from
+     the edges of the window and from the open chat (`--chat-room`), in the middle while both margins have room. */
+  .into-margins {
+    --page: calc(100vw - var(--chat-room, 0px));
+    width: min(var(--sheet-width), var(--page) - 2rem);
+    margin-left: min(0px, max((100% - var(--sheet-width)) / 2, (var(--wide) - var(--page)) / 2));
   }
 
   /* The slip that says something is done (`Slip`) comes out in steps, as paper from a printer. */
@@ -393,6 +418,9 @@
   /* The panel that slides in from the right edge (assistant chat). */
   .drawer-panel[data-state='open'] {
     animation: drawer-in var(--dur-move) var(--ease-out);
+  }
+  .drawer-panel[data-side='left'] {
+    --drawer-away: -100%;
   }
   .drawer-panel[data-state='closed'] {
     animation: drawer-out var(--dur-leave) var(--ease-in);
@@ -436,12 +464,12 @@
   }
   @keyframes drawer-in {
     from {
-      transform: translateX(100%);
+      transform: translateX(var(--drawer-away, 100%));
     }
   }
   @keyframes drawer-out {
     to {
-      transform: translateX(100%);
+      transform: translateX(var(--drawer-away, 100%));
     }
   }
   @keyframes strip-in {
@@ -512,6 +540,14 @@
     color: var(--color-prefer);
     border-color: var(--color-prefer);
     background: var(--color-prefer-fill);
+  }
+  /* Not one of the states: nothing came from this person yet (the manager's grid). Blank paper with a dotted frame and
+     pale slanted lines, so nobody takes it for "Mogę". */
+  .avail-unknown {
+    color: var(--color-ink-muted);
+    border-color: var(--color-control);
+    --tw-border-style: dotted; /* what Tailwind's `border-2` draws */
+    background: repeating-linear-gradient(-45deg, transparent 0 5px, var(--color-grid) 5px 6px), var(--color-surface);
   }
   /* The manager's grid, for the picked person: a shift they cannot take (the manager may still put them there). */
   .fit-cannot {
