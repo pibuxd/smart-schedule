@@ -647,7 +647,7 @@ Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzeni
 - **Jeden niebieski przycisk**: „Opublikuj”. Obok „Ułóż ponownie” otwiera sposoby układania, każdy z jednym zdaniem, a
   „Więcej” resztę, słowami („Usuń szkic”). Przy opublikowanym grafiku jest „Popraw grafik”, a sposoby układania są
   w „Więcej”. Tak samo w okresie, który już minął: tam nie ma czego układać, można tylko poprawić, kto pracował.
-- **Pasek dni** nad tabelą pokazuje cały okres i przy każdym dniu liczbę braków. „Następny brak” prowadzi od jednego do
+- **Pasek dni** nad grafikiem pokazuje cały okres i przy każdym dniu liczbę braków. „Następny brak” prowadzi od jednego do
   drugiego. Na komputerze pasek zostaje na górze przy przewijaniu; na telefonie tę samą rolę ma pasek z tygodniem.
 - **Zmiana, która łamie zasadę, ma znak**, a jej karta mówi którą. Zasada, którą psuje dopiero kilka dni razem („Dni pracy
   z rzędu”), nie znaczy pojedynczych zmian. „Pokaż” przy złamanej zasadzie i niespełnionej prośbie prowadzi do jej zmian.
@@ -657,17 +657,20 @@ Kierownik ma od razu widzieć, czy grafik jest dobry i co zostało do sprawdzeni
 
 ### Dwa widoki grafiku
 
-Przyciski „Tabela” i „Ludzie i godziny” nad grafikiem zmieniają to, jak wygląda. Zmiany, znaki, przeciąganie osób i karta
-zmiany są w obu takie same. Wybór zostaje w tej przeglądarce. To próba na prawdziwych grafikach (decyzja z 2.01.2027):
-po niej zostaje jeden widok.
+Przyciski „Ludzie i godziny” i „Tabela” nad grafikiem zmieniają to, jak wygląda. Zmiany, znaki, przeciąganie osób i karta
+zmiany są w obu takie same. Na początku widać „Ludzie i godziny” (decyzja z 2.01.2027: nie ma w nich pustych pól, więc od
+razu widać, kto i kiedy pracuje). Wybór zostaje w tej przeglądarce.
 
-- **Tabela**: dni w wierszach, zmiany w kolumnach. W nagłówku na górze są duże godziny, pod nimi nazwa zmiany, a stanowisko
-  w etykiecie. Ta sama zmiana z kilkoma stanowiskami ma wspólny nagłówek. Gdy lokal układa jedno stanowisko, etykiet nie ma.
 - **Ludzie i godziny**: każdy dzień to wiersz osób, od zaczynającej najwcześniej do zaczynającej najpóźniej. Po lewej
   stronie są zmiany, które zaczynają się przed 12:00, po prawej pozostałe. Kafelek mówi godziny i osobę. Nazwa zmiany jest
   dopiero w karcie zmiany. Stanowisko jest na kafelku tylko wtedy, gdy jest inne niż najczęstsze, a które jest
   najczęstsze, mówi zdanie nad grafikiem. Gdy żadne stanowisko nie ma choćby połowy zmian, kafelki mają je wszystkie.
   Zmiana bez obsady zawsze mówi, kogo brakuje.
+- **Tabela**: dni w wierszach, zmiany w kolumnach. Łatwiej w niej porównać tę samą zmianę w różne dni. W nagłówku na górze
+  są duże godziny, pod nimi nazwa zmiany, a stanowisko w etykiecie. Ta sama zmiana z kilkoma stanowiskami ma wspólny
+  nagłówek. Gdy lokal układa jedno stanowisko, etykiet nie ma. W pustym polu szkicu jest „+”: dodatkowe
+  miejsce na tej zmianie w dniu, w którym jej nie ma. W „Ludziach i godzinach” pustych pól nie ma, więc tam wystarcza
+  „+ Zmiana” przy dniu.
 
 ### Zmienianie i publikowanie
 
@@ -676,8 +679,8 @@ po niej zostaje jeden widok.
 - **Dowolne godziny** (Piotr, 28.12.2026: kierownik ma móc „wpisać w dowolnych godzinach”, bez dodawania „w tym celu
   nowego rodzaju zmiany w ustawieniach lokalu”). W szkicu:
   - **„Dodaj zmianę”** wpisuje osobę (albo puste miejsce) na dowolny dzień okresu, także miniony, w dowolnych godzinach i na
-    dowolne stanowisko lokalu, które ta osoba ma. „+ Zmiana” przy dniu otwiera to samo okno z tym dniem. Takie zmiany są
-    w ostatniej kolumnie tabeli „Inne godziny”, którą widać dopiero, gdy jakaś jest. Zmiana może kończyć się następnego dnia.
+    dowolne stanowisko lokalu, które ta osoba ma. „+ Zmiana” przy dniu otwiera to samo okno z tym dniem. W widoku
+    „Tabela” takie zmiany są w ostatniej kolumnie „Inne godziny”, którą widać dopiero, gdy jakaś jest. Zmiana może kończyć się następnego dnia.
   - **„Zmień godziny”** w karcie zmiany zmienia godziny jednego miejsca tego dnia. Reszta tej zmiany i ustawienia lokalu
     zostają bez zmian.
   - Jedno i drugie zostaje po „Ułóż od nowa”, razem z osobą. Puste miejsce w innych godzinach generator próbuje obsadzić.
@@ -707,7 +710,7 @@ po niej zostaje jeden widok.
 - **Popraw grafik** robi z opublikowanego grafiku nowy szkic. Tak samo poprawia się dni, które minęły, gdy ktoś zamienił
   się poza aplikacją: po publikacji godziny się przeliczą. Przed publikacją widać, komu zmieniają się osoby albo godziny.
   Gdy poprawka zmienia godziny zmiany, którą ktoś właśnie oddaje, oddanie się kończy, z powiadomieniem.
-- **Pobierz do Excela** (w „Pobierz” nad tabelą) zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję
+- **Pobierz do Excela** (w „Pobierz” nad grafikiem) zapisuje grafik z ekranu jako plik .xlsx, także szkic i starszą wersję
   (Piotr, 28.12.2026). Arkusz „Grafik” ma dni i zmiany jak na ekranie, arkusz „Osoby” godziny każdej osoby dzień po dniu
   i ich sumę. Na górze stoi, czy to szkic i z kiedy. W opublikowanym są też zmienione później godziny. Plik można pobrać
   także po wygaśnięciu dostępu. Zmian zrobionych w Excelu aplikacja nie wczytuje. Na dole każdej wydrukowanej strony
@@ -1152,7 +1155,8 @@ Te rodzaje asystent zamienia na życzenie dla generatora. Te same może wydać k
 ## Okno rozmowy
 
 - „Asystent” jest **na każdym ekranie po zalogowaniu**: na telefonie to ostatnia zakładka na dole, na komputerze przycisk
-  w prawym dolnym rogu. Rozmowa wysuwa się z prawej, a strona pod nią działa dalej.
+  w prawym dolnym rogu. Drugiego takiego przycisku w treści ekranu nie ma. Rozmowa wysuwa się z prawej, a strona pod nią
+  działa dalej.
 - Rozmowa kierownika dotyczy jednego lokalu: tego na ekranie, a poza lokalem ostatnio używanego. „Ten grafik” to okres
   z ekranu „Grafik” albo „Dyspozycje”.
 - **Kto ma kilka lokali, ma nad rozmową listę „Lokal”** i przełącza rozmowę jednym wyborem, także wtedy, gdy na ekranie

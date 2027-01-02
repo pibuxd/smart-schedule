@@ -143,3 +143,6 @@ export const explanation = {
 }
 
 export const fine = { ok: true, problems: [], warnings: [], before: scores, after: scores, clashes: [], problems_if_removed: [], ok_if_removed: true }
+
+/** "Grafik" opens in the view "Tabela", as for somebody who chose it before. */
+export const openInTable = () => window.localStorage.setItem('grafikomat.widok-grafiku', 'table')

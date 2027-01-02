@@ -5,6 +5,7 @@ import { chooseDate } from '../../test/date'
 import { mockApi, renderScreen } from '../../test/render'
 import { chooseOption, openSelect } from '../../test/select'
 import { ScheduleScreen } from './ScheduleScreen'
+import { openInTable } from './schedule-test-data'
 import { AsManager } from './test-utils'
 
 const period = {
@@ -194,6 +195,7 @@ describe('Shifts in any hours', () => {
   })
 
   it('shows them in a column of their own, each with its hours and position, and removes one', async () => {
+    openInTable()
     const calls = api({ data: { ...version, shifts: [...version.shifts, helping] } })
     show()
     const chip = await screen.findByRole('button', { name: /^Anna Wróbel, 15:00–19:30, Sprzedawca, przypięta/ })
@@ -208,6 +210,7 @@ describe('Shifts in any hours', () => {
   })
 
   it('has no way to add one, nor an empty column, in a published schedule', async () => {
+    openInTable()
     api({ data: { ...version, status: 'published', editable: false } })
     show()
     await screen.findByRole('button', { name: /^Anna Wróbel/ })

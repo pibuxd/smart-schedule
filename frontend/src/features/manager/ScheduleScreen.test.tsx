@@ -6,7 +6,7 @@ import { chooseDate } from '../../test/date'
 import { chooseFromMenu, openMenu } from '../../test/menu'
 import { chooseOption, findSelect, openSelect } from '../../test/select'
 import { ScheduleScreen } from './ScheduleScreen'
-import { explanation, fine, period, scores, shift, version } from './schedule-test-data'
+import { explanation, fine, openInTable, period, scores, shift, version } from './schedule-test-data'
 import { AsManager } from './test-utils'
 import { UndoProvider } from './Undo'
 
@@ -369,6 +369,7 @@ describe('ScheduleScreen', () => {
   })
 
   it('adds a place on a day without one and removes a place from the shift sheet', async () => {
+    openInTable()
     const calls = api({ version: { ...version, shifts: version.shifts.slice(0, 2) } })
     show()
     fireEvent.click(await screen.findByRole('button', { name: 'Dodaj miejsce: Ranna · Sprzedawca, śr 2 grudnia' }))
@@ -384,6 +385,7 @@ describe('ScheduleScreen', () => {
   })
 
   it('does not offer new places on days that have passed', async () => {
+    openInTable()
     api({ version: { ...version, shifts: version.shifts.slice(0, 2), today: '2026-12-03' } })
     show()
     expect(await screen.findByRole('button', { name: /^Anna Wróbel/ })).toBeInTheDocument()
@@ -876,6 +878,7 @@ describe('ScheduleScreen', () => {
   })
 
   it('gives every column room for a name when a hotel has more of them than fit, in a box that scrolls', async () => {
+    openInTable()
     let measure = () => {}
     vi.stubGlobal('ResizeObserver', class {
       constructor(changed: () => void) {
