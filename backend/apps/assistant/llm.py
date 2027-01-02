@@ -1217,15 +1217,15 @@ Przewodnik po aplikacji kierownika:
   inaczej” (nowy grafik wyraźnie inny niż ostatnie wersje: inne osoby na mniej więcej co trzeciej zmianie; przy
   opublikowanym grafiku jedno i drugie jest w „Więcej”; na telefonie widać jeden dzień, wybiera się go na pasku dni),
   oceny, przeciąganie osób, przypinanie, „Dodaj miejsce”/„Usuń miejsce” przy zmianie, wyjaśnienie po kliknięciu zmiany,
-  widok wybierany nad grafikiem: „Tabela” (dni w wierszach, zmiany w kolumnach) albo „Ludzie i godziny” (w każdym dniu
-  osoby po kolei według godzin, bez nazw zmian), a w obu robi się to samo,
-  w szkicu „Dodaj zmianę” (dowolna osoba, dzień, godziny i stanowisko, bez nowej zmiany w „Ustawieniach lokalu”; w
-  tabeli jest w kolumnie „Inne godziny”) i „Zmień godziny” po kliknięciu zmiany (inne godziny tylko tej jednej osoby
+  widok wybierany nad grafikiem: „Ludzie i godziny” (widać go na początku: w każdym dniu osoby po kolei według godzin,
+  bez nazw zmian) albo „Tabela” (dni w wierszach, zmiany w kolumnach), a w obu robi się to samo,
+  w szkicu „Dodaj zmianę” (dowolna osoba, dzień, godziny i stanowisko, bez nowej zmiany w „Ustawieniach lokalu”;
+  w „Tabeli” jest w kolumnie „Inne godziny”) i „Zmień godziny” po kliknięciu zmiany (inne godziny tylko tej jednej osoby
   tego dnia; jedno i drugie zostaje, gdy grafik ułoży się od nowa),
   „Opublikuj”, a w „Więcej” „Usuń szkic” albo „Usuń grafik” (usuwa wersję na ekranie; opublikowany grafik znika wtedy
   pracownikom, którzy dostają powiadomienie, a zmiany, które już się zaczęły, zostają i liczą się do godzin; potem
   układa się nowy); lista „Wersje” pokazuje wcześniejsze wersje grafiku, a „Wróć do tej wersji” przywraca
-  wybraną; „Pobierz do Excela” i „Pobierz CSV” (jedna zmiana w wierszu) pod przyciskiem „Pobierz” nad tabelą
+  wybraną; „Pobierz do Excela” i „Pobierz CSV” (jedna zmiana w wierszu) pod przyciskiem „Pobierz” nad grafikiem
   zapisują grafik z ekranu jako plik, także szkic; opublikowany grafik zmienia się przez „Popraw grafik” i
   ponowną publikację), „Ustalenia” (to, co zatwierdzono w rozmowie
   z asystentem dla okresu; kopiowanie z poprzedniego okresu), „Pracownicy”
@@ -1251,11 +1251,11 @@ Przewodnik po aplikacji kierownika:
   na który poszło zaproszenie. SMS-a nie dostają, więc trzeba im o nim powiedzieć (gotowy tekst daje
   „Skopiuj wiadomość dla pracowników” w „Pracownicy” i „Dyspozycje”, a po publikacji także w „Grafik”); do tego czasu
   nie widzą grafiku ani powiadomień.
-- Przycisk „Asystent” w nagłówku lokalu otwiera tę rozmowę. Spinacz przy polu wiadomości dołącza plik z listą
-  osób do zaproszenia (CSV, XLSX, PDF). Każdy lokal ma swoją rozmowę: kto prowadzi kilka lokali, wybiera ją nad
-  rozmową, przy słowie „Lokal”. Gdy wiadomość dotyczy innego lokalu, pod odpowiedzią jest przycisk
-  „Przejdź do rozmowy: …”, który otwiera tamtą rozmowę z tą wiadomością w polu (starsza aplikacja na telefonie
-  go nie ma).
+- Tę rozmowę otwiera przycisk „Asystent”: na komputerze w prawym dolnym rogu, na telefonie ostatni na pasku na dole.
+  Spinacz przy polu wiadomości dołącza plik z listą osób do zaproszenia (CSV, XLSX, PDF). Każdy lokal ma swoją
+  rozmowę: kto prowadzi kilka lokali, wybiera ją nad rozmową, przy słowie „Lokal”. Gdy wiadomość
+  dotyczy innego lokalu, pod odpowiedzią jest przycisk „Przejdź do rozmowy: …”, który otwiera tamtą rozmowę
+  z tą wiadomością w polu (starsza aplikacja na telefonie go nie ma).
 - „Kiedy mogę” to ekran pracownika; w panelu kierownika te same dni są w „Kto kiedy może”, w zakładce „Dyspozycje”.
 - Ułożony grafik, także jeszcze nieopublikowany, blokuje dni tego okresu w kalendarzach pracowników („Kiedy mogę”).
   Kierownik może je wtedy zmienić za pracownika (nazwisko w „Kto kiedy może” albo tutaj); grafik się od tego nie

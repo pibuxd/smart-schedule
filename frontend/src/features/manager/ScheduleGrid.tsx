@@ -108,7 +108,7 @@ export type GridHandle = {
 type Led = { shiftIds: string[]; at: number; text?: string; from?: HTMLElement }
 
 /**
- * The schedule, as a table of shifts or as people and their hours (`schedule-view.ts`); a phone shows one day. People are
+ * The schedule, as people and their hours or as a table of shifts (`schedule-view.ts`); a phone shows one day. People are
  * dragged between shifts; a shift opens its card, beside the grid where the window has room for both.
  */
 export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHandle> }) {
@@ -377,11 +377,10 @@ export function ScheduleGrid({ data, ref }: { data: VersionOut; ref?: Ref<GridHa
             variant="secondary"
             className="mb-[3px] max-sm:flex-1"
             items={[
-              { label: 'Pobierz do Excela', hint: 'Tabela jak na ekranie i godziny każdej osoby.', href: getScheduleXlsxUrl(data.id) },
+              { label: 'Pobierz do Excela', hint: 'Tabela dni i zmian oraz godziny każdej osoby.', href: getScheduleXlsxUrl(data.id) },
               { label: 'Pobierz CSV', hint: 'Prosta lista, jedna zmiana w wierszu.', href: getScheduleCsvUrl(data.id) },
             ]}
           />
-          {/* Both are being tried out (docs/plan.md 109, point 4). */}
           <ViewSwitch
             label="Widok grafiku"
             views={SCHEDULE_VIEWS}

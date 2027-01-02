@@ -70,13 +70,13 @@ export function HomePage({ login }: { login: ReactNode }) {
               szkic, poprawiasz, co chcesz, i{NBSP}publikujesz.
             </Words>
             <picture>
-              {/* On a phone the whole table would be too small to read: the day and the first shifts, larger. */}
+              {/* On a phone the whole schedule would be too small to read: the day and the first people, larger. */}
               <source media="(width < 40rem)" srcSet={schedulePhoneShot} width={960} height={1000} />
               <img
                 src={scheduleShot}
                 width={2480}
                 height={1600}
-                alt="Szkic grafiku na luty: przy każdym dniu osoby przydzielone do kolejnych zmian."
+                alt="Szkic grafiku na luty: przy każdym dniu osoby i ich godziny, od rana do nocy."
                 decoding="async"
                 className="block h-auto w-full rounded-lg border border-line shadow-card"
               />

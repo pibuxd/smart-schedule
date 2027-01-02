@@ -7,9 +7,7 @@ import { PageTitle } from '../../components/ui/heading'
 import { ErrorState, Loading } from '../../components/ui/status'
 import { errorMessage, failedToRead } from '../../lib/api-error'
 import { useChatLocation } from './assistant-drawer'
-import { OpenAssistantButton } from './AssistantDrawer'
 import { FirstStepsStrip } from './FirstSteps'
-import { useManager } from './ManagerContext'
 
 const TABS = [
   { to: '/kierownik/lokal/$locationId/dyspozycje', label: 'Dyspozycje' },
@@ -21,12 +19,11 @@ const TABS = [
 ] as const satisfies { to: string; label: string; more?: string }[]
 
 /**
- * One location: its tabs, and "Asystent" in its header. The chat (this button, the one in the corner or a
- * phone's last tab) talks about this location while it is open. The browser tab is named by each screen's route
+ * One location and its tabs. The chat (the button in the corner or a phone's last tab) talks about this location while
+ * it is open. The browser tab is named by each screen's route
  * (`useLocationTitle`): a title set here would run after the screen's and replace it.
  */
 export function LocationLayout({ locationId }: { locationId: string }) {
-  const { readOnly } = useManager()
   const location = useLocationDetail(locationId)
   const live = location.data && !(location.data.data as LocationOut).archived
   useChatLocation(live ? locationId : null)
@@ -50,18 +47,10 @@ export function LocationLayout({ locationId }: { locationId: string }) {
           <ArrowLeft aria-hidden="true" size={20} />
           Wszystkie lokale
         </Link>
-        <div className="flex flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-2">
-          <div className="flex flex-wrap items-baseline gap-x-3">
-            <PageTitle>{data.name}</PageTitle>
-            {data.group_name && <span className="text-ink-muted">{data.group_name}</span>}
-            {data.archived && <span className="font-semibold text-cannot">W archiwum</span>}
-          </div>
-          {!readOnly && !data.archived && (
-            // On a phone the assistant is a tab at the bottom, which talks about this location too.
-            <div className="hidden md:block">
-              <OpenAssistantButton locationId={locationId} />
-            </div>
-          )}
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <PageTitle>{data.name}</PageTitle>
+          {data.group_name && <span className="text-ink-muted">{data.group_name}</span>}
+          {data.archived && <span className="font-semibold text-cannot">W archiwum</span>}
         </div>
       </div>
       {/* Tabs drawn as buttons: grey words with a line under one of them read as a line of text on a phone, where

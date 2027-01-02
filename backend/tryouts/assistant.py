@@ -3006,6 +3006,18 @@ if PART in ("", "19"):
         "Nazwy zmian w tabeli tylko mi przeszkadzają. Da się zobaczyć w grafiku same osoby i godziny?",
         check=names("Ludzie i godziny"),
     )
+    as_manager(
+        "Q12 zmiany w kolumnach",
+        [],
+        "W grafiku widzę dzień po dniu same osoby. Gdzie zobaczę zmiany w kolumnach, żeby porównać poranki?",
+        check=names("Tabela"),
+    )
+    as_manager(
+        "Q13 gdzie jest asystent",
+        [],
+        "Chcę pokazać koleżance na komputerze, jak Cię otworzyć. Gdzie ma kliknąć?",
+        check=names("Asystent"),
+    )
 
 after = fingerprint()
 print(

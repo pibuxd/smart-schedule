@@ -1,11 +1,11 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { openMenu } from '../../test/menu'
 import { mockApi, renderScreen } from '../../test/render'
 import { findSelect } from '../../test/select'
 import { AssistantDrawerContext } from './assistant-drawer'
-import { explanation, fine, period, scores, shift, version } from './schedule-test-data'
+import { explanation, fine, openInTable, period, scores, shift, version } from './schedule-test-data'
 import { ScheduleScreen } from './ScheduleScreen'
 import { AsManager } from './test-utils'
 
@@ -165,6 +165,7 @@ describe('the days above the table', () => {
   })
 
   it('has a plain table for a screen reader and "Zmiana" on every day of a draft', async () => {
+    openInTable()
     api()
     show()
     const table = await screen.findByRole('table', { name: 'Zmiany dzień po dniu' })
@@ -180,11 +181,7 @@ describe('the days above the table', () => {
 })
 
 describe('two views of the schedule', () => {
-  beforeEach(() => window.localStorage.clear())
-  afterEach(() => {
-    window.localStorage.clear()
-    vi.unstubAllGlobals()
-  })
+  afterEach(() => vi.unstubAllGlobals())
 
   const leader = { position_id: 'pos2', position_name: 'Kierownik zmiany' }
   const shifts = [
@@ -199,20 +196,21 @@ describe('two views of the schedule', () => {
     return { table: views.getByRole('button', { name: 'Tabela' }), people: views.getByRole('button', { name: 'Ludzie i godziny' }) }
   }
 
-  it('starts with the table and remembers the view chosen last', async () => {
+  it('starts with people and their hours and remembers the view chosen last', async () => {
     api({ version: { ...twoHoles, shifts } })
     show()
     const views = await both()
-    expect(views.table).toHaveAttribute('aria-pressed', 'true')
-    expect(chip('s1')).toHaveTextContent(/^Anna Wróbel$/)
-    fireEvent.click(views.people)
     expect(views.people).toHaveAttribute('aria-pressed', 'true')
     expect(chip('s1')).toHaveTextContent(/^6:00–14:00Anna Wróbel$/)
+    fireEvent.click(views.table)
+    expect(views.table).toHaveAttribute('aria-pressed', 'true')
+    expect(chip('s1')).toHaveTextContent(/^Anna Wróbel$/)
+    expect(screen.getByRole('columnheader', { name: 'Ranna · Sprzedawca, 6:00–14:00' })).toBeInTheDocument()
     cleanup()
     show()
-    expect((await both()).people).toHaveAttribute('aria-pressed', 'true')
-    fireEvent.click((await both()).table)
-    expect(screen.getByRole('columnheader', { name: 'Ranna · Sprzedawca, 6:00–14:00' })).toBeInTheDocument()
+    expect((await both()).table).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click((await both()).people)
+    expect(chip('s1')).toHaveTextContent(/^6:00–14:00Anna Wróbel$/)
   })
 
   it('shows people by their hours, and a position only where it is not the usual one or nobody is there', async () => {

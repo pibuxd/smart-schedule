@@ -207,18 +207,16 @@ export function AssistantTab() {
 export function OpenAssistantButton({
   locationId,
   periodId,
-  children = 'Asystent',
-  variant = 'secondary',
+  children,
 }: {
   locationId?: string
   periodId?: string
-  children?: ReactNode
-  variant?: 'primary' | 'secondary'
+  children: ReactNode
 }) {
   const drawer = useAssistantDrawer()
   if (!drawer) return null
   return (
-    <Button variant={variant} size="normal" onClick={() => drawer.openChat({ locationId, periodId })}>
+    <Button variant="secondary" size="normal" onClick={() => drawer.openChat({ locationId, periodId })}>
       <MessageCircle aria-hidden="true" size={20} />
       {children}
     </Button>

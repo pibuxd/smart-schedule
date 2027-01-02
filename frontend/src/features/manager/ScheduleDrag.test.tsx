@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ScheduleScreen } from './ScheduleScreen'
 import { renderScreen } from '../../test/render'
+import { openInTable } from './schedule-test-data'
 import { AsManager } from './test-utils'
 
 const period = {
@@ -131,11 +132,11 @@ const open = async () => {
 }
 
 describe('dragging people on the schedule', () => {
-  it('works the same among people and their hours', async () => {
-    window.localStorage.setItem('grafikomat.widok-grafiku', 'people')
+  it('works the same in the table of shifts', async () => {
+    openInTable()
     server([])
     await open()
-    expect(screen.getByRole('button', { name: 'Ludzie i godziny' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Tabela' })).toHaveAttribute('aria-pressed', 'true')
     await drag('Anna Wróbel', 'Marek Zając')
     await waitFor(() => expect(held).toEqual({ s1: 'e2', s2: 'e1', s3: 'e3' }))
   })
