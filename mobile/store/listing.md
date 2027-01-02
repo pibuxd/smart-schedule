@@ -11,7 +11,8 @@ Adresy:
 | Polityka prywatności (oba sklepy) | `https://grafikomat.app/prywatnosc` |
 | Usuwanie konta (Google Play) | `https://grafikomat.app/usuwanie-konta` |
 | Wsparcie (App Store, Support URL) | `https://grafikomat.app/prywatnosc#kto` (adres e-mail do kontaktu) |
-| Strona marketingowa (App Store, nieobowiązkowe) | `https://grafikomat.app/` |
+| Strona aplikacji (App Store, Marketing URL; zmienia się tylko razem z nową wersją) | `https://www.grafikomat.app` |
+| Strona aplikacji (Google Play, Ustawienia sklepu → Dane kontaktowe → Witryna; od razu) | `https://www.grafikomat.app` |
 | E-mail kontaktowy (Google Play, publiczny) | ten z polityki prywatności (`frontend/src/features/legal/operator.ts`) |
 
 ## Wspólne
@@ -53,6 +54,8 @@ Prosto i bezpiecznie
 • Bez reklam i bez śledzenia. Konto usuniesz sam w „Twoje dane”.
 
 Aplikacja jest dla osób z firm, które korzystają z Grafikomatu. Do firmy zaprasza Cię kierownik, podając Twój numer telefonu. Firmę zakłada się na stronie Grafikomatu.
+
+Strona: www.grafikomat.app
 <!-- /description -->
 
 ## App Store

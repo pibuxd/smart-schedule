@@ -57,7 +57,8 @@ pobiera i odnawia Caddy.
 #### Produkcja: grafikomat.app
 
 Grafikomat działa pod `https://grafikomat.app` (od 1.12.2026) i tylko tego adresu używamy: w aplikacjach, w sklepach
-i w dokumentacji. `www.grafikomat.app` przekierowuje na domenę główną. Robi to plik, który jest tylko na serwerze,
+i w dokumentacji. Wyjątek to adres strony na kartach w sklepach: `www.grafikomat.app` (Piotr, 2.01.2027), dlatego
+przekierowanie z niego na domenę główną musi działać. Robi to plik, który jest tylko na serwerze,
 `deploy/local/www-redirect.caddy`:
 
 ```
