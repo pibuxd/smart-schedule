@@ -2942,8 +2942,10 @@ Zakres: spec.md, „Strona główna z logowaniem”.
    przy 401 zostawia `/` w spokoju. `useSession` przy ponownym pytaniu trzyma „niezalogowany”, żeby formularz nie znikał. Krok kodu i „Załóż firmę” są dalej osobnymi ekranami.
    E-mail i telefon w stopce są w `features/legal/operator.ts`; `/grafik-pracy` ma je wpisane w HTML, a zgodność sprawdza
    `src/index-html.test.ts`.
-2. **Zrzuty** w `features/home/images/` (WebP, 2x) są z aplikacji na danych `seed_demo`: grafik kierownika (1190×720 px)
-   jego wycinek na telefon (dzień i dwie pierwsze zmiany) i trzy ekrany telefonu tej samej wielkości (390×536 px). Po zmianie wyglądu tych ekranów trzeba je zrobić od nowa.
+2. **Zrzuty** w `features/home/images/` (WebP, 2x) są z aplikacji na danych `seed_demo`: grafik kierownika w widoku
+   „Tabela” (1240×800 px z okna o szerokości 1440 px), jego wycinek na telefon (480×500 px: dzień i dwie pierwsze zmiany)
+   i trzy ekrany telefonu tej samej wielkości (390×560 px). Zapisane bez strat w 160 kolorach: litery są ostre, a pliki
+   mniejsze niż ze stratami. Po zmianie wyglądu tych ekranów trzeba je zrobić od nowa.
 3. **`/grafik-pracy`**: `frontend/grafik-pracy.html`, drugie wejście Vite (`build.rollupOptions.input`), sam HTML z klasami
    Tailwinda i `src/public-page.css`. Caddy szuka `{path}.html`, zanim odda aplikację. Wybrane zamiast renderowania
    aplikacji na serwerze: nic nowego w stosie, a treść jest w źródle strony.

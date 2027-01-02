@@ -71,11 +71,11 @@ export function HomePage({ login }: { login: ReactNode }) {
             </Words>
             <picture>
               {/* On a phone the whole table would be too small to read: the day and the first shifts, larger. */}
-              <source media="(width < 40rem)" srcSet={schedulePhoneShot} width={946} height={984} />
+              <source media="(width < 40rem)" srcSet={schedulePhoneShot} width={960} height={1000} />
               <img
                 src={scheduleShot}
-                width={2380}
-                height={1440}
+                width={2480}
+                height={1600}
                 alt="Szkic grafiku na luty: przy każdym dniu osoby przydzielone do kolejnych zmian."
                 decoding="async"
                 className="block h-auto w-full rounded-lg border border-line shadow-card"
@@ -173,7 +173,7 @@ function Feature({ title, shot, alt, children }: { title: string; shot: string; 
       <img
         src={shot}
         width={780}
-        height={1072}
+        height={1120}
         alt={alt}
         loading="lazy"
         decoding="async"
