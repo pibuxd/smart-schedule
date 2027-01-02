@@ -6,7 +6,7 @@ import 'package:dio/dio.dart';
 
 const networkProblem = 'Nie udało się połączyć z serwerem. Sprawdź internet i spróbuj jeszcze raz.';
 
-const serverProblem = 'To błąd Grafikomatu, nie Twojego internetu. Spróbuj za chwilę jeszcze raz.';
+const serverProblem = 'To błąd po stronie Grafikomatu, nie Twojego internetu. Spróbuj za chwilę jeszcze raz.';
 
 const _invalidData = 'Coś jest źle wypełnione. Popraw dane i spróbuj jeszcze raz.';
 
