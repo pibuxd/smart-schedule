@@ -611,6 +611,7 @@ void main() {
       NoteBox note(String words) =>
           tester.widget<NoteBox>(find.ancestor(of: find.text(words), matching: find.byType(NoteBox)));
       expect(note('Nie znalazłem osoby „Olek”.').tone, NoteTone.warn);
+      expect(find.bySemanticsLabel(RegExp('^Uwaga')), findsOneWidget);
       expect(color('Dyspozycje zapiszę w kalendarzu od razu po zatwierdzeniu.'), AppColors.inkMuted);
       expect(find.text('Po zatwierdzeniu'), findsOneWidget);
       // The warning is read before the button.
@@ -741,8 +742,13 @@ void main() {
       await tapOn(tester, find.text('Rynek'));
       await tester.showKeyboard(field);
       await turnPhone(tester, const Size(844, 390), keyboard: 200);
-      expectAboveKeyboard(tester, find.widgetWithText(FilledButton, 'Wyślij'));
-      expectAboveKeyboard(tester, field);
+      for (final text in [1.5, 1.0]) {
+        tester.platformDispatcher.textScaleFactorTestValue = text;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await settle(tester);
+        expectAboveKeyboard(tester, find.widgetWithText(FilledButton, 'Wyślij'));
+        expectAboveKeyboard(tester, field);
+      }
       await tester.enterText(field, 'Ania i Kasia nie razem');
       await settle(tester);
       await tester.tap(find.text('Wyślij'));

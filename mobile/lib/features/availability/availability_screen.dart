@@ -644,11 +644,15 @@ class _EditorState extends ConsumerState<_Editor> {
     }
   }
 
+  Future<bool>? _leaving;
+
   /// Another month starts from what the server has, so marks that did not save would be dropped: ask first. Those on
-  /// their way are waited for. "Zapisz
-  /// jeszcze raz" stays on this month; changing it anyway is allowed, so a save the server keeps refusing never traps
-  /// the screen.
-  Future<bool> _leaveUnsaved() async {
+  /// their way are waited for; an arrow tapped again meanwhile waits for the same answer, or each tap would open a
+  /// question of its own. "Zapisz jeszcze raz" stays on this month; changing it anyway is allowed, so a save the server
+  /// keeps refusing never traps the screen.
+  Future<bool> _leaveUnsaved() => _leaving ??= _mayLeave().whenComplete(() => _leaving = null);
+
+  Future<bool> _mayLeave() async {
     if (await _saved()) return true;
     if (!mounted) return false;
     final leave = await showAppSheet<bool>(

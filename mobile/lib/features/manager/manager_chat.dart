@@ -285,18 +285,21 @@ class _ManagerChatPageState extends ConsumerState<ManagerChatPage> {
       );
     }
 
+    final low = isLowScreen(context);
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: twoLineBar(context),
+        // On a phone on its side the second line would push "Wyślij" under the keyboard.
+        toolbarHeight: low ? 44 : twoLineBar(context),
         titleSpacing: columnTitleSpacing(context, back: true),
-        title: const Column(
+        title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            BarLine('Asystent'),
-            BarLine(
-              'Ustal zasadę w rozmowie i zatwierdź ją.',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.inkMuted),
-            ),
+            const BarLine('Asystent'),
+            if (!low)
+              const BarLine(
+                'Ustal zasadę w rozmowie i zatwierdź ją.',
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: AppColors.inkMuted),
+              ),
           ],
         ),
       ),
@@ -985,14 +988,19 @@ class _Warnings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return NoteBox(
-      tone: NoteTone.warn,
-      small: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, warning) in warnings.indexed) ...[if (i > 0) const SizedBox(height: 8), Text(warning)],
-        ],
+    // The colour and the icon say "a warning" to the eye only.
+    return Semantics(
+      container: true,
+      label: 'Uwaga',
+      child: NoteBox(
+        tone: NoteTone.warn,
+        small: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, warning) in warnings.indexed) ...[if (i > 0) const SizedBox(height: 8), Text(warning)],
+          ],
+        ),
       ),
     );
   }

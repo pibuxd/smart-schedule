@@ -98,7 +98,7 @@ class PhoneInput extends StatelessWidget {
                         autofillHints: const [AutofillHints.telephoneNumber],
                         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[\d\s+\-./()]'))],
                         onSubmitted: (_) => onSubmitted?.call(),
-                        style: const TextStyle(fontSize: 18, letterSpacing: 0.5),
+                        style: const TextStyle(fontSize: 18),
                         decoration: InputDecoration(
                           hintText: country?.example ?? '+ kierunkowy i numer',
                           border: InputBorder.none,

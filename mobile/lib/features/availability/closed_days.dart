@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../router.dart';
 import '../../shared/dates.dart';
 import '../../ui/status.dart';
 
@@ -77,7 +78,10 @@ class ClosedAnswer extends StatelessWidget {
         Text(why.words),
         if (why == WhyClosed.published) ...[
           const SizedBox(height: 8),
-          OutlinedButton(onPressed: () => context.go('/grafik?dzien=$date'), child: const Text('Zobacz „Mój grafik”')),
+          OutlinedButton(
+            onPressed: () => openLink(GoRouter.of(context), '/grafik?dzien=$date'),
+            child: const Text('Zobacz „Mój grafik”'),
+          ),
         ],
       ],
     ),
