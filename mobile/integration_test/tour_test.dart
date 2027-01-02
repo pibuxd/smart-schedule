@@ -13,6 +13,7 @@ import 'package:grafikomat/api/errors.dart';
 import 'package:grafikomat/app.dart';
 import 'package:grafikomat/native/phone.dart';
 import 'package:grafikomat/session/prefs.dart';
+import 'package:grafikomat/ui/app_tabs.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -72,7 +73,7 @@ void main() {
     await tester.enterText(find.byType(TextField), await _helperCall('code'));
 
     final tabs = _manager
-        ? ['Oddane zmiany', 'Godziny', 'Powiadomienia']
+        ? ['Oddane zmiany', 'Urlopy', 'Godziny', 'Powiadomienia']
         : ['Mój grafik', 'Kiedy mogę', 'Powiadomienia'];
     await _until(tester, _tab(tabs.first), seconds: 30);
     for (final (index, tab) in tabs.indexed) {
@@ -128,7 +129,7 @@ Future<bool> _turn(WidgetTester tester, {required bool landscape}) async {
 }
 
 Finder _tab(String label) => find.descendant(
-  of: find.byWidgetPredicate((w) => w is NavigationBar || w is NavigationRail),
+  of: find.byWidgetPredicate((w) => w is BottomTabs || w is NavigationRail),
   matching: find.text(label),
 );
 

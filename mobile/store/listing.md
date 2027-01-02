@@ -78,10 +78,10 @@ zmiany,dyspozycje,piekarnia,kawiarnia,restauracja,hotel,zespół,godziny,nadgodz
 ### Co nowego w tej wersji (1.0.7)
 
 <!-- release_notes -->
-• Urlop: zaznacz „nie mogę” na dni, o które kierownik jeszcze nie pytał, albo napisz do asystenta, i jednym przyciskiem poproś o urlop. Kierownik decyduje w „Urlopach”. Może też włączyć automatyczną zgodę.
-• Asystent przygotuje dni do zaznaczenia i zmianę do oddania lub wzięcia. Ty potwierdzasz przyciskiem. Dłuższe odpowiedzi są listą.
+• Nowy wygląd. W „Mój grafik” stuknij zmianę i zobacz, z kim pracujesz. W „Kiedy mogę” przyciski są zawsze na dole.
+• Urlop: zaznacz „nie mogę” albo napisz do asystenta i jednym przyciskiem poproś o urlop. Kierownik decyduje w „Urlopach” albo włącza automatyczną zgodę.
+• Asystent przygotuje dni do zaznaczenia i zmianę do oddania lub wzięcia. Ty potwierdzasz przyciskiem.
 • Kierownik w czacie wpisze kogoś na zmianę, poprosi o dyspozycje, zmieni stawkę i zasady.
-• W „Godzinach” zobaczysz też każdy tydzień osobno.
 <!-- /release_notes -->
 
 ### Pozostałe pola
@@ -179,8 +179,8 @@ Dane i powody są te same co w polityce prywatności (`/prywatnosc`) i w `ios/Ru
 
 ## Zrzuty ekranu
 
-Obecne są z 28.12.2026: 8 w Google Play, 10 na iPhone'a i 9 na iPada. Powstały na Macu Piotra, na symulatorach i
-emulatorze z lokalnym serwerem:
+Obecne są z 28.12.2026, sprzed nowego wyglądu: 8 w Google Play, 10 na iPhone'a i 9 na iPada. Do wersji 1.0.7 trzeba
+zrobić wszystkie od nowa. Powstały na Macu Piotra, na symulatorach i emulatorze z lokalnym serwerem:
 
 - **Dane**: osobna lokalna baza `grafikomat_sklep`, wypełniona własnym skryptem (nie `seed_demo`): firma „Piekarnia
   Przykładowa”, lokal „Rynek”, zmyślone osoby, grudzień i styczeń opublikowane, luty zbiera dyspozycje.
