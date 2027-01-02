@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { openMenu } from '../../test/menu'
 import { mockApi, renderScreen } from '../../test/render'
@@ -168,14 +168,79 @@ describe('the days above the table', () => {
     api()
     show()
     const table = await screen.findByRole('table', { name: 'Zmiany dzień po dniu' })
-    expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual([
-      'Dzień',
-      'RannaSprzedawca6:00–14:00',
-      'NocnaSprzedawca14:00–22:00',
-    ])
+    for (const name of ['Dzień', 'Ranna · Sprzedawca, 6:00–14:00', 'Nocna · Sprzedawca, 14:00–22:00']) {
+      expect(within(table).getByRole('columnheader', { name })).toBeInTheDocument()
+    }
+    // One position in the whole schedule: nothing to tell apart.
+    expect(within(table).queryByText('Sprzedawca')).not.toBeInTheDocument()
     expect(within(table).getAllByRole('rowheader')).toHaveLength(2)
     fireEvent.click(within(table).getByRole('button', { name: 'Dodaj zmianę, wt 1 grudnia' }))
     expect(await screen.findByRole('dialog', { name: 'Dodaj zmianę' })).toBeInTheDocument()
+  })
+})
+
+describe('two views of the schedule', () => {
+  beforeEach(() => window.localStorage.clear())
+  afterEach(() => {
+    window.localStorage.clear()
+    vi.unstubAllGlobals()
+  })
+
+  const leader = { position_id: 'pos2', position_name: 'Kierownik zmiany' }
+  const shifts = [
+    ...twoHoles.shifts,
+    // Before the morning shift, though its kind comes later in the table.
+    shift('s5', '2026-12-02', ['e1', 'Anna Wróbel'], { ...leader, start_time: '05:00', shift_type_id: 'st2', shift_type_name: 'Nocna' }),
+    shift('s6', '2026-12-02', null, { ...leader, start_time: '14:00', end_time: '22:00', shift_type_id: 'st2', shift_type_name: 'Nocna' }),
+    shift('s7', '2026-12-01', null, { ...leader, start_time: '14:00', end_time: '22:00', shift_type_id: 'st2', shift_type_name: 'Nocna' }),
+  ]
+  const both = async () => {
+    const views = within(await screen.findByRole('group', { name: 'Widok grafiku' }))
+    return { table: views.getByRole('button', { name: 'Tabela' }), people: views.getByRole('button', { name: 'Ludzie i godziny' }) }
+  }
+
+  it('starts with the table and remembers the view chosen last', async () => {
+    api({ version: { ...twoHoles, shifts } })
+    show()
+    const views = await both()
+    expect(views.table).toHaveAttribute('aria-pressed', 'true')
+    expect(chip('s1')).toHaveTextContent(/^Anna Wróbel$/)
+    fireEvent.click(views.people)
+    expect(views.people).toHaveAttribute('aria-pressed', 'true')
+    expect(chip('s1')).toHaveTextContent(/^6:00–14:00Anna Wróbel$/)
+    cleanup()
+    show()
+    expect((await both()).people).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click((await both()).table)
+    expect(screen.getByRole('columnheader', { name: 'Ranna · Sprzedawca, 6:00–14:00' })).toBeInTheDocument()
+  })
+
+  it('shows people by their hours, and a position only where it is not the usual one or nobody is there', async () => {
+    api({ version: { ...twoHoles, shifts } })
+    show()
+    fireEvent.click((await both()).people)
+    const table = screen.getByRole('table', { name: 'Zmiany dzień po dniu' })
+    expect(within(table).getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Dzień', 'Rano', 'Po południu'])
+    const day = screen.getByRole('rowheader', { name: /^śr 2 grudnia/ }).closest<HTMLElement>('[role="row"]')!
+    const [morning, later] = within(day).getAllByRole('cell').map((cell) => within(cell).getAllByRole('button').map((b) => b.textContent))
+    expect(morning).toEqual(['5:00–14:00Anna WróbelKierownik zmiany', '6:00–14:00Bez obsadySprzedawca'])
+    expect(later).toEqual(['14:00–22:00Bez obsadyKierownik zmiany', '14:00–22:00Bez obsadySprzedawca'])
+    expect(chip('s5')).toHaveAccessibleName('Anna Wróbel, 05:00–14:00, Kierownik zmiany')
+    expect(screen.getByText('bez etykiety: Sprzedawca')).toBeInTheDocument()
+    // No names of shifts; the kind of the shift is in its card.
+    expect(within(table).queryByText('Ranna')).not.toBeInTheDocument()
+  })
+
+  it('leads from one empty shift to the next in the order on screen', async () => {
+    api({ version: { ...twoHoles, shifts } })
+    show()
+    fireEvent.click((await both()).people)
+    const next = screen.getAllByRole('button', { name: /^Następny brak/ })[0]
+    const visited = ['s7', 's3', 's6', 's4', 's7'].map((id) => {
+      fireEvent.click(next)
+      return document.activeElement === chip(id)
+    })
+    expect(visited).toEqual([true, true, true, true, true])
   })
 })
 

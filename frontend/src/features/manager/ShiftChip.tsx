@@ -2,6 +2,8 @@ import { useDraggable, useDroppable } from '@dnd-kit/core'
 import { AlertTriangle, CircleAlert, Clock, Hand, Pin, ShieldAlert } from 'lucide-react'
 
 import type { ShiftFitOut, VersionShiftOut } from '../../api/generated/model'
+import { Tag } from '../../components/ui/tag'
+import { breakable } from '../../lib/breakable'
 import { cn } from '../../lib/cn'
 import { shortTime } from '../../lib/dates'
 import { FOCUSED } from '../../lib/focus'
@@ -12,7 +14,8 @@ import type { Breach } from './schedule-leading'
 /** One place of the schedule: its person or "Bez obsady", its marks, and the handle to drag the person by. */
 export function ShiftChip({
   shift,
-  column,
+  usual,
+  position,
   editable,
   settling,
   dragging,
@@ -22,7 +25,10 @@ export function ShiftChip({
   onOpen,
 }: {
   shift: VersionShiftOut
-  column: { start: string; end: string }
+  /** The hours its heading says, so the chip says only others. Without them it always says its own, above the person. */
+  usual?: { start: string; end: string }
+  /** The position, when nothing around the chip says it. */
+  position?: string
   editable: boolean
   /** The last drop is not on screen yet: no new drag for a moment. */
   settling: boolean
@@ -40,14 +46,14 @@ export function ShiftChip({
   const hole = !shift.employee_id
   // One column for all the shifts added by hand, so each says its position next to its hours.
   const own = isOwnShift(shift)
-  const otherHours = shift.start_time !== column.start || shift.end_time !== column.end
+  const otherHours = usual !== undefined && (shift.start_time !== usual.start || shift.end_time !== usual.end)
   const bad = shift.problems.length > 0
   const broken = breaches?.filter((breach) => !breach.together) ?? []
   const label = hole ? 'Bez obsady' : shift.employee_name
   const describe = [
     label,
     `${shift.start_time}–${shift.end_time}`,
-    own ? shift.position_name : '',
+    own || position ? shift.position_name : '',
     shift.pinned ? 'przypięta' : '',
     shift.manual ? 'zmieniona ręcznie' : '',
     shift.forced ? 'wpisana mimo przeszkód' : '',
@@ -59,6 +65,7 @@ export function ShiftChip({
     .filter(Boolean)
     .join(', ')
 
+  const hours = `${shortTime(shift.start_time)}–${shortTime(shift.end_time)}`
   const marks = (
     <>
       {(shift.changed_from || shift.hours_report) && (
@@ -79,7 +86,7 @@ export function ShiftChip({
   )
 
   return (
-    <div ref={droppable.setNodeRef} className="relative min-w-0">
+    <div ref={droppable.setNodeRef} className={cn('relative min-w-0', !usual && 'grid')}>
       <button
         ref={draggable.setNodeRef}
         type="button"
@@ -92,7 +99,7 @@ export function ShiftChip({
         className={cn(
           'flex min-h-(--touch) w-full cursor-pointer items-center gap-1.5 rounded-sm border-2 px-2 text-left text-base lg:px-1.5',
           // Reached with the keyboard, it stops clear of the days and the headings that stay at the top and at the left.
-          'lg:scroll-mt-40 lg:scroll-mb-24 lg:scroll-ml-32',
+          'lg:scroll-mt-52 lg:scroll-mb-24 lg:scroll-ml-32',
           fit
             ? cn(FIT_CLASS[fit.fit], hole && 'border-dashed font-semibold')
             : hole
@@ -107,7 +114,7 @@ export function ShiftChip({
           settling && 'cursor-progress',
         )}
       >
-        {hole && <AlertTriangle aria-hidden="true" size={20} className="shrink-0" />}
+        {hole && usual && <AlertTriangle aria-hidden="true" size={20} className="shrink-0" />}
         {/* On the corner, not beside the name: it must not move anything, or a dragged person lands on another shift. */}
         {fit && (
           <span
@@ -117,20 +124,37 @@ export function ShiftChip({
             <StateIcon state={fit.fit === 'can' ? 'neutral' : fit.fit} size={16} />
           </span>
         )}
-        <span className={cn('grid min-w-0 flex-1 leading-tight', otherHours && 'py-1')}>
-          <span className="line-clamp-3 wrap-anywhere" title={label}>
-            {label}
-          </span>
-          {/* Under the name: beside it, in a narrow column, no room was left for the name itself. */}
-          {otherHours && (
-            <span className="text-sm font-normal text-ink-muted wrap-break-word [&>svg]:ml-1.5 [&>svg]:inline">
-              {shortTime(shift.start_time)}–{shortTime(shift.end_time)}
-              {own && `, ${shift.position_name}`}
-              {marks}
+        {usual ? (
+          <>
+            <span className={cn('grid min-w-0 flex-1 leading-tight', otherHours && 'py-1')}>
+              <span className="line-clamp-3 wrap-anywhere" title={label}>
+                {label}
+              </span>
+              {/* Under the name: beside it, in a narrow column, no room was left for the name itself. */}
+              {otherHours && (
+                <span className="text-sm font-normal text-ink-muted wrap-break-word [&>svg]:ml-1.5 [&>svg]:inline">
+                  {hours}
+                  {own && `, ${shift.position_name}`}
+                  {marks}
+                </span>
+              )}
             </span>
-          )}
-        </span>
-        {!otherHours && marks}
+            {!otherHours && marks}
+          </>
+        ) : (
+          // A phone has the width for one line: the hours, the person, the marks. Elsewhere the hours stand on top.
+          <span className="grid min-w-0 flex-1 grid-cols-[6.25rem_minmax(0,1fr)_auto] items-center gap-x-2 self-start leading-tight max-sm:self-center max-sm:py-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-1 sm:py-1">
+            <span className={cn('font-semibold whitespace-nowrap sm:text-sm', hole ? 'text-current' : 'text-ink-muted')}>{hours}</span>
+            <span className="col-start-3 row-start-1 flex flex-wrap justify-end gap-1 sm:col-start-2">{marks}</span>
+            <span className="col-start-2 row-start-1 grid min-w-0 justify-items-start gap-0.5 sm:col-span-2 sm:col-start-1 sm:row-start-2">
+              <span className="line-clamp-3 wrap-break-word" title={label}>
+                {hole && <AlertTriangle aria-hidden="true" size={16} className="mr-1 inline align-[-2px]" />}
+                {label}
+              </span>
+              {position && (hole ? <span className="text-sm font-normal">{breakable(position)}</span> : <Tag quiet>{breakable(position)}</Tag>)}
+            </span>
+          </span>
+        )}
       </button>
     </div>
   )
@@ -166,11 +190,14 @@ export function Legend({
   person,
   hours,
   broken,
+  unnamed,
   className,
 }: {
   person: 'picked' | 'dragged' | null
   hours: boolean
   broken: boolean
+  /** The position that the shifts do not name, in the view that leaves it out. */
+  unnamed?: string
   className?: string
 }) {
   return (
@@ -211,6 +238,7 @@ export function Legend({
             <Clock aria-hidden="true" size={16} /> inne godziny (w karcie zmiany)
           </li>
         )}
+        {unnamed && <li className={LEGEND_MARK}>bez etykiety: {unnamed}</li>}
       </ul>
     </div>
   )

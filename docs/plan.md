@@ -4527,12 +4527,13 @@ i z tokenów z `styles/tokens.css`. Kolor, rozmiar pisma, promień albo cień wp
 | zdanie od programu | `Note` z `tone` | `info` wyjaśnia, `warn` ostrzega, `error` mówi, co się nie udało, `done` co już załatwione; `action` to przycisk na końcu |
 | błąd pod polem albo przyciskiem | `InlineError` | czyta go od razu czytnik ekranu |
 | odpowiedź na ważne stuknięcie | `Slip` | `word` z kropką, w środku jeden fakt, `more` to, co zostało do zrobienia; `onClose` daje „Zamknij”, `attached` odrywa odcinek od kartki nad nim |
-| stan rzeczy w kilku słowach | `Tag` z `tone` | `fact` informacja, `wait` czeka, `done` gotowe, `problem` kłopot; stan grafiku bierze kolor ze `STATUS_TONE` (`manager/words.ts`) |
+| stan rzeczy w kilku słowach | `Tag` z `tone` | `fact` informacja, `wait` czeka, `done` gotowe, `problem` kłopot; stan grafiku bierze kolor ze `STATUS_TONE` (`manager/words.ts`); `quiet` to mniejsza etykieta przy wielu rzeczach naraz (stanowisko w grafiku) |
 | że coś trwa albo nic jeszcze nie ma | `Loading`, `EmptyState` | kwadraciki znaku (`MarkSquares`) są w środku |
 | ile zostało z krótkiego odliczania | `MarkSquares filled={n}` | sześć stojących kwadracików, `n` pełnych; słowa obok mówią resztę |
 | szeroką tabelę | `TableSheet` | przyklejony nagłówek, przewijanie w środku dopiero, gdy się nie mieści ([110](#s110)) |
 | ile osób z ilu | `PeopleSquares` | kwadrat na osobę, od 31 osób pasek; te same liczby zawsze stoją słowami obok |
 | kilka czynności pod jednym przyciskiem | `Menu` | nazwa mówi, co je łączy („Ułóż ponownie”); `hint` to jedno zdanie, `danger` usuwa; wybór wartości z listy to `Select` |
+| to samo na dwa sposoby | `ViewSwitch` | „Tabela” i „Ludzie i godziny”, „Cały miesiąc” i „Tygodnie” |
 | wybór z kilku | `.choice` na przycisku albo etykiecie z polem | wybrany zostaje wciśnięty; klasa elementu ustala tylko rozmiar i układ |
 | bilet | `Perforation`, `.torn-edge` | linia odrywania i ząbki pod czarnym paskiem („Najbliższa zmiana”); kartka bez odstępu po bokach i bez `overflow-hidden` |
 | wiersz listy, który się otwiera i zaczyna od daty | `Disclosure boxed chevronAtEnd` | strzałka stoi na końcu wiersza, więc daty są jedna pod drugą |
@@ -4726,6 +4727,19 @@ taka obsada i co jeszcze można zrobić, jest zwinięte pod listą.
   rogu (`absolute`), a legenda osoby zasłania resztę legendy zamiast dodać wiersz.
 - Pasek dni i nagłówki są przyklejone (`--ribbon`). Zmierzone w Chromium, 296 zmian, 1440×900: przewijanie i
   przeciąganie mają medianę klatki 16,7 ms, tak jak przed przebudową.
+- **Dwa widoki na próbę** (spec.md, „Dwa widoki grafiku”). `ScheduleGrid` trzyma wszystko, co się w grafiku dzieje (przeciąganie,
+  karta, prowadzenie do braków), a rysuje go `ScheduleTable` albo `SchedulePeople`. Wybór pamięta `useScheduleView`
+  (`schedule-view.ts`, `localStorage`). Wiersz dnia jest wspólny (`ScheduleDay.tsx`), kafelek też: `ShiftChip` z `usual` mówi tylko
+  inne godziny niż nagłówek, a bez niego zawsze swoje. Żeby usunąć jeden widok, wystarczy skasować jego plik, przełącznik
+  i drugą połowę `ShiftChip`.
+- **Tabela**: `columnGroups` łączy sąsiednie kolumny o tej samej nazwie i godzinach pod jednym nagłówkiem. Kolejność kolumn
+  (początek, koniec, nazwa, stanowisko) jest taka sama w pliku Excela (`export.py`). Czytnik ekranu czyta w każdej kolumnie pełną
+  nazwę.
+- **Ludzie i godziny** (`schedule-people.ts`): kolejność w dniu zależy tylko od godzin i stanowisk, więc zamiana osób niczego nie
+  przesuwa. `peopleColumns` wybiera jeden podział na rano i popołudnie dla całego okresu: wszyscy w jednym rzędzie, gdy się mieszczą (do
+  ośmiu na najszerszej stronie), inaczej podział, przy którym dni są najniższe. Popołudnie zaczyna się więc zawsze w tym samym
+  miejscu. Tydzień przy 1440 px szerokości: dla 11 osób dziennie 1152 px wysokości, a w tabeli 915 px; dla 6 osób tyle
+  samo (615 i 613 px).
 
 **5. Układanie i publikacja.** `RunProgress` bierze zegar z `GenerationRunOut.started_at`, a liczby z `facts`, więc wraca do
 nich po przejściu na inny ekran. `DoneSlip` mówi tylko to, co odpowiedział serwer (`PublishedOut`, wynik układania). Należy do
@@ -4738,7 +4752,7 @@ poprawka opublikowanego grafiku to zawsze `CORRECTION_WAITS` („Poprawki czekaj
 ekranach składa `periodOptions`.
 
 **7. Testy.** `ScheduleWork.test.tsx` (klawisze, droga, panel, układanie, odcinek), `verdict.test.ts`, `schedule-leading.test.ts`,
-`ArrangeWays.test.tsx`, `ShiftChip.test.tsx`, `menu.test.tsx`. Dane wspólne: `schedule-test-data.ts`; menu w testach otwierają
+`schedule-people.test.ts`, `ArrangeWays.test.tsx`, `ShiftChip.test.tsx`, `menu.test.tsx`. Dane wspólne: `schedule-test-data.ts`; menu w testach otwierają
 `openMenu` i `chooseFromMenu` (`src/test/menu.ts`).
 
 Założenia:
