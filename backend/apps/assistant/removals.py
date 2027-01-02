@@ -95,6 +95,7 @@ _DELETES = re.compile(r"usu[nń]|usuw|skasuj|kasuj|wyrzu[ćc]|wywal|wycofaj|zlik
 _RESTORES = re.compile(r"przywr[oó]|cofn|odzyska|wr[oó][ćc]", re.I)
 _ABOUT_DRAFT = re.compile(r"\bszkic", re.I)
 _ABOUT_PUBLISHED = re.compile(r"opublikowan", re.I)
+_ABOUT_EVERY = re.compile(r"\b(?:wszystk\w*|ob(?:a|ydwa)|cał\w*|cal\w*)\s+(?:\w+\s+)?grafik", re.I)
 
 # "Usuń wszystkie grafiki na styczeń" with a draft of corrections: one of them goes, and the other has to wait.
 PUBLISHED_LATER = " Żeby usunąć także jego, po usunięciu szkicu napisz „usuń opublikowany grafik”."
@@ -284,8 +285,9 @@ def _period(
     return rows[0]
 
 
-def _of_schedule(period: SchedulePeriod, row, text: str, out: Changes) -> dict[str, Any] | None:
-    """The draft or the published schedule of the period, with what its deletion takes."""
+def _of_schedule(period: SchedulePeriod, row, text: str, out: Changes, above: dict[str, str]) -> dict[str, Any] | None:
+    """The draft or the published schedule of the period, with what its deletion takes. `above` gets the refusal of a
+    published schedule under a draft: it counts only when this message does not delete that draft."""
     company, days = period.company_id, span(period.start, period.end)
     newest = editing.latest_version(period)
     if newest is None:
@@ -310,9 +312,12 @@ def _of_schedule(period: SchedulePeriod, row, text: str, out: Changes) -> dict[s
             out.refuse(NOT_PUBLISHED.format(span=days) + (DRAFT_INSTEAD if drafted else ""))
             return None
         if newest.pk != version.pk:
-            out.refuse(DRAFT_ABOVE.format(span=days))
-            return None
-        what = "published"
+            if not _ABOUT_EVERY.search(text) or _ABOUT_PUBLISHED.search(text):
+                above[str(period.pk)] = DRAFT_ABOVE.format(span=days)
+                return None
+            version, what = newest, "draft"  # "usuń wszystkie grafiki": the draft goes first
+        else:
+            what = "published"
     found = effects.of_version(version)
     if found.refusal:
         out.refuse(found.refusal)
@@ -568,6 +573,7 @@ def check(
     # "Usuń szkic grafiku", and then only "6 stycznia": the draft is still the one they told to delete.
     which = next((one for one in named if _ABOUT_DRAFT.search(one) or _ABOUT_PUBLISHED.search(one)), text)
     seen: set[tuple[str, str]] = set()
+    above: dict[str, str] = {}
     for row in removals:
         if len(out.removals) == MAX_REMOVALS:
             out.notes.append(TOO_MANY.format(limit=MAX_REMOVALS))
@@ -582,7 +588,7 @@ def check(
             period = _period(location, row, screen, out, ask, text, answers)
             if period is None:
                 continue
-            entry = _of_period(period, out) if row.what == "period" else _of_schedule(period, row, which, out)
+            entry = _of_period(period, out) if row.what == "period" else _of_schedule(period, row, which, out, above)
         if entry is None:
             continue
         key = (entry["what"], next(value for name, value in entry.items() if name.endswith("_id")))
@@ -590,6 +596,10 @@ def check(
             continue
         seen.add(key)
         out.removals.append(sensitive_entry(entry.pop("line"), button=DELETE_BUTTON, **entry))
+    drafts = {entry["period_id"] for entry in out.removals if entry["what"] == "draft"}
+    for period_id, refusal in above.items():
+        if period_id not in drafts:  # else the draft's own line says what to write next
+            out.refuse(refusal)
     back: set[str] = set()
     for wanted in restores:
         if len(out.restores) == MAX_REMOVALS:

@@ -36,6 +36,25 @@ def test_everywhere_is_the_managers_own_locations(api, shop, with_key, monkeypat
     assert ChangeRecord.objects.filter(kind="rules", by=user).count() == 2
 
 
+@pytest.mark.parametrize(
+    ("text", "noted"),
+    [
+        ("W każdym moim lokalu najwyżej 5 dni pracy z rzędu, na stałe", True),
+        ("we wszystkich moich lokalach 5 dni z rzędu", True),
+        ("Wszędzie najwyżej 5 dni z rzędu", True),
+        ("we wszystkich", True),
+        ("W Bibicach i w Centrum najwyżej 5 dni z rzędu", False),
+        ("W Bibicach i w Centrum zmień wszystkie zasady o dniach z rzędu na 5", False),
+    ],
+)
+def test_every_location_is_said_also_when_the_model_lists_the_names(api, shop, with_key, monkeypatch, text, noted):
+    """L16, 2 times of 4 (1.01.2027): the plan was right, but did not say which locations "każdym" means."""
+    user = manager_of(shop, shop["bibice"], shop["centrum"])
+    body = ask(api, shop, monkeypatch, change("Bibice", "Centrum", rules=[FIVE_DAYS]), user=user, text=text)
+    assert body["can_apply"] and len(body["lines"]) == 2
+    assert (companywide.ONLY_YOURS.format(names="Bibice, Centrum") in body["notes"]) is noted
+
+
 def test_the_owners_everywhere_needs_no_such_note(api, shop, with_key, monkeypatch):
     body = ask(api, shop, monkeypatch, change("*", rules=[FIVE_DAYS]))
     assert len(body["lines"]) == 3 and not any("które prowadzisz" in note for note in body["notes"])

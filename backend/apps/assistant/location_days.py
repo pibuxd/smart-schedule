@@ -9,6 +9,7 @@ An arranged schedule never changes by it, and the plan says so.
 
 from __future__ import annotations
 
+import re
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, time, timedelta
@@ -18,7 +19,9 @@ from django.utils import timezone
 from ninja.errors import HttpError
 
 from apps.assistant import llm, readings
+from apps.core.holidays import polish_holidays
 from apps.core.names import polish_order
+from apps.scheduling.editing import latest_version
 from apps.scheduling.models import Assignment, SchedulePeriod, ScheduleVersion
 from apps.staffing import day_staffing, deleting
 from apps.staffing.day_staffing import MAX_PEOPLE, Cell, Key
@@ -44,6 +47,8 @@ ARRANGED_STAFFING = (
 # the sentence about adding one, try-out of 1.01.2027).
 ONE_MORE = " Jedno miejsce dodasz też w „Grafiku” przyciskiem „Dodaj miejsce”."
 ONE_LESS = " Jedno miejsce usuniesz też w „Grafiku”: naciśnij zmianę i wybierz „Usuń miejsce”."
+# Places of a published schedule change in a draft over it; with one there already, the screen has no such button.
+CORRECT_FIRST = " Grafik jest opublikowany, więc najpierw naciśnij tam „Popraw grafik”."
 ARRANGED_CLOSED = (
     "{place}: na {days} są już zmiany w grafiku ({people}). Zamknięcie lokalu ich nie zdejmie: ułóż grafik od nowa "
     "albo zdejmij te osoby ze zmian."
@@ -132,8 +137,17 @@ def _read(saved: list) -> Cell:
     return Cell(saved[0], saved[1], *(time.fromisoformat(at) if at else None for at in saved[2:]))
 
 
-def check(ctx: TenantContext, location: Location, answer: llm.SettingsPlan | None, today: date) -> Changes:
-    """Worker: what accepting the answer would change. Saves nothing."""
+def _holiday_named(day: date, text: str) -> str:
+    """ "W Wielkanoc 28 marca zamknięte" says the reason too, and the model left it empty (X7c, 1.01.2027)."""
+    name = next((name.split(" (")[0] for on, name in polish_holidays(day.year) if on == day), "")
+    stems = [word[:-2] if len(word) > 5 else word for word in name.casefold().split()]
+    return name if stems and all(re.search(rf"\b{re.escape(stem)}", text.casefold()) for stem in stems) else ""
+
+
+def check(
+    ctx: TenantContext, location: Location, answer: llm.SettingsPlan | None, today: date, text: str = ""
+) -> Changes:
+    """Worker: what accepting the answer would change. Saves nothing. `text`: the manager's message."""
     out = Changes()
     if not asked_for(answer):
         return out
@@ -162,7 +176,13 @@ def check(ctx: TenantContext, location: Location, answer: llm.SettingsPlan | Non
         elif not days:
             out.question = "W które dni lokal ma być otwarty?" if item.reopen else "W które dni lokal jest zamknięty?"
         for place in named(item.locations):
-            closing |= {(place, day): (not item.reopen, item.reason.strip()[:200]) for day in days}
+            closing |= {
+                (place, day): (
+                    not item.reopen,
+                    item.reason.strip()[:200] or ("" if item.reopen else _holiday_named(day, text)),
+                )
+                for day in days
+            }
     changes = []
     for item in answer.day_staffing:
         days, wrong = _days(item.dates, item.weekdays, today)
@@ -351,6 +371,9 @@ def about_schedules(ctx: TenantContext, changes: Changes, arranging: str | None 
                     if entry["location"] == str(place.pk) and date.fromisoformat(entry["date"]) in days
                 ]
                 seats = (ONE_MORE if max(moved) > 0 else "") + (ONE_LESS if min(moved) < 0 else "")
+                newest = [latest_version(p) for p in periods if any(p.start <= day <= p.end for day in days)]
+                if seats and any(v.status == ScheduleVersion.Status.PUBLISHED for v in newest if v):
+                    seats += CORRECT_FIRST
                 notes.append(ARRANGED_STAFFING.format(place=place.name, days=_when(days)) + seats)
                 continue
             people = _working(ctx, place, days)

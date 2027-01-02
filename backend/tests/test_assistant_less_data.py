@@ -97,7 +97,7 @@ def test_a_request_reaches_the_managers_assistant_as_the_apps_summary(api, shop)
 
     text, error = box.run("period_requests", {"period_id": str(shop["period"].pk), "person": None})
 
-    rows = json.loads(text)
+    rows = json.loads(text)["requests"]
     assert not error and len(rows) == 2
     assert {row.get("summary") for row in rows} == {"Woli zmianę Ranna.", None}
     assert not keys_of(rows) & {"text", "asked", "exchange"}

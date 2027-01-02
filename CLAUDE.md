@@ -572,8 +572,8 @@ public address, never commit server addresses, passwords or keys.
   model by full name (`readings.labels`, Piotr 28.11.2026); `readings.find_person` takes any name that fits one person.
   Answers made only of words are checked against what was read (`tools.check_answer`, docs/plan.md 59): only money and
   hours-report figures the data does not have can stop one, after the model got one chance to correct it (then the app
-  shows its own report; an amount inside a name quoted word for word is the name, `ReadEvidence.names`). Sums come
-  from the app: `my_schedule` brings `sums` of its shifts (`tools._add_sums`), and
+  shows its own report, or its own list of supplements and rates, `_own_list`; an amount inside a name that was read is
+  the name, `ReadEvidence.names`, `_amounts_of_names`). Sums come from the app: `my_schedule` brings `sums` of its shifts (`tools._add_sums`), and
   `hours_report` takes any `date_from`/`date_to` and gives totals per
   location, position, day and person (`reports.api.parts_between`), so never ask the model to add up. Passing
   failures of the service are retried (`llm.may_retry`). Names in tool calls go through `tools.chosen_names` /
@@ -582,7 +582,12 @@ public address, never commit server addresses, passwords or keys.
   weekdays next to a whole month mean those days of the month, not the month too (`readings.weekdays_in_ranges`),
   a wish that names one month is never lasting (`services._one_month_only`), a proposal that names somebody the plan
   is not about is dropped (`services._about_the_planned`), a sentence that sends the manager to a button the plan
-  does not have goes (`_without_missing_buttons`, `_without_inviting`), a reply left with only "Sprawdzisz to w…"
+  does not have goes (`_without_missing_buttons`, `_without_inviting`), somebody who fell ill in the message before gets
+  "nie mogę" when this one only picks who replaces them (`calendars.absent_before`), an instruction for one named month
+  gets its days (`_month_as_written`), a number of requests other than the app's own count goes back once and is then
+  replaced (`assistant/counts.py`), „Popraw grafik” goes while a draft hides that button (`assistant/draft_button.py`),
+  "są 5 prośby" becomes "jest 5 próśb" (`services.right_words`), a
+  reply left with only "Sprawdzisz to w…"
   gives way to the app's own sentence (`_only_points`), letters of an East Asian script nobody wrote send the answer
   back once and then go (`llm._other_script`), and a complaint about the manager is only
   answered, with nothing saved, because managers see the text of saved requests (`_kept_from_the_manager`).

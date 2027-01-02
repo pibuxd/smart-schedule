@@ -38,7 +38,7 @@ _CARD = re.compile(r"„Weź zmianę”|\bnaciśnij|\bniżej\b|\bzatwierdzi\b|\b
 _NONE = re.compile(
     r"\b(?:nie (?:widzę|ma|widać)|nikt nie|brak)\b.*\b(?:zmian\w*|oddan\w*|oddaje|wzięcia)\b"
     r"|\bgdy (?:tylko )?ktoś odda\b|\bmusi\b.*\boddan"
-    r"|\baplikacja\b.*\bpoka[żz]|„Zmiany do wzięcia”",
+    r"|\baplikacja\b.*\bpoka[żz]|„Zmiany do wzięcia”|\bsprawd[źz]\w*\b.*\b(?:odda\w*|zmian\w*)",
     re.I,
 )
 

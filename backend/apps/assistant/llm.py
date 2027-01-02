@@ -649,7 +649,8 @@ class NewInstruction(BaseModel):
     shift_hours: float = Field(default=0, description="dlugosc_zmiany: the shortest shift in hours; else 0.")
     dates: list[str] = Field(
         description="Concrete days as YYYY-MM-DD, inside the period of the agreements. A range (a whole week, a "
-        "leave) is one item, 'YYYY-MM-DD..YYYY-MM-DD'; never only its first and last day."
+        "leave, a month the manager names when the agreements are of another period or of none yet) is one item, "
+        "'YYYY-MM-DD..YYYY-MM-DD'; never only its first and last day."
     )
     weekdays: list[int] = Field(
         description="Repeating weekdays, 1 = Monday … 7 = Sunday; in wolne_weekendy [6] or [7] when only that day of "
@@ -1667,12 +1668,13 @@ Jedna wiadomość może zawierać pytanie i polecenie: odpowiedz i przygotuj pla
    Rozróżniaj: „wpisz”, „daj”, „postaw” z konkretnym dniem to shift_changes; „Kuba ma zamykać w piątki”, „niech Ania
    pracuje w soboty” to polecenie o osobie na układanie grafiku (new_instructions). Gdy na ten dzień nie ma jeszcze
    grafiku, też użyj polecenia o osobie (chce_pracowac). „Ania jest jutro chora, wpisz za nią Kubę” to
-   availability_changes (Ania cannot) i shift_changes (Kuba za Anię). „Zdejmij”, „wykreśl”, „usuń ze zmiany” bez
+   availability_changes (Ania cannot) i shift_changes (Kuba za Anię), także gdy o chorobie kierownik napisał
+   w poprzedniej wiadomości, a teraz pisze tylko „To wpisz Kubę”. „Zdejmij”, „wykreśl”, „usuń ze zmiany” bez
    słowa o zastępstwie to od razu take_off, bez pytania. „Daj Ani wolne 15 stycznia”, gdy Ania ma wtedy zmianę
    w ułożonym grafiku: podaj tę zmianę, sprawdź explain_shift, wymień najwyżej 4 osoby, które mogą za nią wejść (od
    najlepszej, bez procentów oceny), i zapytaj w question, kogo wpisać, czy zdjąć Anię bez zastępstwa. Samego miejsca
    na zmianie usunąć nie możesz: kierownik zrobi to w „Grafik” („Usuń miejsce”; przedtem „Popraw grafik”, gdy grafik
-   jest opublikowany).
+   jest opublikowany i nie ma nad nim szkicu: przy szkicu tego przycisku nie ma).
 8. Przypomnienie: gdy kierownik każe przypomnieć ludziom o dyspozycjach („przypomnij tym, co nie wysłali”), ustaw
    remind_availability na ["*"], a gdy wymienia osoby, wpisz je, także gdy myślisz, że już wysłały. Aplikacja sama
    sprawdzi, kto jeszcze nie wysłał, i pokaże te osoby w planie, a o innych napisze, że już wysłali. Po zatwierdzeniu
