@@ -400,7 +400,8 @@ function RuleCard({
   })
   const lockedHere = scope === 'group' && item.location_only
   const differsFromGroup = scope === 'location' && item.source === 'location'
-  const source = scope === 'location' ? SOURCE[item.source] : null
+  // Without a group every rule is the location's own, so there is nothing to tell apart.
+  const source = scope === 'location' && data.group ? SOURCE[item.source] : null
 
   return (
     <Card
